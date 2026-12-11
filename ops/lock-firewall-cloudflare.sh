@@ -78,9 +78,10 @@ from pathlib import Path
 import re
 p = Path("/etc/ufw/before.rules")
 t = p.read_text()
+# iptables-restore rejects inline "# comments" on rule lines — use a marker comment above.
 t2, n = re.subn(
     r"-A ufw-before-input -p icmp --icmp-type echo-request -j ACCEPT",
-    "-A ufw-before-input -p icmp --icmp-type echo-request -j DROP  # KEYON-ICMP-STEALTH",
+    "# KEYON-ICMP-STEALTH\n-A ufw-before-input -p icmp --icmp-type echo-request -j DROP",
     t,
     count=1,
 )
