@@ -3,7 +3,7 @@
 **Status:** `HOTFIX_1_READY_AWAITING_OWNER_DEPLOY_APPROVAL`  
 **Date:** 2026-12-18  
 **Prod baseline (still live):** `6ee2b61`  
-**Hotfix commit:** *(filled after commit)*  
+**Hotfix commit:** 6be5a48  
 **Deploy:** **Not executed** — waiting for Owner authorization  
 
 ---
