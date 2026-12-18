@@ -615,6 +615,13 @@ function sanitizeFooterColumns(
           if (label === "Hướng dẫn nhận hàng" || label === "Cách nhận hàng") {
             label = "Cách KEYON hoạt động";
           }
+          // Phase B / D1: Business handover label (CMS may still say “Dịch vụ triển khai”).
+          if (
+            href === "/business/implementation" &&
+            (label === "Dịch vụ triển khai" || /triển\s*khai/i.test(label))
+          ) {
+            label = "Hỗ trợ bàn giao license";
+          }
           // Shorten very long address labels in company column
           if (isCompany && href === "/contact" && label.length > 48) {
             label = "Hà Nội, Việt Nam";

@@ -43,7 +43,8 @@ export function RenewalDecision() {
           <div className="min-w-0 lg:col-span-5">
             <h2 className={SECTION_TITLE_CLASS}>Khi nhu cầu sử dụng thay đổi</h2>
             <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>
-              Có thể phát sinh nhu cầu tăng, giảm số lượng hoặc thay đổi sản phẩm trong quá trình sử dụng.
+              Có thể tăng/giảm số lượng hoặc đổi sản phẩm. KEYON không gia hạn tự động — khách chủ
+              động mua lại hoặc gửi yêu cầu báo giá trước khi hết hạn.
             </p>
             <Link
               href={SUB_CONSULT_HREF}

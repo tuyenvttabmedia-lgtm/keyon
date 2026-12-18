@@ -41,7 +41,6 @@ import {
   TRANSITION_UI,
 } from "@/storefront/effects";
 import { IMPLEMENTATION_QUOTE_HREF } from "@/storefront/lib/cta";
-import { SERVICE_HANDOVER_HREF } from "@/storefront/lib/service-sku";
 import {
   LANDING_CRUMB_GAP,
   LANDING_HERO_PAD,
@@ -149,17 +148,18 @@ export function ImplementationLanding() {
             <span aria-hidden className="text-muted-soft">
               ›
             </span>
-            <span className={BREADCRUMB_CURRENT_CLASS}>Dịch vụ triển khai</span>
+            <span className={BREADCRUMB_CURRENT_CLASS}>Hỗ trợ bàn giao license</span>
           </nav>
 
           <div className="grid items-stretch gap-8 lg:grid-cols-2 lg:gap-10 xl:gap-12">
             <div className="flex h-full min-w-0 max-w-full flex-col">
               <h1 className={`max-w-full break-words ${HERO_TITLE_CLASS}`}>
-                Triển khai và bàn giao bản quyền cho doanh nghiệp
+                Hỗ trợ bàn giao và kích hoạt bản quyền
               </h1>
               <p className={`mt-4 max-w-full break-words ${PAGE_LEAD_CLASS}`}>
-                KEYON hỗ trợ bàn giao, kích hoạt và hướng dẫn sử dụng bản quyền sau khi mua —
-                phù hợp theo số lượng người dùng, loại license và quy mô tổ chức.
+                KEYON hỗ trợ bàn giao license, hướng dẫn kích hoạt và checklist cho đội IT sau khi
+                mua — theo số lượng người dùng, loại license và quy mô tổ chức. Triển khai hạ tầng
+                kỹ thuật nằm ở mục Dịch vụ.
               </p>
 
               <ul className="mt-6 grid min-w-0 grid-cols-2 gap-2.5 sm:gap-4">
@@ -181,16 +181,16 @@ export function ImplementationLanding() {
 
               <div className="mt-auto flex w-full min-w-0 flex-col gap-3 pt-8 sm:flex-row sm:flex-wrap">
                 <Link
-                  href={SERVICE_HANDOVER_HREF}
+                  href={IMPLEMENTATION_QUOTE_HREF}
                   className={`inline-flex h-12 w-full min-w-0 items-center justify-center rounded-xl bg-accent px-6 sm:w-auto ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER}`}
                 >
-                  Mua gói bàn giao →
+                  Gửi yêu cầu bàn giao →
                 </Link>
                 <Link
-                  href={IMPLEMENTATION_QUOTE_HREF}
+                  href="/business/licensing-consulting"
                   className={`inline-flex h-12 w-full min-w-0 items-center justify-center rounded-xl border border-border bg-white px-6 sm:w-auto ${CTA_LABEL_CLASS} text-navy ${TRANSITION_UI} hover:border-accent hover:text-accent`}
                 >
-                  Gửi yêu cầu tùy chỉnh
+                  Tư vấn chọn bản quyền
                 </Link>
               </div>
             </div>
@@ -269,7 +269,7 @@ export function ImplementationLanding() {
             <p className={`${OVERLINE_CLASS} text-accent`}>Cần tư vấn trước khi mua?</p>
             <p className={`mt-3 break-words ${BODY_CLASS}`}>
               Chưa có license hoặc chưa chắc nên chọn gói nào? KEYON có thể tư vấn theo số lượng
-              người dùng, nhu cầu và ngân sách trước khi triển khai.
+              người dùng, nhu cầu và ngân sách trước khi mua.
             </p>
             <Link
               href="/business/licensing-consulting"
@@ -284,7 +284,7 @@ export function ImplementationLanding() {
       <section className="bg-white home-section">
         <div className="home-container">
           <header className="mx-auto max-w-2xl text-center">
-            <h2 className={SECTION_TITLE_CLASS}>Quy trình triển khai</h2>
+            <h2 className={SECTION_TITLE_CLASS}>Quy trình bàn giao</h2>
             <p className={`mt-2.5 ${SECTION_LEAD_CLASS}`}>
               Năm bước rõ ràng từ tiếp nhận thông tin đến bàn giao và hỗ trợ kích hoạt.
             </p>
@@ -322,18 +322,18 @@ export function ImplementationLanding() {
           <div className="flex flex-col items-stretch gap-5 rounded-2xl bg-navy px-5 py-7 sm:px-8 md:flex-row md:items-center md:justify-between md:px-10 md:py-9">
             <div className="min-w-0 max-w-xl">
               <h2 className={`${SECTION_TITLE_CLASS} !text-white`}>
-                Cần hỗ trợ triển khai bản quyền?
+                Cần hỗ trợ bàn giao license?
               </h2>
               <p className={`mt-2 ${SECTION_LEAD_CLASS} !text-slate-300`}>
                 Cho biết sản phẩm, số lượng người dùng và đầu mối IT — KEYON sẽ tư vấn phạm vi bàn
-                giao và hỗ trợ phù hợp.
+                giao và hỗ trợ kích hoạt phù hợp. Chi tiết xác nhận khi báo giá.
               </p>
             </div>
             <Link
               href={IMPLEMENTATION_QUOTE_HREF}
               className={`inline-flex h-12 w-full shrink-0 items-center justify-center rounded-xl bg-accent px-6 md:w-auto ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER}`}
             >
-              Gửi yêu cầu →
+              Gửi yêu cầu bàn giao →
             </Link>
           </div>
         </div>

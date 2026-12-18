@@ -6,13 +6,10 @@ import {
   ChevronRight,
   Cloud,
   CreditCard,
-  Fingerprint,
   Headphones,
   KeyRound,
   Lock,
-  Mail,
   Monitor,
-  Network,
   Rocket,
   Shield,
   ShieldCheck,
@@ -48,6 +45,7 @@ import {
   TRANSITION_UI,
 } from "@/storefront/effects";
 import { SolutionFinalCta } from "./SolutionFinalCta";
+import { RelatedTechnicalServices } from "./RelatedTechnicalServices";
 import { BrandLogo, BRAND_LOGO } from "@/storefront/brand-logo";
 
 export type SecurityBrand =
@@ -80,18 +78,18 @@ const ICON_SM = { size: 18, strokeWidth: 1.85, "aria-hidden": true as const };
 
 const HERO_POINTS: { title: string; body: string; Icon: LucideIcon }[] = [
   {
-    title: "Gói bảo mật trên catalog",
-    body: "Sản phẩm bảo mật cho thiết bị, email, dữ liệu, danh tính và mạng.",
+    title: "Bảo vệ thiết bị / endpoint",
+    body: "License Kaspersky và Bitdefender đang có trên catalog — bảo vệ máy tính và thiết bị theo gói.",
     Icon: ShieldCheck,
   },
   {
-    title: "Thông tin theo từng vendor",
-    body: "Thông tin license, tính năng và điều kiện sử dụng được trình bày theo từng sản phẩm.",
+    title: "Thông tin theo từng gói",
+    body: "Số thiết bị, thời hạn và tính năng được trình bày rõ trước khi mua.",
     Icon: Zap,
   },
   {
     title: "Mua & kích hoạt trên KEYON",
-    body: "Nhận license rõ ràng sau thanh toán — hỗ trợ tiếng Việt.",
+    body: "Nhận license sau thanh toán — hỗ trợ kích hoạt bằng tiếng Việt.",
     Icon: Rocket,
   },
 ];
@@ -121,29 +119,24 @@ const TRUST_POINTS: { title: string; body: string; Icon: LucideIcon }[] = [
 
 const PILLARS: { title: string; body: string; Icon: LucideIcon }[] = [
   {
-    title: "Bảo vệ thiết bị",
-    body: "License endpoint và bảo vệ thiết bị — tính năng theo từng sản phẩm.",
+    title: "Endpoint & thiết bị",
+    body: "Bảo vệ máy tính / thiết bị theo số seat của từng gói Kaspersky hoặc Bitdefender.",
     Icon: Monitor,
   },
   {
-    title: "Bảo vệ email",
-    body: "License chống phishing, spam và thư độc hại — phạm vi theo từng gói.",
-    Icon: Mail,
+    title: "Tính năng theo vendor",
+    body: "Web shield, chống malware và các tính năng kèm theo gói — xem chi tiết trên từng PDP.",
+    Icon: Shield,
   },
   {
-    title: "Bảo vệ dữ liệu",
-    body: "Tính năng bảo vệ dữ liệu tùy theo sản phẩm và gói license.",
+    title: "Đa thiết bị (theo gói)",
+    body: "Một số gói hỗ trợ Windows, macOS hoặc Android — chỉ khi sản phẩm ghi rõ trên catalog.",
     Icon: Cloud,
   },
   {
-    title: "Bảo vệ danh tính",
-    body: "Xác thực và kiểm soát tài khoản tùy theo sản phẩm. KEYON không vận hành hệ thống danh tính thuê ngoài.",
-    Icon: Fingerprint,
-  },
-  {
-    title: "Bảo vệ mạng",
-    body: "Tường lửa và lọc web tùy theo sản phẩm — không phải dịch vụ giám sát mạng thuê ngoài.",
-    Icon: Network,
+    title: "Nhu cầu ngoài catalog",
+    body: "Email gateway, identity hay bảo mật mạng doanh nghiệp: gửi tư vấn — không suy ra từ gói antivirus hiện có.",
+    Icon: Headphones,
   },
 ];
 
@@ -233,11 +226,12 @@ export function SecuritySolutionLanding({ featured, heroImageUrl }: Props) {
           <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-8 xl:gap-10">
             <div className="min-w-0">
               <h1 className={`max-w-xl ${HERO_TITLE_CLASS}`}>
-                Giải pháp bảo mật cho doanh nghiệp
+                Bảo mật thiết bị và endpoint
               </h1>
               <p className={`mt-4 max-w-xl ${PAGE_LEAD_CLASS}`}>
-                Khám phá các sản phẩm và license bảo mật cho thiết bị, email, dữ liệu, danh tính
-                và mạng trên KEYON, với thông tin rõ ràng và hỗ trợ tiếng Việt.
+                License bảo mật endpoint đang có trên KEYON — Kaspersky và Bitdefender. Thông tin
+                gói rõ trước khi mua; hỗ trợ kích hoạt bằng tiếng Việt. Nhu cầu ngoài catalog: gửi
+                tư vấn.
               </p>
 
               <ul className="mt-6 space-y-3.5">
@@ -489,9 +483,20 @@ export function SecuritySolutionLanding({ featured, heroImageUrl }: Props) {
         </div>
       </section>
 
+      <RelatedTechnicalServices
+        services={[
+          {
+            label: "Triển khai bảo mật",
+            href: "/services/security-deployment",
+            blurb:
+              "Dịch vụ kỹ thuật triển khai/cấu hình bảo mật trên hạ tầng của bạn — tách biệt với mua license antivirus trên catalog.",
+          },
+        ]}
+      />
+
       <SolutionFinalCta
         title="Chưa biết chọn gói bảo mật nào?"
-        subtitle="KEYON hỗ trợ bạn xác định sản phẩm phù hợp theo thiết bị, số lượng người dùng và nhu cầu bảo vệ."
+        subtitle="KEYON hỗ trợ bạn chọn gói endpoint phù hợp theo số thiết bị. Nhu cầu ngoài catalog — gửi tư vấn."
         primaryHref="/contact/quote"
         primaryLabel="Gửi yêu cầu tư vấn →"
         secondaryHref="/categories/security"
@@ -504,8 +509,8 @@ export function SecuritySolutionLanding({ featured, heroImageUrl }: Props) {
 function SecurityHeroArt() {
   const floats: { Icon: LucideIcon; className: string }[] = [
     { Icon: Lock, className: "left-[6%] top-[18%]" },
-    { Icon: Mail, className: "right-[8%] top-[14%]" },
-    { Icon: Fingerprint, className: "left-[2%] bottom-[28%]" },
+    { Icon: Monitor, className: "right-[8%] top-[14%]" },
+    { Icon: ShieldCheck, className: "left-[2%] bottom-[28%]" },
     { Icon: Shield, className: "right-[4%] bottom-[24%]" },
   ];
 

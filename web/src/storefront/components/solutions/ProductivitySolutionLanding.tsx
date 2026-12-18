@@ -44,6 +44,7 @@ import {
   TRANSITION_UI,
 } from "@/storefront/effects";
 import { SolutionFinalCta } from "./SolutionFinalCta";
+import { RelatedTechnicalServices } from "./RelatedTechnicalServices";
 import { BrandLogo, BRAND_LOGO } from "@/storefront/brand-logo";
 import {
   LANDING_CRUMB_GAP,
@@ -470,13 +471,35 @@ export function ProductivitySolutionLanding({
         </div>
       </section>
 
+      <RelatedTechnicalServices
+        services={[
+          {
+            label: "Triển khai Microsoft 365 & Email",
+            href: "/services/microsoft-365-email-deployment",
+            blurb:
+              "Dịch vụ kỹ thuật triển khai Microsoft 365 / email theo phạm vi đã chốt — tách biệt với mua license trên catalog.",
+          },
+          {
+            label: "Quản trị Microsoft 365",
+            href: "/services/microsoft-365-management",
+            blurb:
+              "Hỗ trợ quản trị tenant theo hợp đồng dịch vụ — không suy ra từ việc mua Office/M365 Personal.",
+          },
+          {
+            label: "Di chuyển Email & Dữ liệu",
+            href: "/services/email-data-migration",
+            blurb: "Di chuyển email/dữ liệu theo phạm vi dự án đã thống nhất khi tư vấn.",
+          },
+        ]}
+      />
+
       <SolutionFinalCta
         title="Sẵn sàng nâng tầm hiệu suất làm việc?"
-        subtitle="Cần chọn gói Microsoft 365 / Office? Xem sản phẩm hoặc gửi yêu cầu báo giá."
+        subtitle="Cần chọn gói Microsoft 365 / Office? Xem sản phẩm đang có hoặc gửi yêu cầu báo giá. Catalog hiện chưa có M365 Business riêng."
         primaryHref="/contact/quote"
         primaryLabel="Liên hệ tư vấn →"
         secondaryHref="/categories/office"
-        secondaryLabel="Khám phá giải pháp →"
+        secondaryLabel="Xem Microsoft 365 & Office →"
       />
     </div>
   );

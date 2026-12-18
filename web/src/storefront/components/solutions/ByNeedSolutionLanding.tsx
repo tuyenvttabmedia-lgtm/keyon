@@ -126,8 +126,9 @@ export function ByNeedSolutionLanding() {
                 Kết hợp đúng sản phẩm với quy mô sử dụng
               </h1>
               <p className={`mt-4 max-w-full break-words ${PAGE_LEAD_CLASS}`}>
-                Kết hợp nhiều sản phẩm theo nhu cầu thực tế của cá nhân, đội nhóm hoặc
-                doanh nghiệp. KEYON hỗ trợ chọn theo số người dùng, nhu cầu và ngân sách.
+                Trang hướng dẫn giúp bạn định hướng tổ hợp giải pháp theo quy mô — không phải
+                catalog sản phẩm thứ hai. Sau khi định hướng, KEYON tư vấn chọn gói và báo giá
+                phù hợp.
               </p>
               <ul className="mt-6 grid min-w-0 gap-3">
                 {SCALES.map((s) => (

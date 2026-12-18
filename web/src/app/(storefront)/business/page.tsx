@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { BusinessHubLanding } from "@/storefront/components/business/BusinessHubLanding";
 import { buildMainPageMetadata } from "@/server/seo/metadata";
+import { buildBreadcrumbJsonLd } from "@/server/seo/structured-data";
 import { absoluteTitle } from "@/server/seo/title";
 
 export const revalidate = 60;
@@ -15,5 +16,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function BusinessHubPage() {
-  return <BusinessHubLanding />;
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Trang chủ", path: "/" },
+    { name: "Doanh nghiệp", path: "/business" },
+  ]);
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
+      <BusinessHubLanding />
+    </>
+  );
 }

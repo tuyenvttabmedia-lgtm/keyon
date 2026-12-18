@@ -33,7 +33,7 @@ const FAQ_NEXT: Record<string, { href: string; label: string }> = {
   },
   "KEYON có hỗ trợ triển khai license cho nhiều nhân viên không?": {
     href: "/business/implementation",
-    label: "Dịch vụ triển khai",
+    label: "Hỗ trợ bàn giao license",
   },
 };
 

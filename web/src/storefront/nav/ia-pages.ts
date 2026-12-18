@@ -81,11 +81,11 @@ export const SOLUTION_PAGES: Record<string, IaPage> = {
   security: {
     slug: "security",
     kicker: "Giải pháp",
-    title: "Bảo mật",
+    title: "Bảo mật thiết bị & endpoint",
     subtitle:
-      "Khám phá các sản phẩm và license bảo mật cho thiết bị, email, dữ liệu, danh tính và mạng trên KEYON, với thông tin rõ ràng và hỗ trợ tiếng Việt.",
+      "License bảo mật endpoint đang có trên KEYON (Kaspersky, Bitdefender). Nhu cầu ngoài catalog — gửi tư vấn.",
     bullets: [
-      "License cho thiết bị, email, dữ liệu, danh tính và mạng",
+      "Endpoint / thiết bị theo gói đang bán",
       "Thông tin gói rõ trước khi mua",
       "Bàn giao và hướng dẫn kích hoạt bằng tiếng Việt",
     ],
@@ -97,13 +97,13 @@ export const SOLUTION_PAGES: Record<string, IaPage> = {
     kicker: "Giải pháp",
     title: "Sao lưu và khôi phục",
     subtitle:
-      "Khám phá phần mềm và license backup cho PC, máy chủ, Microsoft 365 và dữ liệu Cloud trên KEYON, với thông tin rõ ràng và hỗ trợ kích hoạt tiếng Việt.",
+      "Catalog hiện có Acronis Cyber Protect Cloud. Phân biệt mua license và dịch vụ Backup & Disaster Recovery kỹ thuật.",
     bullets: [
-      "License backup cho PC, server và Cloud",
-      "Tính năng theo từng sản phẩm",
-      "Hướng dẫn kích hoạt bằng tiếng Việt",
+      "SKU Acronis đang active trên catalog",
+      "License kích hoạt trên hạ tầng của bạn",
+      "Tư vấn khi cần phạm vi rộng hơn một sản phẩm",
     ],
-    primaryCta: { label: "Tìm sản phẩm backup", href: "/categories/backup" },
+    primaryCta: { label: "Xem Acronis", href: "/products/acronis-cyber-protect-cloud" },
     secondaryCta: { label: "Gửi yêu cầu tư vấn", href: "/contact/quote" },
     draftCapable: true,
   },
@@ -154,11 +154,11 @@ export const BUSINESS_PAGES: Record<string, IaPage> = {
     kicker: "Doanh nghiệp",
     title: "Subscription & Gia hạn",
     subtitle:
-      "Mua subscription phần mềm theo thời hạn phù hợp, theo dõi thời gian sử dụng và được hỗ trợ khi gia hạn hoặc thay đổi nhu cầu.",
+      "Mua subscription theo thời hạn trên catalog. Gia hạn bằng mua lại hoặc báo giá — không tự trừ tiền định kỳ. Tài khoản giúp xem license đã bàn giao.",
     bullets: [
-      "Thông tin sản phẩm, thời hạn và hình thức được xác định trước khi mua",
-      "Theo dõi subscription đang sử dụng",
-      "Tư vấn gia hạn theo sản phẩm và số lượng",
+      "Thời hạn và hình thức xác định trước khi mua",
+      "Theo dõi license đã bàn giao trong Tài khoản",
+      "Gia hạn chủ động: mua lại hoặc gửi báo giá",
     ],
     primaryCta: {
       label: "Nhận tư vấn",
@@ -189,7 +189,7 @@ export const BUSINESS_PAGES: Record<string, IaPage> = {
   implementation: {
     slug: "implementation",
     kicker: "Doanh nghiệp",
-    title: "Dịch vụ triển khai",
+    title: "Hỗ trợ bàn giao license",
     subtitle:
       "KEYON hỗ trợ bàn giao, kích hoạt và hướng dẫn sử dụng bản quyền sau khi mua — theo số lượng người dùng, loại license và quy mô tổ chức.",
     bullets: [
@@ -198,7 +198,7 @@ export const BUSINESS_PAGES: Record<string, IaPage> = {
       "Không thay thế đội IT hoặc đơn vị vận hành hệ thống",
     ],
     primaryCta: {
-      label: "Gửi yêu cầu triển khai",
+      label: "Gửi yêu cầu bàn giao",
       href: "/contact/quote?intent=implementation",
     },
     secondaryCta: { label: "Tư vấn chọn gói", href: "/business/licensing-consulting" },

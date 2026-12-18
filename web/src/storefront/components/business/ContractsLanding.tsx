@@ -59,16 +59,39 @@ const WHAT_YOU_SEE: { title: string; body: string; Icon: LucideIcon }[] = [
 
 const SCOPE = [
   {
-    title: "Hợp đồng pháp lý riêng",
-    body: "Hồ sơ hợp đồng và ký kết được xử lý theo quy trình doanh nghiệp.",
+    title: "Báo giá trước khi chốt",
+    body: "Gửi yêu cầu báo giá để xác nhận sản phẩm, số lượng và điều kiện thương mại.",
   },
   {
-    title: "Đơn hàng và hợp đồng tách biệt",
-    body: "Đơn hàng trên KEYON không thay thế hồ sơ hợp đồng pháp lý.",
+    title: "PO / hợp đồng khi cần",
+    body: "Yêu cầu PO hoặc hợp đồng được phối hợp với đội kinh doanh. Chi tiết xác nhận trong quá trình báo giá — KEYON không phải nền tảng CLM.",
   },
   {
-    title: "Theo dõi sau khi đăng nhập",
-    body: "Thông tin đơn hàng và license được hiển thị trong Tài khoản KEYON.",
+    title: "Đơn hàng và Tài khoản",
+    body: "Sau khi mua, theo dõi đơn hàng và license đã bàn giao trong Tài khoản. Không phải mọi giao dịch đều cần hợp đồng riêng.",
+  },
+];
+
+const COMMERCIAL_STEPS = [
+  {
+    title: "1. Yêu cầu báo giá",
+    body: "Mô tả sản phẩm, số lượng và nhu cầu qua form báo giá.",
+  },
+  {
+    title: "2. Xác nhận điều khoản",
+    body: "KEYON và khách thống nhất sản phẩm, số lượng và điều kiện thương mại.",
+  },
+  {
+    title: "3. PO / hợp đồng (nếu có)",
+    body: "Khi doanh nghiệp yêu cầu, đội kinh doanh phối hợp hồ sơ phù hợp — hình thức cụ thể xác nhận khi báo giá.",
+  },
+  {
+    title: "4. Đơn hàng & bàn giao",
+    body: "Hoàn tất đơn trên KEYON; license được bàn giao theo đơn đã xác nhận.",
+  },
+  {
+    title: "5. Theo dõi trên Tài khoản",
+    body: "Đăng nhập để xem đơn hàng và license đã nhận — không thay thế phần mềm quản lý hợp đồng.",
   },
 ];
 
@@ -210,13 +233,37 @@ export function ContractsLanding() {
         </div>
       </section>
 
+      <section className="bg-white home-section">
+        <div className="home-container">
+          <header className="mx-auto max-w-2xl text-center">
+            <h2 className={SECTION_TITLE_CLASS}>Quy trình thương mại (đã xác minh)</h2>
+            <p className={`mt-2.5 ${SECTION_LEAD_CLASS}`}>
+              Các bước dưới đây phản ánh quy trình báo giá và đơn hàng trên KEYON. Chi tiết hóa đơn
+              hoặc hợp đồng cụ thể được xác nhận khi tư vấn — không suy ra từ trang này.
+            </p>
+          </header>
+          <ol className="mt-7 grid min-w-0 gap-2.5 sm:grid-cols-2 lg:grid-cols-5 sm:gap-3">
+            {COMMERCIAL_STEPS.map((step) => (
+              <li key={step.title} className="min-w-0">
+                <article
+                  className={`flex h-full min-w-0 flex-col rounded-2xl border border-border bg-[#F7FAFC] p-3.5 sm:p-4 ${ELEVATION_HAIRLINE}`}
+                >
+                  <h3 className={`min-w-0 break-words ${CARD_TITLE_CLASS}`}>{step.title}</h3>
+                  <p className={`mt-2 break-words ${BODY_MUTED_CLASS}`}>{step.body}</p>
+                </article>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
       <section className="bg-[#F4F8FB] home-section">
         <div className="home-container">
           <header className="max-w-2xl">
             <h2 className={SECTION_TITLE_CLASS}>Phạm vi hỗ trợ trên KEYON</h2>
             <p className={`mt-2.5 ${SECTION_LEAD_CLASS}`}>
-              KEYON hỗ trợ theo dõi đơn hàng, license và yêu cầu giao dịch doanh nghiệp. Các hồ sơ
-              hợp đồng pháp lý được xử lý theo quy trình riêng. Tham khảo{" "}
+              KEYON hỗ trợ theo dõi đơn hàng, license và yêu cầu giao dịch doanh nghiệp — không phải
+              hệ thống quản lý vòng đời hợp đồng (CLM). Tham khảo{" "}
               <Link href="/solutions" className={HOVER_LINK_ACCENT}>
                 Giải pháp
               </Link>{" "}

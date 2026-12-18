@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { readSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -28,6 +29,7 @@ import { SOLUTION_PAGES } from "@/storefront/nav/ia-pages";
 import { parseStringList, PRODUCT_CATEGORY_KEYS } from "@/storefront/lib/product-cms";
 import { inferCategory } from "@/storefront/components/shop/shop-utils";
 import { buildMainPageMetadata } from "@/server/seo/metadata";
+import { buildBreadcrumbJsonLd } from "@/server/seo/structured-data";
 import { absoluteTitle } from "@/server/seo/title";
 import {
   defaultCmsBackupSolution,
@@ -80,17 +82,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (slug === "security") {
     return {
       ...(await buildMainPageMetadata("/solutions/security")),
-      title: absoluteTitle("Giải pháp bảo mật & phần mềm bảo mật | KEYON"),
+      title: absoluteTitle("Bảo mật thiết bị & endpoint | KEYON"),
       description:
-        "Khám phá phần mềm và license bảo mật cho thiết bị, email, dữ liệu, danh tính và mạng. KEYON hỗ trợ lựa chọn, bàn giao và kích hoạt.",
+        "License bảo mật endpoint và thiết bị đang có trên KEYON — Kaspersky, Bitdefender. Tư vấn khi nhu cầu ngoài catalog.",
     };
   }
   if (slug === "backup") {
     return {
       ...(await buildMainPageMetadata("/solutions/backup")),
-      title: absoluteTitle("Phần mềm sao lưu và khôi phục dữ liệu | KEYON"),
+      title: absoluteTitle("Sao lưu dữ liệu với Acronis trên KEYON | KEYON"),
       description:
-        "Khám phá phần mềm và license backup cho PC, server, Microsoft 365 và Cloud. KEYON hỗ trợ lựa chọn, bàn giao và hướng dẫn kích hoạt.",
+        "License Acronis Cyber Protect Cloud trên KEYON. Phân biệt phần mềm backup và dịch vụ Backup & Disaster Recovery kỹ thuật.",
     };
   }
   if (slug === "license-management") {
@@ -131,13 +133,8 @@ async function loadCloudFeatured(): Promise<{
       (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(p.categoryKey)
         ? p.categoryKey
         : inferCategory(p.brand.name, p.name);
-    const nameL = p.name.toLowerCase();
-    const isCloud =
-      cat === "cloud" ||
-      nameL.includes("cloud") ||
-      nameL.includes("azure") ||
-      nameL.includes("backup");
-    if (!isCloud) continue;
+    // D1: Cloud solution features infrastructure SKUs only (categoryKey=cloud).
+    if (cat !== "cloud") continue;
     cloudish.push({
       id: p.id,
       title: p.name,
@@ -195,16 +192,8 @@ async function loadProductivityFeatured(): Promise<{
         ? p.categoryKey
         : inferCategory(p.brand.name, p.name);
     const nameL = p.name.toLowerCase();
-    const brandL = p.brand.name.toLowerCase();
-    const isOffice =
-      cat === "office" ||
-      nameL.includes("office") ||
-      nameL.includes("365") ||
-      nameL.includes("teams") ||
-      nameL.includes("outlook") ||
-      nameL.includes("onedrive") ||
-      brandL.includes("microsoft");
-    if (!isOffice) continue;
+    // D1-OD3: M365 solution features office-category SKUs only (no Windows OS).
+    if (cat !== "office") continue;
 
     let score = 0;
     if (nameL.includes("365") || nameL.includes("microsoft 365")) score += 50;
@@ -213,7 +202,7 @@ async function loadProductivityFeatured(): Promise<{
     else if (nameL.includes("outlook")) score += 30;
     else if (nameL.includes("onedrive")) score += 25;
     else if (nameL.includes("office")) score += 20;
-    if (cat === "office") score += 10;
+    score += 10;
 
     scored.push({
       score,
@@ -271,34 +260,17 @@ async function loadSecurityFeatured(): Promise<{
         ? p.categoryKey
         : inferCategory(p.brand.name, p.name);
     const nameL = p.name.toLowerCase();
-    const brandL = p.brand.name.toLowerCase();
 
-    const isSecurity =
-      cat === "security" ||
-      nameL.includes("antivirus") ||
-      nameL.includes("security") ||
-      nameL.includes("bitdefender") ||
-      nameL.includes("kaspersky") ||
-      nameL.includes("eset") ||
-      nameL.includes("norton") ||
-      nameL.includes("symantec") ||
-      nameL.includes("acronis") ||
-      brandL.includes("bitdefender") ||
-      brandL.includes("kaspersky") ||
-      brandL.includes("eset") ||
-      brandL.includes("norton") ||
-      brandL.includes("symantec") ||
-      brandL.includes("acronis");
-    if (!isSecurity) continue;
+    // D1-OD2: Security solution features active security-category endpoint SKUs only.
+    if (cat !== "security") continue;
 
     let score = 0;
     if (nameL.includes("bitdefender")) score += 50;
     else if (nameL.includes("kaspersky")) score += 48;
     else if (nameL.includes("eset") || nameL.includes("nod32")) score += 45;
     else if (nameL.includes("norton") || nameL.includes("symantec")) score += 42;
-    else if (nameL.includes("acronis")) score += 40;
     else if (nameL.includes("antivirus") || nameL.includes("security")) score += 30;
-    if (cat === "security") score += 10;
+    score += 10;
 
     scored.push({
       score,
@@ -465,13 +437,40 @@ async function readSolutionHero(file: string, fallback: { heroImageUrl: string }
   return resolveMediaUrl(cms.heroImageUrl, mediaBase) || cms.heroImageUrl || undefined;
 }
 
+const SOLUTION_CRUMB_NAME: Record<string, string> = {
+  "microsoft-365-office": "Microsoft 365 & Office",
+  cloud: "Cloud & Hạ tầng",
+  security: "Bảo mật",
+  backup: "Sao lưu và khôi phục",
+  "license-management": "Quản lý bản quyền",
+  "by-need": "Giải pháp theo nhu cầu",
+};
+
+function withSolutionBreadcrumb(slug: string, crumbName: string, children: ReactNode) {
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Trang chủ", path: "/" },
+    { name: "Giải pháp", path: "/solutions" },
+    { name: crumbName, path: `/solutions/${slug}` },
+  ]);
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
+      {children}
+    </>
+  );
+}
+
 export default async function SolutionPage({ params }: Props) {
   const { slug } = await params;
   const page = SOLUTION_PAGES[slug];
   if (!page) notFound();
+  const crumbName = SOLUTION_CRUMB_NAME[slug] ?? page.title;
 
   if (slug === "by-need") {
-    return <ByNeedSolutionLanding />;
+    return withSolutionBreadcrumb(slug, crumbName, <ByNeedSolutionLanding />);
   }
 
   if (slug === "cloud") {
@@ -488,7 +487,11 @@ export default async function SolutionPage({ params }: Props) {
     const cms = { ...defaultCmsCloudSolution, ...cmsRaw };
     const heroImageUrl =
       resolveMediaUrl(cms.heroImageUrl, mediaBase) || cms.heroImageUrl || undefined;
-    return <CloudSolutionLanding featured={featured} heroImageUrl={heroImageUrl} />;
+    return withSolutionBreadcrumb(
+      slug,
+      crumbName,
+      <CloudSolutionLanding featured={featured} heroImageUrl={heroImageUrl} />,
+    );
   }
 
   if (slug === "security") {
@@ -496,7 +499,11 @@ export default async function SolutionPage({ params }: Props) {
       loadSecurityFeatured(),
       readSolutionHero("security-solution.json", defaultCmsSecuritySolution),
     ]);
-    return <SecuritySolutionLanding featured={featured} heroImageUrl={heroImageUrl} />;
+    return withSolutionBreadcrumb(
+      slug,
+      crumbName,
+      <SecuritySolutionLanding featured={featured} heroImageUrl={heroImageUrl} />,
+    );
   }
 
   if (slug === "backup") {
@@ -504,7 +511,11 @@ export default async function SolutionPage({ params }: Props) {
       loadBackupFeatured(),
       readSolutionHero("backup-solution.json", defaultCmsBackupSolution),
     ]);
-    return <BackupSolutionLanding featured={featured} heroImageUrl={heroImageUrl} />;
+    return withSolutionBreadcrumb(
+      slug,
+      crumbName,
+      <BackupSolutionLanding featured={featured} heroImageUrl={heroImageUrl} />,
+    );
   }
 
   if (slug === "license-management") {
@@ -546,11 +557,13 @@ export default async function SolutionPage({ params }: Props) {
         };
       });
     }
-    return (
+    return withSolutionBreadcrumb(
+      slug,
+      crumbName,
       <LicenseManagementSolutionLanding
         loggedIn={Boolean(session)}
         assets={assets}
-      />
+      />,
     );
   }
 
@@ -566,7 +579,9 @@ export default async function SolutionPage({ params }: Props) {
           `${storage.wasabi.endpoint.replace(/\/$/, "")}/${storage.wasabi.bucket}`
         : "";
     const cms = { ...defaultCmsProductivity, ...cmsRaw };
-    return (
+    return withSolutionBreadcrumb(
+      slug,
+      crumbName,
       <ProductivitySolutionLanding
         featured={featured}
         heroImageUrl={resolveMediaUrl(cms.heroImageUrl, mediaBase) || cms.heroImageUrl || undefined}
@@ -576,9 +591,13 @@ export default async function SolutionPage({ params }: Props) {
         workSceneImageUrl={
           resolveMediaUrl(cms.workSceneImageUrl, mediaBase) || cms.workSceneImageUrl || undefined
         }
-      />
+      />,
     );
   }
 
-  return <IaLandingPage page={page} hubLabel="Giải pháp" hubHref="/solutions" />;
+  return withSolutionBreadcrumb(
+    slug,
+    crumbName,
+    <IaLandingPage page={page} hubLabel="Giải pháp" hubHref="/solutions" />,
+  );
 }

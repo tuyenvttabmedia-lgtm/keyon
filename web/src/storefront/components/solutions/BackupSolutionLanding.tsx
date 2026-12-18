@@ -15,7 +15,6 @@ import {
   Headphones,
   Headset,
   History,
-  Laptop,
   Lock,
   Server,
   ShieldCheck,
@@ -52,6 +51,7 @@ import {
   LANDING_HERO_PAD,
 } from "@/storefront/components/marketing/hero-shell";
 import { SolutionFinalCta } from "./SolutionFinalCta";
+import { RelatedTechnicalServices } from "./RelatedTechnicalServices";
 import { BrandLogo, BRAND_LOGO } from "@/storefront/brand-logo";
 
 export type BackupBrand = "acronis" | "aomei" | "veeam" | "microsoft" | "generic";
@@ -82,47 +82,42 @@ const ICON_SM = { size: 18, strokeWidth: 1.85, "aria-hidden": true as const };
 
 const HERO_POINTS: { title: string; body: string; Icon: LucideIcon }[] = [
   {
-    title: "License phần mềm backup",
-    body: "Chọn sản phẩm và license backup phù hợp với thiết bị hoặc hạ tầng.",
+    title: "Acronis trên catalog",
+    body: "Hiện có Acronis Cyber Protect Cloud — xem chi tiết và gói trên trang sản phẩm.",
     Icon: HardDrive,
   },
   {
-    title: "Tính năng theo vendor",
-    body: "Lịch sao lưu, lưu trữ, mã hóa và khôi phục tùy theo sản phẩm và gói license.",
+    title: "License ≠ dịch vụ DR",
+    body: "Mua license phần mềm khác với thuê KEYON triển khai Backup & Disaster Recovery.",
     Icon: ShieldCheck,
   },
   {
-    title: "Hỗ trợ chọn gói",
-    body: "Tư vấn tiếng Việt khi cần lựa chọn backup cho PC, server, Microsoft 365 hoặc Cloud.",
+    title: "Tư vấn khi cần đánh giá",
+    body: "Nhu cầu phức tạp hơn một SKU — gửi yêu cầu tư vấn trước khi mua.",
     Icon: Headset,
   },
 ];
 
 const DATA_PILLARS: { title: string; body: string; Icon: LucideIcon; logo?: string }[] = [
   {
-    title: "Thiết bị",
-    body: "Gói endpoint cho PC / laptop — sao lưu file hoặc image theo phần mềm vendor.",
-    Icon: Laptop,
+    title: "Sản phẩm đang bán",
+    body: "Acronis Cyber Protect Cloud — license backup/cyber protect theo gói vendor.",
+    Icon: HardDrive,
+    logo: "acronis",
   },
   {
-    title: "Hệ thống",
-    body: "Gói server / máy trạm — khôi phục theo khả năng của sản phẩm đã mua.",
+    title: "Kích hoạt trên hạ tầng của bạn",
+    body: "KEYON bàn giao license. Bản sao lưu nằm trên hệ thống bạn hoặc nhà cung cấp — không lưu trên KEYON.",
     Icon: Server,
   },
   {
-    title: "Dữ liệu quan trọng",
-    body: "Bảo vệ tài liệu, ảnh, database trên hạ tầng do bạn hoặc IT quản lý.",
+    title: "Phạm vi theo gói Acronis",
+    body: "Tính năng endpoint/server/cloud theo điều kiện gói Acronis đã chọn — xem PDP trước khi mua.",
     Icon: Database,
   },
   {
-    title: "Ứng dụng & SaaS",
-    body: "Backup dữ liệu Microsoft 365 và các nền tảng SaaS theo phạm vi hỗ trợ của từng sản phẩm.",
-    Icon: Cloud,
-    logo: "m365",
-  },
-  {
-    title: "Dữ liệu đám mây",
-    body: "Backup dữ liệu trên các nền tảng Cloud theo phạm vi hỗ trợ của từng sản phẩm.",
+    title: "Dịch vụ kỹ thuật DR",
+    body: "Cần thiết kế / triển khai backup-DR: xem dịch vụ Backup & Disaster Recovery (tách biệt catalog).",
     Icon: Cloud,
   },
 ];
@@ -220,8 +215,9 @@ export function BackupSolutionLanding({ featured, heroImageUrl }: Props) {
                 <span className="text-accent">Luôn có đường quay trở lại.</span>
               </p>
               <p className={`mt-3 max-w-xl ${PAGE_LEAD_CLASS}`}>
-                Khám phá phần mềm và license backup cho PC, máy chủ, Microsoft 365 và dữ liệu
-                Cloud trên KEYON, với thông tin rõ ràng và hỗ trợ kích hoạt tiếng Việt.
+                Catalog backup KEYON hiện có một sản phẩm active: Acronis Cyber Protect Cloud.
+                Phân biệt rõ mua license phần mềm và dịch vụ kỹ thuật Backup &amp; Disaster
+                Recovery.
               </p>
 
               <ul className="mt-5 grid gap-3 sm:grid-cols-3 sm:gap-2.5">
@@ -243,17 +239,23 @@ export function BackupSolutionLanding({ featured, heroImageUrl }: Props) {
 
               <div className="mt-auto flex flex-col gap-2.5 pt-6 sm:flex-row sm:flex-wrap">
                 <Link
-                  href="/categories/backup"
+                  href="/products/acronis-cyber-protect-cloud"
                   className={`inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER}`}
                 >
-                  Xem sản phẩm Backup →
+                  Xem Acronis →
+                </Link>
+                <Link
+                  href="/categories/backup"
+                  className={`inline-flex h-11 items-center justify-center rounded-xl border border-border bg-white px-5 ${CTA_LABEL_CLASS} text-navy ${TRANSITION_UI} hover:border-accent hover:text-accent`}
+                >
+                  Danh mục Backup
                 </Link>
                 <Link
                   href="/contact/quote"
                   className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-white px-5 ${CTA_LABEL_CLASS} text-navy ${TRANSITION_UI} hover:border-accent hover:text-accent`}
                 >
                   <Headphones {...ICON_SM} />
-                  Gửi yêu cầu tư vấn
+                  Tư vấn
                 </Link>
               </div>
             </div>
@@ -464,11 +466,22 @@ export function BackupSolutionLanding({ featured, heroImageUrl }: Props) {
         </div>
       </section>
 
+      <RelatedTechnicalServices
+        services={[
+          {
+            label: "Backup & Disaster Recovery",
+            href: "/services/backup-disaster-recovery",
+            blurb:
+              "Dịch vụ kỹ thuật thiết kế / triển khai backup-DR trên hạ tầng của bạn — tách biệt với mua license Acronis trên catalog.",
+          },
+        ]}
+      />
+
       <SolutionFinalCta
-        title="Đừng để mất dữ liệu mới bắt đầu sao lưu."
-        subtitle="Chọn phần mềm backup phù hợp và bắt đầu bảo vệ dữ liệu trên hệ thống của bạn."
-        primaryHref="/categories/backup"
-        primaryLabel="Xem sản phẩm Backup →"
+        title="Cần Acronis hoặc đánh giá backup?"
+        subtitle="Xem SKU đang bán, hoặc gửi tư vấn nếu cần phạm vi rộng hơn một sản phẩm."
+        primaryHref="/products/acronis-cyber-protect-cloud"
+        primaryLabel="Xem Acronis →"
         secondaryHref="/contact/quote"
         secondaryLabel="Liên hệ tư vấn →"
       />

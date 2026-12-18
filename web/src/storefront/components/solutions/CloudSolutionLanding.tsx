@@ -19,7 +19,6 @@ import {
   Check,
 } from "lucide-react";
 import { LANDING_CRUMB_GAP, LANDING_HERO_PAD } from "@/storefront/components/marketing/hero-shell";
-import { BrandLogo } from "@/storefront/brand-logo";
 import {
   BADGE_CLASS,
   BODY_MUTED_CLASS,
@@ -47,6 +46,7 @@ import {
   TRANSITION_UI,
 } from "@/storefront/effects";
 import { SolutionFinalCta } from "./SolutionFinalCta";
+import { RelatedTechnicalServices } from "./RelatedTechnicalServices";
 
 export type CloudFeaturedProduct = {
   id: string;
@@ -85,28 +85,27 @@ const SERVICES: {
     tone: "bg-sky-100 text-sky-700",
   },
   {
-    title: "Cloud Storage & Backup",
-    description: "Gói lưu trữ và license sao lưu — kích hoạt trên hạ tầng của bạn.",
-    href: "/solutions/backup",
+    title: "Triển khai VPS & Máy chủ",
+    description:
+      "Dịch vụ kỹ thuật triển khai trên hạ tầng đã mua — tách biệt với mua gói VPS trên catalog.",
+    href: "/services/cloud-server",
     Icon: HardDrive,
     tone: "bg-indigo-100 text-indigo-700",
   },
   {
-    title: "Cloud Security",
-    description: "License bảo mật trên catalog, theo điều kiện của từng nhà cung cấp.",
-    href: "/categories/security",
+    title: "Sao lưu liên quan",
+    description: "License backup (Acronis) nằm ở giải pháp Sao lưu — không phải gói hạ tầng Cloud.",
+    href: "/solutions/backup",
     Icon: ShieldCheck,
     tone: "bg-teal-100 text-teal-800",
   },
 ];
 
-const PLATFORMS: { name: string; logo: string; wide?: boolean }[] = [
-  { name: "Microsoft Azure", logo: "azure" },
-  { name: "AWS", logo: "aws", wide: true },
-  { name: "Google Cloud", logo: "googlecloud" },
-  { name: "Acronis", logo: "acronis" },
-  { name: "Cloudflare", logo: "cloudflare" },
-  { name: "Veeam", logo: "veeam", wide: true },
+/** Catalog infra lines only — no third-party cloud vendor claims. */
+const PLATFORMS: { name: string }[] = [
+  { name: "VPS Linux" },
+  { name: "VPS Windows" },
+  { name: "Dedicated Server" },
 ];
 
 const SEGMENTS: {
@@ -338,19 +337,16 @@ export function CloudSolutionLanding({ featured, heroImageUrl }: Props) {
             {PLATFORMS.map((p) => (
               <li
                 key={p.name}
-                className={`flex min-w-0 items-center gap-2.5 rounded-xl border border-border bg-white px-3 py-2.5 sm:min-w-[7.5rem] sm:px-3.5 ${ELEVATION_HAIRLINE} ${TRANSITION_UI} hover:border-accent/40`}
+                className={`flex min-w-0 items-center justify-center rounded-xl border border-border bg-white px-4 py-2.5 sm:min-w-[7.5rem] ${ELEVATION_HAIRLINE} ${TRANSITION_UI} hover:border-accent/40`}
               >
-                <span className="flex h-8 min-w-8 items-center justify-center" aria-hidden>
-                  <BrandLogo name={p.logo} size={28} wide={p.wide} />
-                </span>
-                <span className={`min-w-0 ${CARD_TITLE_CLASS} text-muted`}>{p.name}</span>
+                <span className={`min-w-0 ${CARD_TITLE_CLASS}`}>{p.name}</span>
               </li>
             ))}
           </ul>
 
           <p className={`mx-auto mt-5 max-w-2xl text-center ${BODY_MUTED_CLASS}`}>
-            KEYON cung cấp sản phẩm, license hoặc gói theo từng catalog và điều kiện của nhà
-            cung cấp.
+            Ba dòng hạ tầng trên catalog KEYON. Khách tự quản trị hệ điều hành và ứng dụng.
+            Triển khai kỹ thuật nằm ở mục Dịch vụ khi cần.
           </p>
         </div>
       </section>
@@ -534,6 +530,24 @@ export function CloudSolutionLanding({ featured, heroImageUrl }: Props) {
           </ol>
         </div>
       </section>
+
+      <RelatedTechnicalServices
+        lead="Mua VPS/Dedicated trên catalog khác với thuê KEYON triển khai hoặc quản trị hệ thống."
+        services={[
+          {
+            label: "Triển khai VPS & Máy chủ",
+            href: "/services/cloud-server",
+            blurb:
+              "Dịch vụ kỹ thuật triển khai/cấu hình máy chủ theo phạm vi đã chốt khi tư vấn — không gồm quản trị liên tục trừ khi chọn gói Managed IT riêng.",
+          },
+          {
+            label: "Managed IT / MSP",
+            href: "/services/managed-it",
+            blurb:
+              "Đồng hành vận hành IT theo hợp đồng dịch vụ — tách biệt với việc mua hạ tầng trên catalog.",
+          },
+        ]}
+      />
 
       <SolutionFinalCta
         title="Chưa biết chọn gói Cloud nào phù hợp?"

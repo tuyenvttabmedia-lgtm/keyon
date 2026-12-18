@@ -212,7 +212,7 @@ function quoteHeroCopy(requestType: string): {
     return {
       title: "Yêu cầu hỗ trợ bàn giao và kích hoạt",
       lead: "Mô tả sản phẩm đã mua, số người dùng và đội IT phụ trách. KEYON tiếp nhận yêu cầu và hỗ trợ bàn giao, kích hoạt.",
-      crumb: "Dịch vụ triển khai",
+      crumb: "Hỗ trợ bàn giao license",
       cardTitle: "Quy trình bàn giao",
       cardLead: "Không cần tài khoản. Gửi phạm vi để KEYON hỗ trợ bàn giao và kích hoạt.",
       cardSteps: IMPLEMENTATION_CARD_STEPS,

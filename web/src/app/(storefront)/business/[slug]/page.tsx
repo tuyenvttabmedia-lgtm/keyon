@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { IaLandingPage } from "@/storefront/components/marketing/IaLanding";
 import { VolumeLicensingLanding } from "@/storefront/components/business/VolumeLicensingLanding";
@@ -8,6 +9,7 @@ import { ImplementationLanding } from "@/storefront/components/business/Implemen
 import { ContractsLanding } from "@/storefront/components/business/ContractsLanding";
 import { BUSINESS_PAGES } from "@/storefront/nav/ia-pages";
 import { buildMainPageMetadata } from "@/server/seo/metadata";
+import { buildBreadcrumbJsonLd } from "@/server/seo/structured-data";
 import { absoluteTitle } from "@/server/seo/title";
 
 export const dynamic = "force-dynamic";
@@ -49,9 +51,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (slug === "implementation") {
     return {
       ...(await buildMainPageMetadata(`/business/${slug}`)),
-      title: absoluteTitle("Dịch vụ triển khai bản quyền phần mềm | KEYON"),
+      title: absoluteTitle("Hỗ trợ bàn giao license | KEYON"),
       description:
-        "KEYON hỗ trợ triển khai, bàn giao và kích hoạt bản quyền phần mềm cho doanh nghiệp theo số lượng người dùng và nhu cầu thực tế.",
+        "KEYON hỗ trợ bàn giao, kích hoạt và hướng dẫn sử dụng bản quyền sau khi mua — theo số lượng người dùng và loại license.",
     };
   }
   if (slug === "contracts") {
@@ -69,24 +71,55 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+const BUSINESS_CRUMB_NAME: Record<string, string> = {
+  "volume-licensing": "Mua bản quyền số lượng lớn",
+  subscriptions: "Subscription & Gia hạn",
+  contracts: "Hợp đồng & đơn hàng",
+  "licensing-consulting": "Tư vấn bản quyền",
+  implementation: "Hỗ trợ bàn giao license",
+};
+
+function withBusinessBreadcrumb(slug: string, crumbName: string, children: ReactNode) {
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Trang chủ", path: "/" },
+    { name: "Doanh nghiệp", path: "/business" },
+    { name: crumbName, path: `/business/${slug}` },
+  ]);
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
+      {children}
+    </>
+  );
+}
+
 export default async function BusinessPage({ params }: Props) {
   const { slug } = await params;
   const page = BUSINESS_PAGES[slug];
   if (!page) notFound();
+  const crumbName = BUSINESS_CRUMB_NAME[slug] ?? page.title;
+
   if (slug === "volume-licensing") {
-    return <VolumeLicensingLanding />;
+    return withBusinessBreadcrumb(slug, crumbName, <VolumeLicensingLanding />);
   }
   if (slug === "subscriptions") {
-    return <SubscriptionsLanding />;
+    return withBusinessBreadcrumb(slug, crumbName, <SubscriptionsLanding />);
   }
   if (slug === "licensing-consulting") {
-    return <LicensingConsultingLanding />;
+    return withBusinessBreadcrumb(slug, crumbName, <LicensingConsultingLanding />);
   }
   if (slug === "implementation") {
-    return <ImplementationLanding />;
+    return withBusinessBreadcrumb(slug, crumbName, <ImplementationLanding />);
   }
   if (slug === "contracts") {
-    return <ContractsLanding />;
+    return withBusinessBreadcrumb(slug, crumbName, <ContractsLanding />);
   }
-  return <IaLandingPage page={page} hubLabel="Doanh nghiệp" hubHref="/business" />;
+  return withBusinessBreadcrumb(
+    slug,
+    crumbName,
+    <IaLandingPage page={page} hubLabel="Doanh nghiệp" hubHref="/business" />,
+  );
 }

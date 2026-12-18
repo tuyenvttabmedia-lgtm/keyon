@@ -207,7 +207,7 @@ export const homeFixture: HomeContent = {
     visible: true,
     title: "Giải pháp theo nhu cầu vận hành",
     subtitle:
-      "Từ năng suất, cloud, bảo mật đến backup và quản lý bản quyền — KEYON giúp doanh nghiệp lựa chọn, triển khai và quản lý các giải pháp số phù hợp.",
+      "Từ năng suất, cloud, bảo mật đến backup và quản lý bản quyền — KEYON giúp doanh nghiệp lựa chọn, mua và quản lý các giải pháp số phù hợp.",
     ctaLabel: "Khám phá giải pháp →",
     ctaHref: "/solutions",
     secondaryCtaLabel: "Dành cho doanh nghiệp",
@@ -341,7 +341,7 @@ export const homeFixture: HomeContent = {
           { label: "Volume licensing", href: "/business/volume-licensing" },
           { label: "Subscriptions", href: "/business/subscriptions" },
           { label: "Tư vấn bản quyền", href: "/business/licensing-consulting" },
-          { label: "Dịch vụ triển khai", href: "/business/implementation" },
+          { label: "Hỗ trợ bàn giao license", href: "/business/implementation" },
           { label: "Hợp đồng & đơn hàng", href: "/business/contracts" },
           { label: "Báo giá doanh nghiệp", href: "/contact/quote" },
         ],

@@ -29,13 +29,13 @@ const BENEFITS = [
     Icon: LayoutGrid,
   },
   {
-    title: "Theo dõi thời hạn",
-    body: "Kiểm tra subscription đang sử dụng và thời điểm cần gia hạn.",
+    title: "Theo dõi trong Tài khoản",
+    body: "Xem license/subscription đã bàn giao và hạn dùng đã ghi nhận — không phải cổng billing tự động.",
     Icon: Bell,
   },
   {
-    title: "Hỗ trợ gia hạn",
-    body: "Tư vấn gia hạn theo sản phẩm, số lượng và nhu cầu sử dụng tiếp theo.",
+    title: "Gia hạn chủ động",
+    body: "Mua lại trên catalog hoặc gửi báo giá khi cần đổi số lượng / thời hạn.",
     Icon: RefreshCw,
   },
 ] as const;
@@ -70,8 +70,9 @@ export function SubscriptionHero() {
               Subscription &amp; gia hạn bản quyền phần mềm
             </h1>
             <p className={`mt-3.5 max-w-full break-words ${PAGE_LEAD_CLASS}`}>
-              Mua subscription phần mềm theo thời hạn phù hợp, theo dõi thời gian sử dụng và được hỗ
-              trợ khi gia hạn hoặc thay đổi nhu cầu.
+              Mua subscription theo thời hạn đã chọn trên catalog. Gia hạn bằng cách mua lại đúng
+              SKU hoặc gửi báo giá — KEYON không tự trừ tiền gia hạn định kỳ. Tài khoản giúp xem
+              license đã bàn giao và hạn dùng khi có.
             </p>
 
             <ul className="mt-5 space-y-2.5">

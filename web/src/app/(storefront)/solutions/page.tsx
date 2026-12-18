@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SolutionsHubLanding } from "@/storefront/components/solutions/SolutionsHubLanding";
 import { buildMainPageMetadata } from "@/server/seo/metadata";
+import { buildBreadcrumbJsonLd } from "@/server/seo/structured-data";
 import { absoluteTitle } from "@/server/seo/title";
 import { defaultCmsSolutions, readJsonFile } from "@/server/cms/store";
 import { resolveMediaUrl } from "@/lib/media-url";
@@ -30,10 +31,20 @@ export default async function SolutionsHubPage() {
       : "";
   const cms = { ...defaultCmsSolutions, ...cmsRaw };
   const heroImageUrl = resolveMediaUrl(cms.heroImageUrl, mediaBase) || cms.heroImageUrl || undefined;
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Trang chủ", path: "/" },
+    { name: "Giải pháp", path: "/solutions" },
+  ]);
   return (
-    <SolutionsHubLanding
-      introEmbedUrl={toVideoEmbedUrl(cms.introVideoUrl)}
-      heroImageUrl={heroImageUrl}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
+      <SolutionsHubLanding
+        introEmbedUrl={toVideoEmbedUrl(cms.introVideoUrl)}
+        heroImageUrl={heroImageUrl}
+      />
+    </>
   );
 }

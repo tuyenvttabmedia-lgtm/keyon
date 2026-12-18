@@ -7,6 +7,7 @@
 **Amended:** 2026-09-21 — Knowledge section public slugs Vietnamese (`chuyen-sau` / `huong-dan` / `tin-tuc`); Admin Chuyên mục vs Chủ đề.  
 **Amended:** 2026-09-21 — Hub path **`/kien-thuc`**; topic archives; Tin tức is chuyên mục under Kiến thức. Pre-index: no permanent redirects from `/knowledge` required.  
 **Amended:** 2026-10-05 — Header thêm mega **Dịch vụ** (`/services`). `/dich-vu` 301 về `/services`. Vẫn là presentation layer trong `ia.ts`. CMS `nav.json` không điều khiển menu cha hay menu con.  
+**Amended:** 2026-12-18 — Align with locked IA Baseline (`KEYON_IA_BASELINE_v1.md`) / Phase D1: canonical M365 solution is `/solutions/microsoft-365-office` (legacy `/solutions/productivity` superseded; **no** resurrect / redirect). Business child label **Hỗ trợ bàn giao license** → `/business/implementation`. Solutions mega = five baseline topics; `/solutions/by-need` may remain as URL + sitemap, demoted from mega.  
 **Decisions:** NAV-01 … NAV-05
 
 ---
@@ -24,7 +25,7 @@ KEYON sells software licenses (and later cloud/services). Early nav mixed Catego
 | Brand | Vendor identity | `/brands/microsoft` |
 | Category | Catalog taxonomy | `/categories/office` |
 | Collection | Merchandising group in Shop mega | “Windows”, “Backup” (`SHOP_COLLECTIONS`) |
-| Solution | Problem-oriented landing | `/solutions/productivity` |
+| Solution | Problem-oriented landing | `/solutions/microsoft-365-office` |
 | Service | Triển khai / quản lý đã chốt phạm vi | `/services/{slug}` |
 | Navigation | IA presentation layer | Header mega / footer |
 
@@ -83,9 +84,11 @@ Section inference when omitted: `huong-dan` topic→guides, `tin-keyon`→news, 
 | 1 | Mega, landings, stubs | Taxonomy DB migrate |
 | 2 | Article routes under `/kien-thuc`, 301 `/blog` + `/knowledge`, `SHOP_COLLECTIONS` export, admin section picker | Prisma Category/Collection |
 
-### NAV-05 — Productivity naming
+### NAV-05 — Microsoft productivity solution (superseded path)
 
-Solution label: **“Năng suất & Cộng tác”** → `/solutions/productivity`.
+**Current (IA Baseline):** label **“Microsoft & Năng suất làm việc”** → canonical **`/solutions/microsoft-365-office`**.
+
+**Historical (superseded):** early Phase 1 used label “Năng suất & Cộng tác” → `/solutions/productivity`. That path is **not** canonical; do not resurrect the URL or add a redirect unless Owner authorizes SEO migration separately.
 
 ### Header shape
 

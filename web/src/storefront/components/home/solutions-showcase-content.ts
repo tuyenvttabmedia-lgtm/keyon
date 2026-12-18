@@ -36,11 +36,11 @@ export const HOME_SOLUTION_SHOWCASE: Record<
   "microsoft-365-office": {
     tabLabel: "Microsoft & Productivity",
     panelKicker: "Microsoft & Productivity",
-    headline: "Microsoft 365, Windows và Office trên một nền tảng",
-    lead: "KEYON phân phối Microsoft 365, Windows và Office — license và subscription cho cá nhân, đội nhóm và doanh nghiệp.",
+    headline: "Microsoft 365 và Office trên một nền tảng",
+    lead: "KEYON phân phối Microsoft 365 và Office — license và subscription cho cá nhân, đội nhóm và doanh nghiệp.",
     checks: [
       "Microsoft 365 và Office",
-      "Windows",
+      "Gói Personal trên catalog",
       "Subscription và license theo gói",
       "Gia hạn và hỗ trợ tiếng Việt",
     ],
@@ -52,15 +52,9 @@ export const HOME_SOLUTION_SHOWCASE: Record<
         tone: "sky",
       },
       {
-        id: "windows",
-        label: "Windows",
-        slot: "tr",
-        tone: "violet",
-      },
-      {
         id: "office",
         label: "Office",
-        slot: "br",
+        slot: "tr",
         tone: "teal",
       },
       {
@@ -68,6 +62,12 @@ export const HOME_SOLUTION_SHOWCASE: Record<
         label: "Teams",
         slot: "bl",
         tone: "amber",
+      },
+      {
+        id: "onedrive",
+        label: "OneDrive",
+        slot: "br",
+        tone: "violet",
       },
     ],
   },
