@@ -27,6 +27,12 @@ const STATS = [
 ];
 
 export function ShopView(props: ShopCatalogProps) {
+  const heading = props.heading?.trim() || "Cửa hàng";
+  const lead =
+    props.lead?.trim() ||
+    "Bản quyền phần mềm chính hãng, giá minh bạch và giao license theo từng sản phẩm.";
+  const crumbCurrent = props.crumbCurrent?.trim();
+
   return (
     <div>
       <section className="border-b border-border bg-white">
@@ -39,16 +45,26 @@ export function ShopView(props: ShopCatalogProps) {
                 </Link>
               </li>
               <li aria-hidden>›</li>
-              <li className={BREADCRUMB_CURRENT_CLASS}>Sản phẩm</li>
+              {crumbCurrent ? (
+                <>
+                  <li>
+                    <Link href="/products" className="transition hover:text-accent">
+                      Sản phẩm
+                    </Link>
+                  </li>
+                  <li aria-hidden>›</li>
+                  <li className={BREADCRUMB_CURRENT_CLASS}>{crumbCurrent}</li>
+                </>
+              ) : (
+                <li className={BREADCRUMB_CURRENT_CLASS}>Sản phẩm</li>
+              )}
             </ol>
           </nav>
 
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
             <div className="min-w-0 lg:max-w-[22rem] xl:max-w-md">
-              <h1 className={PAGE_TITLE_CLASS}>Cửa hàng</h1>
-              <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>
-                Bản quyền phần mềm chính hãng, giá minh bạch và giao license theo từng sản phẩm.
-              </p>
+              <h1 className={PAGE_TITLE_CLASS}>{heading}</h1>
+              <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>{lead}</p>
             </div>
             {/* Mockup shop-desktop: khung xám · grid-cols-2 · gạch dọc/ngang giữa các ô */}
             <div className="w-full overflow-hidden rounded-2xl bg-surface lg:max-w-xl">

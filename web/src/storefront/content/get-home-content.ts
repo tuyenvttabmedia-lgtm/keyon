@@ -603,8 +603,14 @@ function sanitizeFooterColumns(
           }
           if (href === "/categories/design") href = "/categories/adobe";
           if (href === "/contact/sales") href = "/contact/quote";
+          // Legacy Knowledge hub paths (ADR-006 / IA Baseline Phase A) — map before generic prefix rules.
+          if (href === "/knowledge" || href === "/knowledge/") {
+            href = "/kien-thuc";
+          } else if (href === "/knowledge/news" || href === "/knowledge/news/") {
+            href = "/kien-thuc/tin-tuc";
+          }
           if (href === "/resources" || href.startsWith("/resources/")) {
-            href = href.replace(/^\/resources/, "/kien-thuc").replace(/^\/knowledge/, "/kien-thuc");
+            href = href.replace(/^\/resources/, "/kien-thuc");
           }
           if (label === "Tài nguyên") label = "Kiến thức";
           if (label === "Hướng dẫn nhận hàng" || label === "Cách nhận hàng") {

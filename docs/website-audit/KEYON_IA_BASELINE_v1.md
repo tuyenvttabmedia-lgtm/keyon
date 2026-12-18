@@ -308,4 +308,4 @@ Mọi đề xuất danh mục mới, menu mới, landing mới, đổi URL, xóa
 | D6 | Brand trống: ẩn nav + sitemap; SEO check trước noindex/unpublish | **CONFIRMED** |
 | D7 | Thứ tự Phase A → F | **CONFIRMED** |
 
-**Implementation status:** `BASELINE_LOCKED_AWAITING_PHASE_A` — chờ Owner/agent bắt đầu Phase A (không tự implement trong bước ghi baseline này trừ khi Owner yêu cầu riêng).
+**Implementation status:** Phase A implemented in code — see `KEYON_PHASE_A_IMPLEMENTATION_REPORT.md` (`PHASE_A_COMPLETE_WITH_LIMITATIONS`; no prod deploy in that authorization). **Phase B+ not started.**

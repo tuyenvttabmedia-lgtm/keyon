@@ -26,6 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Category pages (ADR-006) — `/categories/{slug}`
+  // `/categories` hub is already in MAIN_SEO_PATHS — do not push again (Phase A dedupe).
   for (const cat of PRODUCT_CATEGORY_KEYS) {
     if (cat === "other") continue;
     entries.push({
@@ -35,13 +36,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     });
   }
-
-  entries.push({
-    url: absoluteUrl("/categories"),
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.65,
-  });
 
   for (const slug of ACTIVE_SOLUTION_SLUGS) {
     entries.push({

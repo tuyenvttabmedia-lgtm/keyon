@@ -8,12 +8,13 @@ import type {
 
 export const SHOP_PAGE_SIZE = 24;
 
+/** Public category display names (IA Baseline v1 / Phase A H1 + shop filters). Primary mega labels stay in `ia.ts`. */
 export const CATEGORY_LABELS: Record<ShopCategoryId, string> = {
-  windows: "Windows & OS",
+  windows: "Windows & Hệ điều hành",
   office: "Microsoft 365 & Office",
-  adobe: "Adobe",
-  cloud: "Cloud & Hạ tầng",
-  security: "Bảo mật",
+  adobe: "Adobe Creative",
+  cloud: "VPS & Máy chủ",
+  security: "Bảo mật máy tính",
   backup: "Backup & Storage",
   autodesk: "Autodesk",
   other: "Khác",

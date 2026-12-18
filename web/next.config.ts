@@ -51,6 +51,27 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Legacy Knowledge hub (IA Baseline Phase A) — single-hop 301s.
+      {
+        source: "/knowledge",
+        destination: "/kien-thuc",
+        permanent: true,
+      },
+      {
+        source: "/knowledge/",
+        destination: "/kien-thuc",
+        permanent: true,
+      },
+      {
+        source: "/knowledge/news",
+        destination: "/kien-thuc/tin-tuc",
+        permanent: true,
+      },
+      {
+        source: "/knowledge/news/",
+        destination: "/kien-thuc/tin-tuc",
+        permanent: true,
+      },
       {
         source: "/solutions/software-licensing",
         destination: "/solutions/by-need",

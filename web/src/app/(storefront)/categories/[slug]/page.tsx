@@ -14,7 +14,10 @@ import {
   toNextMetadata,
 } from "@/server/seo/metadata";
 import { loadSiteSettings } from "@/server/seo/settings";
-import { buildItemListJsonLd } from "@/server/seo/structured-data";
+import {
+  buildBreadcrumbJsonLd,
+  buildItemListJsonLd,
+} from "@/server/seo/structured-data";
 
 export const dynamic = "force-dynamic";
 
@@ -100,9 +103,18 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           })),
         })
       : null;
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Trang chủ", path: "/" },
+    { name: "Sản phẩm", path: "/products" },
+    { name: label, path: `/categories/${cat}` },
+  ]);
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
       {itemListLd ? (
         <script
           type="application/ld+json"
@@ -115,6 +127,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           categories={categories}
           initialCategory={cat as ShopCategoryId}
           initialQuery={initialQuery}
+          heading={label}
+          crumbCurrent={label}
         />
       </Suspense>
     </>

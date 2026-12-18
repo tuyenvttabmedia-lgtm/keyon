@@ -46,6 +46,15 @@ export type ShopCatalogProps = {
   categories: ShopCategoryMeta[];
   initialCategory?: string;
   initialQuery?: string;
+  /** Page H1 — defaults to “Cửa hàng” on the all-products catalog. */
+  heading?: string;
+  /** Optional lead under H1. */
+  lead?: string;
+  /**
+   * When set, breadcrumb is Trang chủ › Sản phẩm › {crumbCurrent}.
+   * When omitted, breadcrumb ends at “Sản phẩm” (catalog hub).
+   */
+  crumbCurrent?: string;
 };
 
 export type { ReceiveKind };
