@@ -2,6 +2,7 @@ import { getStorefrontChrome } from "@/storefront/content/get-storefront-chrome"
 import { SiteHeader } from "@/storefront/components/SiteHeader";
 import { SiteFooter } from "@/storefront/components/SiteFooter";
 import { SiteJsonLd } from "@/storefront/components/seo/SiteJsonLd";
+import { MeasurementBeacon } from "@/storefront/components/seo/MeasurementBeacon";
 
 /**
  * Marketing shell — chrome only (no full HomeContent / catalog).
@@ -17,6 +18,7 @@ export default async function StorefrontLayout({
   return (
     <>
       <SiteJsonLd />
+      <MeasurementBeacon />
       <SiteHeader brand={chrome.brand} />
       <main className="flex-1">{children}</main>
       <SiteFooter
