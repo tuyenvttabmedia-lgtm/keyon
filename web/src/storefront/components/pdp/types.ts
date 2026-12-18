@@ -2,6 +2,7 @@ import type { ShopCategoryId, ShopProduct } from "@/storefront/components/shop/t
 import type { ReceiveKind } from "@/storefront/content/types";
 import type { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import type { OfferingProfile } from "@/storefront/lib/offering-profile";
+import type { PdpMode } from "@/storefront/lib/pdp-mode";
 
 export type PdpVariantOption = {
   id: string;
@@ -15,6 +16,10 @@ export type PdpVariantOption = {
   slaPromise?: string | null;
   canBuy: boolean;
   fulfillmentInstant: boolean;
+  /** Raw fulfillment strategy — used by resolvePdpMode (E1). */
+  fulfillmentStrategy?: string | null;
+  /** Raw sales motion — used by resolvePdpMode (E1). */
+  salesMotion?: string | null;
   quoteRequired?: boolean;
   licenseChannel?: string | null;
   licenseTerm?: string | null;
@@ -66,6 +71,11 @@ export type PdpProductData = {
   /** Rich HTML for «Hướng dẫn sử dụng» tab (empty → empty state) */
   usageGuideHtml: string;
   offeringProfile: OfferingProfile;
+  /**
+   * Presentation mode for the initial/selected variant at load time (E1).
+   * Client re-resolves when the shopper changes variant.
+   */
+  pdpMode: PdpMode;
   faqs: { id: string; question: string; answer: string }[];
   related: ShopProduct[];
   defaultEmail: string;

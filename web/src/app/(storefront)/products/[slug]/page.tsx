@@ -33,6 +33,7 @@ import {
   catalogFeatureFallback,
   parseOfferingProfile,
 } from "@/storefront/lib/offering-profile";
+import { resolvePdpMode } from "@/storefront/lib/pdp-mode";
 import {
   infraCrossSellRank,
   mapProductsToShopCards,
@@ -211,6 +212,8 @@ export default async function ProductPage({
       slaPromise: v.slaPromise,
       canBuy,
       fulfillmentInstant: v.fulfillmentStrategy === "INSTANT",
+      fulfillmentStrategy: v.fulfillmentStrategy,
+      salesMotion: v.salesMotion,
       quoteRequired: variantShowsQuoteCta(v),
       licenseChannel: v.licenseChannel,
       licenseTerm: v.licenseTerm,
@@ -343,6 +346,12 @@ export default async function ProductPage({
   }
 
   const offeringProfile = parseOfferingProfile(product.offeringProfile);
+  const initialDbVariant = variantsRaw.find((v) => v.id === activeVariant.id)!;
+  const pdpMode = resolvePdpMode({
+    offeringProfile: product.offeringProfile,
+    salesMotion: initialDbVariant.salesMotion,
+    fulfillmentStrategy: initialDbVariant.fulfillmentStrategy,
+  });
 
   const data: PdpProductData = {
     slug: product.slug,
@@ -391,13 +400,13 @@ export default async function ProductPage({
     },
     usageGuideHtml: cmsUsageGuideHtml,
     offeringProfile,
+    pdpMode,
     faqs: cmsFaqs,
     related,
     defaultEmail: session?.email ?? "",
     loggedIn: Boolean(session),
   };
 
-  const initialDb = variantsRaw.find((v) => v.id === activeVariant.id)!;
   const jsonLd = buildProductJsonLd({
     name: product.name,
     description:
@@ -409,7 +418,7 @@ export default async function ProductPage({
           : product.description.trim().slice(0, 300)
         : undefined),
     brandName: product.brand.name,
-    sku: initialDb.sku,
+    sku: initialDbVariant.sku,
     priceVnd: activeVariant.priceVnd,
     url: absoluteUrl(`/products/${product.slug}`),
     imageUrl: cmsGallery[0] ?? product.ogImageUrl,

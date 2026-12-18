@@ -39,6 +39,11 @@ import {
 } from "@/storefront/typography";
 import { QUOTE_HREF } from "@/storefront/lib/cta";
 import { trackViewItem } from "@/storefront/lib/analytics";
+import {
+  pdpModeUsesPlanLayout,
+  resolvePdpMode,
+  type PdpMode,
+} from "@/storefront/lib/pdp-mode";
 import type { PdpProductData, PdpTabId, PdpVariantOption } from "./types";
 import {
   catalogDescriptionFallback,
@@ -209,6 +214,17 @@ export function PdpView({ data }: { data: PdpProductData }) {
     [data.licenseDefaults, variant],
   );
 
+  // E1: presentation mode from selected variant (OD1 ordered rules).
+  const pdpMode: PdpMode = useMemo(
+    () =>
+      resolvePdpMode({
+        offeringProfile: data.offeringProfile,
+        salesMotion: variant.salesMotion,
+        fulfillmentStrategy: variant.fulfillmentStrategy,
+      }),
+    [data.offeringProfile, variant.salesMotion, variant.fulfillmentStrategy],
+  );
+
   useEffect(() => {
     trackViewItem({
       value: variant.priceVnd,
@@ -296,11 +312,16 @@ export function PdpView({ data }: { data: PdpProductData }) {
   const compare = variant.compareAtPriceVnd;
   const disc = variant.discountPercent;
 
-  const planLayout = data.offeringProfile === "INFRASTRUCTURE";
-  const softwareLayout = data.offeringProfile === "SOFTWARE";
+  const planLayout = pdpModeUsesPlanLayout(pdpMode, data.offeringProfile);
+  // Purchase/buy-box layout: preserve consumer software UX for Mode A SOFTWARE,
+  // Mode B scaffold, and Mode C non-infra (e.g. M365 Personal) — E1 only.
+  const softwareLayout =
+    (pdpMode === "CONSUMER" && data.offeringProfile === "SOFTWARE") ||
+    pdpMode === "BUSINESS" ||
+    (pdpMode === "SUBSCRIPTION_INFRA" && !planLayout);
 
   return (
-    <div className="bg-white pb-28">
+    <div className="bg-white pb-28" data-pdp-mode={pdpMode}>
       <div className="home-container home-section">
         <Breadcrumb data={data} variant={variant} />
 
@@ -342,7 +363,35 @@ export function PdpView({ data }: { data: PdpProductData }) {
 
         {planLayout ? (
           <InfraProductStory data={data} variant={variant} />
-        ) : softwareLayout ? (
+        ) : pdpMode === "BUSINESS" ? (
+          <>
+            <FeatureBar
+              features={data.features}
+              instant={variant.fulfillmentInstant}
+              brandName={data.brandName}
+              receiveLabel={variant.receiveLabel}
+              activationLabel={license.activationLabel}
+              profile={data.offeringProfile}
+            />
+            <BusinessProductStory data={data} variant={variant} license={license} />
+          </>
+        ) : pdpMode === "SUBSCRIPTION_INFRA" ? (
+          <>
+            <FeatureBar
+              features={data.features}
+              instant={variant.fulfillmentInstant}
+              brandName={data.brandName}
+              receiveLabel={variant.receiveLabel}
+              activationLabel={license.activationLabel}
+              profile={data.offeringProfile}
+            />
+            <SubscriptionInfraProductStory
+              data={data}
+              variant={variant}
+              license={license}
+            />
+          </>
+        ) : data.offeringProfile === "SOFTWARE" ? (
           <>
             <FeatureBar
               features={data.features}
@@ -2939,6 +2988,47 @@ function softwareReceiveSteps(
     },
     { title: "Bắt đầu sử dụng", body: `Cài đặt và bắt đầu dùng ${productName}.` },
   ];
+}
+
+/**
+ * E1 Mode B scaffold — business information hierarchy without inventing
+ * volume discounts, SLA, or commercial claims. Reuses the shared software
+ * story body until E2 content work is authorized.
+ */
+function BusinessProductStory({
+  data,
+  variant,
+  license,
+}: {
+  data: PdpProductData;
+  variant: PdpVariantOption;
+  license: LicensePresentation;
+}) {
+  return (
+    <div data-pdp-story="business">
+      <SoftwareProductStory data={data} variant={variant} license={license} />
+    </div>
+  );
+}
+
+/**
+ * E1 Mode C scaffold for non-plan subscription products (e.g. M365 Personal).
+ * Infrastructure plan-board products keep InfraProductStory via planLayout.
+ */
+function SubscriptionInfraProductStory({
+  data,
+  variant,
+  license,
+}: {
+  data: PdpProductData;
+  variant: PdpVariantOption;
+  license: LicensePresentation;
+}) {
+  return (
+    <div data-pdp-story="subscription-infra">
+      <SoftwareProductStory data={data} variant={variant} license={license} />
+    </div>
+  );
 }
 
 function SoftwareProductStory({
