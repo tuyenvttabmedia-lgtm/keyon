@@ -1,7 +1,7 @@
 # KEYON — Proposed Information Architecture
 
-**Status:** PROPOSAL ONLY — **not implemented**  
-**Depends on:** Owner review of audit reports  
+**Status:** SUPERSEDED as planning source by **`KEYON_IA_BASELINE_v1.md`** (Owner Direction Confirmed)  
+**Note:** Keep this file for audit history. Implementation must follow the Baseline, not this proposal where they differ (notably: **keep** `/products/cloud-server` URL; display name VPS Linux only).  
 **Principle:** Preserve ADR-006 layer meanings; reduce label collision; do not invent empty shelves
 
 ---

@@ -1,9 +1,11 @@
 # KEYON — Website IA & Catalog Audit — Executive Summary
 
-**FINAL STATUS: `AUDIT_COMPLETE_PENDING_OWNER_REVIEW`**  
-**Date:** 2026-12-18  
+**FINAL STATUS: `AUDIT_COMPLETE` → Owner Direction locked in `KEYON_IA_BASELINE_v1.md`**  
+**Implementation status:** `BASELINE_LOCKED_AWAITING_PHASE_A`  
+**Date:** 2026-12-18 (audit) · Baseline confirmed 2026-12-18  
 **Site:** https://keyon.vn/  
-**Scope:** Analysis only — **no code, DB, URL, SEO, content, or deploy changes**
+**Scope (audit):** Analysis only — **no code, DB, URL, SEO, content, or deploy changes**  
+**Next:** Follow `KEYON_IA_BASELINE_v1.md` Phase A→F after explicit start of implementation.
 
 ### Report pack
 
@@ -115,49 +117,26 @@ Full tree: `KEYON_PROPOSED_INFORMATION_ARCHITECTURE.md`.
 
 ---
 
-## 7. Owner Decision section
+## 7. Owner Decision section — LOCKED
 
-Please approve or amend each item:
+Canonical baseline: **`KEYON_IA_BASELINE_v1.md`**.
 
-### D1 — Navigation structure
-- [ ] **Approve** keep 6 megas + proposed label qualifiers  
-- [ ] **Amend** (specify which mega to add/remove)
-
-### D2 — Categories merge/split
-- [ ] **Approve** keep 7 public categories; add Personal/Business **facets** only  
-- [ ] **Request splits now** (e.g. Windows Server shelf, Enterprise Security) — note: risk of empty shelves
-
-### D3 — Landing / solution consolidation
-- [ ] **Approve** demote `/solutions/by-need` from mega (keep URL)  
-- [ ] **Approve** rewrite Cloud/Security/Backup solutions to non-duplicate intent  
-- [ ] **Keep all solutions in mega as-is**
-
-### D4 — Product templates
-- [ ] **Approve** 3 PDP variants (Consumer / Business-Quote / Subscription-Infra) + shared Category/Solution/Service templates  
-- [ ] **Prefer single PDP template only**
-
-### D5 — URL changes
-- [ ] **Approve** `/products/cloud-server` → `/products/vps-linux` + 301  
-- [ ] **Keep slug**; only change title/nav labels  
-- [ ] **Approve** `/knowledge` and `/knowledge/news` → `/kien-thuc`… 301s  
-- [ ] **No URL changes** beyond broken-link fixes
-
-### D6 — Empty brands
-- [ ] **Noindex/unpublish** until stocked  
-- [ ] **Stock** ESET/Norton/McAfee/VMware  
-- [ ] **Leave indexed** (not recommended)
-
-### D7 — What to implement first
-Recommended default if Owner wants minimal risk: **D5 knowledge redirects + D1/D4 hygiene (H1, labels) → then D5 PDP rename → then D6 brands → then D3 solution rewrites**.
-
-Owner pick: _______________
+| ID | Decision | Locked choice |
+|----|----------|---------------|
+| D1 | Navigation | Keep **6 megas**; labels/children per Baseline §2 |
+| D2 | Categories | Keep **7 shelves**; Audience/Brand/License = **filters**, not new category URLs; no EDR/eSIM shelves |
+| D3 | Solutions | **5** mega solutions; demote `by-need`; rewrite to non-category clones (Phase D) |
+| D4 | PDP templates | **3 variants** in one PDP system |
+| D5 | URLs | **Keep** `/products/cloud-server` (display = VPS Linux); **301** `/knowledge` → `/kien-thuc`, `/knowledge/news` → `/kien-thuc/tin-tuc`; no bulk renames without GSC |
+| D6 | Empty brands | Hide from nav + sitemap; SEO check before noindex/unpublish |
+| D7 | Order | **Phase A → F** as in Baseline §8 |
 
 ---
 
-## 8. Stop condition
+## 8. Stop condition (audit) / handoff
 
-**No implementation, migration, redirect ship, catalog edit, or deploy has been performed for this audit.**
+Audit itself performed **no** implementation. Owner Direction is confirmed.
 
-Awaiting Owner review and explicit approval of the proposed Information Architecture.
+**Next gate:** start **Phase A – Website Hygiene** only when Owner (or follow-on task) explicitly begins implementation against `KEYON_IA_BASELINE_v1.md`.
 
-**`AUDIT_COMPLETE_PENDING_OWNER_REVIEW`**
+**`BASELINE_LOCKED_AWAITING_PHASE_A`**
