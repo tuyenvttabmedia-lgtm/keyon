@@ -38,7 +38,7 @@ Accepted D0 report + Owner decisions **D1-OD1 … D1-OD8**:
 
 ## 3. Implementation commit
 
-Recorded after this report is committed (docs + code). See git log for final SHA.
+`c148aa6409748aa5b9d75ccd66d9d97137a66a58` (`c148aa6` — Implement Phase D1 Solutions and Business content fixes.)
 
 ---
 
