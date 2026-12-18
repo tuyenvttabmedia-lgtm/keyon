@@ -158,7 +158,7 @@ Live production HTML was **not** re-fetched for this FH (no deploy).
 | Branch | `main` |
 | Starting local tip (pre-FH) | `9df68d86d72366a1827ea6cca7a50053fa5a1ab7` (D1 deploy report) |
 | Production baseline (unchanged) | `c148aa6409748aa5b9d75ccd66d9d97137a66a58` |
-| FH implementation commit | `38186b2aec21fdf0a4e5fbc52a759bb86236d062` (`38186b2`) |
+| FH implementation commit | `8338716ae0bd677dfc7ff69e685fe536a3d12d29` (`8338716`) |
 
 ---
 
