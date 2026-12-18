@@ -194,4 +194,4 @@ Await explicit Owner authorization before continuing.
 
 ## 15. Commit hash
 
-*(filled after commit)*
+**Implementation:** `7e409ed3bd97e75120163cd229429797475a2852`
