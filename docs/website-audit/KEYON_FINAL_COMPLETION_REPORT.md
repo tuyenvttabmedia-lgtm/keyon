@@ -5,7 +5,8 @@
 **Production SHA (must remain):** `e31729c1e8b7094f90e86e2bec31861b95fcbbbe`  
 **Phase F runtime (not deployed):** `6f0d70db7ad926e435f7990ddee96dab2bb2801d`  
 **Repository baseline at program start:** `8ae9e2a7a6dd5190f4c08ba5f4ec74f021413c96`  
-**Final candidate SHA:** the pushed commit that contains this report  
+**Implementation commit:** `c1535f132a9d06149014bcd3aa1a6f9e5a532c89`  
+**Final candidate SHA:** the docs commit that records this SHA after the implementation commit  
 **Deploy authorization:** none. This verdict is ready for a separate deployment decision only.
 
 Phase F, the Office canonical correction, quote variant binding, and every other change in this program are **not deployed**.
@@ -355,7 +356,8 @@ No new P0 was introduced.
 
 ## J. Deployment readiness
 
-**Final candidate SHA:** the pushed commit that contains this report. The exact SHA is recorded in the Owner reply after push.  
+**Implementation commit:** `c1535f132a9d06149014bcd3aa1a6f9e5a532c89`  
+**Final candidate SHA:** recorded in the Owner reply after the SHA documentation commit is pushed.  
 **Rollback SHA if later deployed:** `e31729c1e8b7094f90e86e2bec31861b95fcbbbe`  
 **Migration:** none  
 **Phase F is NOT deployed.**
