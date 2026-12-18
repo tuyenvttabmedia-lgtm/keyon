@@ -4,7 +4,7 @@
 **Date:** 2026-12-18  
 **IA baseline:** `docs/website-audit/KEYON_IA_BASELINE_v1.md`  
 **Production baseline (start):** `6be5a48`  
-**Implementation commit:** _(filled after commit)_  
+**Implementation commit:** `9e5bd2b`  
 **Branch:** `main`  
 **Scope:** Phase B only — **no production deploy** (Owner-authorized)
 
