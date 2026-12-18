@@ -167,7 +167,7 @@ Live HTML canonical spot-check after deploy: **Owner follow-up**.
 |------|-------|
 | Branch | `main` |
 | Baseline parent | `207d37b` |
-| Phase A commit | *(filled after commit)* |
+| Phase A commit | 1505ac2 |
 
 ---
 
