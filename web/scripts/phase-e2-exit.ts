@@ -139,8 +139,11 @@ for (const g of [
   if (!view.includes("data-pdp-sticky-cta") || !view.includes("resolvePdpCta")) {
     fail("8a", "E3 sticky/CTA wiring missing");
   }
-  if (!page.includes('availability: activeVariant.canBuy ? "InStock" : "OutOfStock"')) {
-    fail("8b", "JSON-LD availability changed");
+  if (page.includes('availability: activeVariant.canBuy ? "InStock" : "OutOfStock"')) {
+    fail("8b", "JSON-LD still uses canBuy→stock mapping");
+  }
+  if (!page.includes("resolvePdpAvailability")) {
+    fail("8b", "JSON-LD availability resolver missing");
   }
   if (!checkout.includes("MANAGED_SUBSCRIPTION")) fail("8c", "checkout gate missing");
   pass("8", "Checkout Core + JSON-LD preserved; sticky follows primary");

@@ -280,12 +280,14 @@ function read(rel: string) {
   } else pass("15", "E1/E2 exit scripts present (sticky assertions updated for E3)");
 }
 
-// —— 16. No JSON-LD changes ——
+// —— 16. JSON-LD uses OD9 resolver (E4) — not canBuy→stock ——
 {
   const page = read("src/app/(storefront)/products/[slug]/page.tsx");
-  if (!page.includes('availability: activeVariant.canBuy ? "InStock" : "OutOfStock"')) {
-    fail("16", "JSON-LD availability mapping changed");
-  } else pass("16", "JSON-LD availability mapping unchanged");
+  if (page.includes('availability: activeVariant.canBuy ? "InStock" : "OutOfStock"')) {
+    fail("16", "JSON-LD still maps canBuy → stock");
+  } else if (!page.includes("resolvePdpAvailability")) {
+    fail("16", "JSON-LD availability resolver missing");
+  } else pass("16", "JSON-LD uses resolvePdpAvailability (E4 OD9)");
 }
 
 // —— 17. No route/canonical/category/sitemap changes ——

@@ -184,7 +184,7 @@ for (const g of goldens) {
   } else pass("8", "Checkout Core eligibility unchanged");
 }
 
-// —— 9. Sticky follows primary (E3) + JSON-LD unchanged until E4 ——
+// —— 9. Sticky follows primary (E3) + JSON-LD uses OD9 resolver (E4) ——
 {
   const view = read("src/storefront/components/pdp/PdpView.tsx");
   const page = read("src/app/(storefront)/products/[slug]/page.tsx");
@@ -192,9 +192,11 @@ for (const g of goldens) {
     fail("9a", "StickyBar still hides on !canBuy (E3 requires primary-action sticky)");
   } else if (!view.includes("data-pdp-sticky-cta") || !view.includes("resolvePdpCta")) {
     fail("9a", "StickyBar / CTA resolver wiring missing");
-  } else if (!page.includes('availability: activeVariant.canBuy ? "InStock" : "OutOfStock"')) {
-    fail("9b", "JSON-LD availability mapping changed (E4 not authorized)");
-  } else pass("9", "Sticky follows primary CTA; JSON-LD preserved");
+  } else if (page.includes('availability: activeVariant.canBuy ? "InStock" : "OutOfStock"')) {
+    fail("9b", "JSON-LD still maps canBuy → InStock/OutOfStock (E4 OD9 required)");
+  } else if (!page.includes("resolvePdpAvailability")) {
+    fail("9b", "JSON-LD availability resolver missing");
+  } else pass("9", "Sticky follows primary CTA; JSON-LD uses resolvePdpAvailability");
 }
 
 // —— 10. URL route preserved ——

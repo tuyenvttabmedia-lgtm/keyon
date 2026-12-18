@@ -43,10 +43,15 @@ import {
 import { loadSiteSettings } from "@/server/seo/settings";
 import { buildProductJsonLd } from "@/server/seo/product-json-ld";
 import {
+  resolvePdpAvailability,
+  type InstantInventoryEvidence,
+} from "@/server/seo/pdp-availability";
+import {
   buildBreadcrumbJsonLd,
   buildFaqPageJsonLd,
 } from "@/server/seo/structured-data";
 import { absoluteUrl } from "@/server/seo/site-url";
+import { InventoryReadModel } from "@/server/inventory-read-model";
 import { isHtmlBody, stripHtml } from "@/server/cms/blog-utils";
 
 /** Strip internal demo prefixes from customer-facing blurb. */
@@ -399,6 +404,32 @@ export default async function ProductPage({
     loggedIn: Boolean(session),
   };
 
+  // E4 / OD9: availability from dedicated resolver — not canBuy alone.
+  // Multi-variant: server Offer = initial/default selected variant only
+  // (URL ?variant= or catalog default). Client plan switches do not rewrite JSON-LD.
+  let instantInventory: InstantInventoryEvidence = "UNKNOWN";
+  if (
+    initialDbVariant.fulfillmentStrategy === "INSTANT" &&
+    activeVariant.canBuy
+  ) {
+    try {
+      const inv = await InventoryReadModel.getBySku(initialDbVariant.sku);
+      instantInventory =
+        inv.available <= 0 ? "VERIFIED_EMPTY" : "VERIFIED_IN_STOCK";
+    } catch {
+      instantInventory = "UNKNOWN";
+    }
+  }
+
+  const availability = resolvePdpAvailability({
+    productActive: product.active,
+    canBuy: activeVariant.canBuy,
+    quoteRequired: activeVariant.quoteRequired,
+    fulfillmentStrategy: activeVariant.fulfillmentStrategy,
+    priceVnd: activeVariant.priceVnd,
+    instantInventory,
+  });
+
   const jsonLd = buildProductJsonLd({
     name: product.name,
     description:
@@ -413,8 +444,9 @@ export default async function ProductPage({
     sku: initialDbVariant.sku,
     priceVnd: activeVariant.priceVnd,
     url: absoluteUrl(`/products/${product.slug}`),
-    imageUrl: cmsGallery[0] ?? product.ogImageUrl,
-    availability: activeVariant.canBuy ? "InStock" : "OutOfStock",
+    imageUrl: cmsGallery[0] ?? product.ogImageUrl ?? null,
+    availability: availability.availability,
+    emitOffer: availability.emitOffer,
   });
 
   const breadcrumbLd = buildBreadcrumbJsonLd([
