@@ -38,7 +38,14 @@ import {
   TAB_CLASS,
 } from "@/storefront/typography";
 import { QUOTE_HREF } from "@/storefront/lib/cta";
-import { trackViewItem } from "@/storefront/lib/analytics";
+import {
+  rememberPdpAttribution,
+  trackQuoteCtaClick,
+  trackSelectItem,
+  trackSelectPlan,
+  trackTimeToProduct,
+  trackViewItem,
+} from "@/storefront/lib/analytics";
 import {
   BUSINESS_SUBSCRIPTIONS_HREF,
   BUSINESS_SUBSCRIPTIONS_LABEL,
@@ -153,25 +160,52 @@ export function PdpView({ data }: { data: PdpProductData }) {
     [data.offeringProfile, variant.salesMotion, variant.fulfillmentStrategy],
   );
 
+  const viewedProductRef = useRef<string | null>(null);
+
   useEffect(() => {
-    trackViewItem({
+    const items = [
+      {
+        item_id: variant.id,
+        item_name: data.name,
+        item_brand: data.brandName,
+        item_category: data.categoryLabel,
+        item_variant: variant.name,
+        price: variant.priceVnd,
+        quantity: 1,
+      },
+    ];
+    rememberPdpAttribution({ pdpMode, variantId: variant.id });
+    if (viewedProductRef.current !== data.slug) {
+      viewedProductRef.current = data.slug;
+      trackViewItem({
+        value: variant.priceVnd,
+        items,
+        pdpMode,
+        variantId: variant.id,
+      });
+      trackTimeToProduct({ productSlug: data.slug, pdpMode });
+      return;
+    }
+    trackSelectItem({
       value: variant.priceVnd,
-      items: [
-        {
-          item_id: variant.id,
-          item_name: data.name,
-          item_brand: data.brandName,
-          item_category: data.categoryLabel,
-          item_variant: variant.name,
-          price: variant.priceVnd,
-          quantity: 1,
-        },
-      ],
+      items,
+      pdpMode,
+      variantId: variant.id,
     });
+    if (pdpMode === "SUBSCRIPTION_INFRA") {
+      trackSelectPlan({
+        value: variant.priceVnd,
+        items,
+        pdpMode,
+        variantId: variant.id,
+      });
+    }
   }, [
+    data.slug,
     data.name,
     data.brandName,
     data.categoryLabel,
+    pdpMode,
     variant.id,
     variant.name,
     variant.priceVnd,
@@ -345,6 +379,7 @@ export function PdpView({ data }: { data: PdpProductData }) {
             softwareLayout={softwareLayout}
             cta={cta}
             quoteHref={quoteHref}
+            pdpMode={pdpMode}
           />
         </div>
 
@@ -444,6 +479,7 @@ export function PdpView({ data }: { data: PdpProductData }) {
         onQty={setQty}
         cta={cta}
         quoteHref={quoteHref}
+        pdpMode={pdpMode}
       />
     </div>
   );
@@ -1378,6 +1414,7 @@ function PurchaseColumn({
   softwareLayout,
   cta,
   quoteHref,
+  pdpMode,
 }: {
   data: PdpProductData;
   variant: PdpVariantOption;
@@ -1397,6 +1434,7 @@ function PurchaseColumn({
   softwareLayout: boolean;
   cta: PdpCtaResolution;
   quoteHref: string;
+  pdpMode: PdpMode;
 }) {
   const hasReviews =
     typeof data.rating === "number" &&
@@ -1741,6 +1779,9 @@ function PurchaseColumn({
             emailReady={data.loggedIn || Boolean(email)}
             onBuy={onBuy}
             className="mt-4"
+            productSlug={data.slug}
+            variantId={variant.id}
+            pdpMode={pdpMode}
           />
           <p className={`mt-2 text-center ${CARD_META_CLASS}`}>
             {planShortName(variant.name)} · {qty} {infraUnitLabel(data.name)} · {cloudTermLabel(variant.licenseTerm)} ·{" "}
@@ -1768,6 +1809,7 @@ function PurchaseColumn({
           disc={disc}
           quoteHref={quoteHref}
           cta={cta}
+          pdpMode={pdpMode}
         />
       ) : (
       <>
@@ -1857,6 +1899,9 @@ function PurchaseColumn({
         emailReady={data.loggedIn || Boolean(email)}
         onBuy={onBuy}
         className="mt-4"
+        productSlug={data.slug}
+        variantId={variant.id}
+        pdpMode={pdpMode}
         buyHint={
           cta.primaryKind === "BUY" && !planLayout
             ? variant.fulfillmentInstant
@@ -2736,6 +2781,7 @@ function SoftwareBuyBox({
   disc,
   quoteHref,
   cta,
+  pdpMode,
 }: {
   data: PdpProductData;
   variant: PdpVariantOption;
@@ -2751,6 +2797,7 @@ function SoftwareBuyBox({
   disc?: number;
   quoteHref: string;
   cta: PdpCtaResolution;
+  pdpMode: PdpMode;
 }) {
   return (
     <div className="mt-4">
@@ -2851,6 +2898,9 @@ function SoftwareBuyBox({
         emailReady={data.loggedIn || Boolean(email)}
         onBuy={onBuy}
         className="mt-4"
+        productSlug={data.slug}
+        variantId={variant.id}
+        pdpMode={pdpMode}
       />
       <p className={`mt-4 text-center ${CARD_META_CLASS}`}>
         {cta.primaryKind === "BUY"
@@ -3413,6 +3463,9 @@ function PdpCtaActions({
   onBuy,
   className,
   buyHint,
+  productSlug,
+  variantId,
+  pdpMode,
 }: {
   cta: PdpCtaResolution;
   quoteHref: string;
@@ -3421,7 +3474,19 @@ function PdpCtaActions({
   onBuy: () => void;
   className?: string;
   buyHint?: string | null;
+  productSlug: string;
+  variantId: string;
+  pdpMode: PdpMode;
 }) {
+  const onQuoteClick = (placement: string) => {
+    trackQuoteCtaClick({
+      productSlug,
+      variantId,
+      pdpMode,
+      ctaKind: cta.primaryKind,
+      placement,
+    });
+  };
   const primaryClass = `inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white shadow-sm ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50`;
   const secondaryClass = `mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-white px-5 ${CTA_LABEL_CLASS} text-navy ${TRANSITION_UI} hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`;
 
@@ -3449,13 +3514,21 @@ function PdpCtaActions({
           )}
         </button>
       ) : (
-        <Link href={quoteHref} className={primaryClass}>
+        <Link
+          href={quoteHref}
+          className={primaryClass}
+          onClick={() => onQuoteClick("primary")}
+        >
           {cta.primaryLabel}
         </Link>
       )}
 
       {cta.showSecondaryQuote && cta.secondaryLabel ? (
-        <Link href={quoteHref} className={secondaryClass}>
+        <Link
+          href={quoteHref}
+          className={secondaryClass}
+          onClick={() => onQuoteClick("secondary")}
+        >
           {cta.secondaryLabel}
         </Link>
       ) : null}
@@ -3486,6 +3559,7 @@ function StickyBar({
   onQty,
   cta,
   quoteHref,
+  pdpMode,
 }: {
   data: PdpProductData;
   variant: PdpVariantOption;
@@ -3500,6 +3574,7 @@ function StickyBar({
   onQty?: (n: number) => void;
   cta: PdpCtaResolution;
   quoteHref: string;
+  pdpMode: PdpMode;
 }) {
   // E3: sticky mirrors primary action — never hide solely because !canBuy.
   const highlights = packageHighlights(variant.planSpecs).cards;
@@ -3617,7 +3692,19 @@ function StickyBar({
               {loading ? "Đang tạo đơn…" : cta.primaryLabel}
             </button>
           ) : (
-            <Link href={quoteHref} className={stickyCtaClass}>
+            <Link
+              href={quoteHref}
+              className={stickyCtaClass}
+              onClick={() =>
+                trackQuoteCtaClick({
+                  productSlug: data.slug,
+                  variantId: variant.id,
+                  pdpMode,
+                  ctaKind: cta.stickyKind,
+                  placement: "sticky",
+                })
+              }
+            >
               {cta.primaryLabel}
             </Link>
           )}
