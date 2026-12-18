@@ -44,10 +44,14 @@ import {
   resolvePdpMode,
   type PdpMode,
 } from "@/storefront/lib/pdp-mode";
+import {
+  BUSINESS_COMMERCIAL_STEPS,
+  hasHtmlContent,
+  hasLicenseFacts,
+  subscriptionFactRows,
+} from "@/storefront/lib/pdp-info";
 import type { PdpProductData, PdpTabId, PdpVariantOption } from "./types";
 import {
-  catalogDescriptionFallback,
-  guideEmptyCopy,
   guidePdpHeading,
   guidePdpLabel,
   licenseFactsTitle,
@@ -101,88 +105,6 @@ const TABS: { id: PdpTabId; label: string }[] = [
   { id: "faq", label: "Câu hỏi thường gặp" },
 ];
 
-function featureBarItems(
-  features: string[],
-  instant: boolean,
-  brandName: string,
-  receiveLabel: string,
-  profile: OfferingProfile,
-  activationLabel?: string | null,
-): { title: string; desc: string }[] {
-  if (profile === "SOFTWARE") {
-    return [
-      { title: "License chính hãng", desc: `Bản quyền ${brandName}` },
-      {
-        title: "Kích hoạt dễ",
-        desc: activationLabel || receiveLabel || "Theo hướng dẫn kèm license",
-      },
-      { title: "Hỗ trợ từ KEYON", desc: "Trong quá trình sử dụng" },
-      { title: "Đã gồm VAT", desc: "Giá hiển thị đã bao gồm VAT" },
-    ];
-  }
-  if (features.length >= 4) {
-    return features.slice(0, 4).map((f) => {
-      const parts = f.split(/\s*[—–|]\s*/);
-      const title = (parts[0] ?? f).trim();
-      const desc = parts.slice(1).join(" — ").trim() || "Theo mô tả sản phẩm";
-      return { title, desc };
-    });
-  }
-  if (profile === "INFRASTRUCTURE") {
-    return [
-      { title: "Gói thuê rõ", desc: `Nguồn ${brandName}` },
-      {
-        title: "KEYON cấp phát",
-        desc: "Theo dõi trong đơn hàng và Tài sản",
-      },
-      { title: "Thanh toán an toàn", desc: "QR / chuyển khoản rõ" },
-      {
-        title: "Hỗ trợ sử dụng",
-        desc: receiveLabel || "Ticket trong Tài khoản",
-      },
-    ];
-  }
-  if (profile === "SERVICE") {
-    return [
-      { title: "Phạm vi bàn giao", desc: `Theo gói ${brandName}` },
-      { title: "KEYON thực hiện", desc: "Theo dõi trong đơn hàng" },
-      { title: "Thanh toán an toàn", desc: "QR / chuyển khoản rõ" },
-      {
-        title: "Hỗ trợ bàn giao",
-        desc: receiveLabel || "Ticket trong Tài khoản",
-      },
-    ];
-  }
-  if (profile === "OTHER") {
-    return [
-      { title: "Mua trên KEYON", desc: `Nguồn ${brandName}` },
-      { title: "KEYON xử lý", desc: "Theo dõi trong đơn hàng" },
-      { title: "Thanh toán an toàn", desc: "QR / chuyển khoản rõ" },
-      {
-        title: "Hỗ trợ sau mua",
-        desc: receiveLabel || "Ticket trong Tài khoản",
-      },
-    ];
-  }
-  return [
-    {
-      title: "License chính hãng",
-      desc: `Nguồn ${brandName}`,
-    },
-    {
-      title: instant ? "Giao key nhanh" : "KEYON xử lý",
-      desc: instant ? "Sau thanh toán thành công" : "Theo dõi trong đơn hàng",
-    },
-    {
-      title: "Thanh toán an toàn",
-      desc: "QR / chuyển khoản rõ",
-    },
-    {
-      title: "Hỗ trợ kích hoạt",
-      desc: receiveLabel || "Ticket trong Tài khoản",
-    },
-  ];
-}
 export function PdpView({ data }: { data: PdpProductData }) {
   const router = useRouter();
   const [variantId, setVariantId] = useState(data.initialVariantId);
@@ -249,27 +171,49 @@ export function PdpView({ data }: { data: PdpProductData }) {
     variant.priceVnd,
   ]);
 
-  const tabLabels = useMemo(
-    () =>
-      TABS.filter((t) => {
-        if (t.id === "faq") return data.faqs.length > 0;
-        if (t.id === "reviews")
-          return Boolean(data.reviewCount && data.reviewCount > 0);
-        return true;
-      }).map((t) =>
-        t.id === "reviews"
-          ? {
-              ...t,
-              label: `Đánh giá (${data.reviewCount})`,
-            }
-            : t.id === "faq"
-            ? { ...t, label: "Câu hỏi thường gặp" }
-            : t.id === "guide"
-              ? { ...t, label: guidePdpLabel(data.offeringProfile) }
-              : t,
-      ),
-    [data.reviewCount, data.faqs.length, data.offeringProfile],
-  );
+  const tabLabels = useMemo(() => {
+    const licenseOk = hasLicenseFacts(license);
+    return TABS.filter((t) => {
+      if (t.id === "faq") return data.faqs.length > 0;
+      if (t.id === "reviews")
+        return Boolean(data.reviewCount && data.reviewCount > 0);
+      if (t.id === "guide") return hasHtmlContent(data.usageGuideHtml);
+      if (t.id === "description") return hasHtmlContent(data.description);
+      if (t.id === "details")
+        return (
+          data.specs.length > 0 ||
+          data.systemSpecs.length > 0 ||
+          licenseOk
+        );
+      return true;
+    }).map((t) =>
+      t.id === "reviews"
+        ? {
+            ...t,
+            label: `Đánh giá (${data.reviewCount})`,
+          }
+        : t.id === "faq"
+          ? { ...t, label: "Câu hỏi thường gặp" }
+          : t.id === "guide"
+            ? { ...t, label: guidePdpLabel(data.offeringProfile) }
+            : t,
+    );
+  }, [
+    data.reviewCount,
+    data.faqs.length,
+    data.offeringProfile,
+    data.usageGuideHtml,
+    data.description,
+    data.specs.length,
+    data.systemSpecs.length,
+    license,
+  ]);
+
+  useEffect(() => {
+    if (tabLabels.length && !tabLabels.some((t) => t.id === tab)) {
+      setTab(tabLabels[0]!.id);
+    }
+  }, [tabLabels, tab]);
 
   function selectVariant(id: string) {
     setVariantId(id);
@@ -1948,27 +1892,30 @@ function FeatureBar({
   profile: OfferingProfile;
   activationLabel?: string | null;
 }) {
-  const items = featureBarItems(
-    features,
-    instant,
-    brandName,
-    receiveLabel,
-    profile,
-    activationLabel,
-  );
+  // E2: prefer persisted CMS features only — no invented “chính hãng / hỗ trợ” chips.
+  const fromCms = sellingFeatures(features)
+    .slice(0, 4)
+    .map((item) => ({ title: item.title, desc: item.desc || "" }));
+  if (!fromCms.length) return null;
+  // Keep params available for call-site compatibility (instant/brand still used by callers).
+  void instant;
+  void brandName;
+  void receiveLabel;
+  void activationLabel;
 
   return (
     <section
       className={`overflow-hidden rounded-2xl border border-border/80 bg-surface ${
         profile === "SOFTWARE" ? "mt-6 md:mt-8" : "mt-10 md:mt-12"
       }`}
+      data-pdp-feature-bar="cms"
     >
       <ul className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-border">
-        {items.map((item, i) => (
+        {fromCms.map((item, i) => (
           <li
             key={`${item.title}-${i}`}
             className={`flex items-start gap-3 px-3 py-4 sm:px-5 ${
-              i < items.length - 1
+              i < fromCms.length - 1
                 ? "border-b border-border sm:border-b lg:border-b-0"
                 : ""
             } ${i % 2 === 0 ? "border-r border-border lg:border-r-0" : ""}`}
@@ -1978,7 +1925,9 @@ function FeatureBar({
             </span>
             <div className="min-w-0">
               <p className={CARD_TITLE_CLASS}>{item.title}</p>
-              <p className={`mt-0.5 ${CARD_META_CLASS}`}>{item.desc}</p>
+              {item.desc ? (
+                <p className={`mt-0.5 ${CARD_META_CLASS}`}>{item.desc}</p>
+              ) : null}
             </div>
           </li>
         ))}
@@ -2026,16 +1975,12 @@ function TabsSection({
       <div className="mt-6">
         {tab === "description" ? (
           <div className="space-y-8">
-            <div className="min-w-0">
-              <h2 className={SUBSECTION_TITLE_CLASS}>Tổng quan sản phẩm</h2>
-              {data.description?.trim() ? (
+            {hasHtmlContent(data.description) ? (
+              <div className="min-w-0">
+                <h2 className={SUBSECTION_TITLE_CLASS}>Tổng quan sản phẩm</h2>
                 <CollapsibleDescription body={data.description} />
-              ) : (
-                <p className={`mt-4 ${BODY_MUTED_CLASS}`}>
-                  {catalogDescriptionFallback(data.offeringProfile, data.name)}
-                </p>
-              )}
-            </div>
+              </div>
+            ) : null}
 
             {data.features.length ? (
               <section>
@@ -2148,23 +2093,17 @@ function TabsSection({
           </div>
         ) : null}
 
-        {tab === "guide" ? (
+        {tab === "guide" && hasHtmlContent(data.usageGuideHtml) ? (
           <div className="space-y-5">
             <h2 className={SUBSECTION_TITLE_CLASS}>
               {guidePdpHeading(data.offeringProfile)}
             </h2>
-            {stripHtml(data.usageGuideHtml).trim() ? (
-              <div className="mt-4">
-                <StaticPageHtml
-                  body={data.usageGuideHtml}
-                  className="blog-prose pdp-prose max-w-none"
-                />
-              </div>
-            ) : (
-              <p className={BODY_MUTED_CLASS}>
-                {guideEmptyCopy(data.offeringProfile)}
-              </p>
-            )}
+            <div className="mt-4">
+              <StaticPageHtml
+                body={data.usageGuideHtml}
+                className="blog-prose pdp-prose max-w-none"
+              />
+            </div>
             <p className={BODY_MUTED_CLASS}>
               Cần hỗ trợ kích hoạt?{" "}
               <Link href={quoteHref} className={LINK_ACCENT_CLASS}>
@@ -2721,28 +2660,32 @@ function InfraProductStory({
         </section>
       ) : null}
 
-      <section>
-        <h2 className={SUBSECTION_TITLE_CLASS}>
-          Quy trình triển khai {data.name}
-        </h2>
-        <p className={`mt-2 ${CARD_META_CLASS}`}>
-          Từ lúc đặt hàng đến khi nhận thông tin truy cập.
-        </p>
-        {stripHtml(data.usageGuideHtml).trim() ? (
-          <InfraGuide body={data.usageGuideHtml} />
-        ) : (
-          <p className={`mt-4 ${BODY_MUTED_CLASS}`}>
-            {guideEmptyCopy(data.offeringProfile)}
+      {hasHtmlContent(data.usageGuideHtml) ? (
+        <section>
+          <h2 className={SUBSECTION_TITLE_CLASS}>
+            Quy trình triển khai {data.name}
+          </h2>
+          <p className={`mt-2 ${CARD_META_CLASS}`}>
+            Từ lúc đặt hàng đến khi nhận thông tin truy cập.
           </p>
-        )}
-        <p className={`mt-3 ${BODY_MUTED_CLASS}`}>
+          <InfraGuide body={data.usageGuideHtml} />
+          <p className={`mt-3 ${BODY_MUTED_CLASS}`}>
+            {guideHelp}{" "}
+            <Link href={quoteHref} className={LINK_ACCENT_CLASS}>
+              Liên hệ KEYON
+            </Link>
+            .
+          </p>
+        </section>
+      ) : (
+        <p className={BODY_MUTED_CLASS}>
           {guideHelp}{" "}
           <Link href={quoteHref} className={LINK_ACCENT_CLASS}>
             Liên hệ KEYON
           </Link>
           .
         </p>
-      </section>
+      )}
 
       {data.faqs.length ? (
         <section>
@@ -2991,9 +2934,8 @@ function softwareReceiveSteps(
 }
 
 /**
- * E1 Mode B scaffold — business information hierarchy without inventing
- * volume discounts, SLA, or commercial claims. Reuses the shared software
- * story body until E2 content work is authorized.
+ * E2 Mode B — business information hierarchy.
+ * No volume discounts, SLA, enterprise capacity, or invented M365 Business SKUs.
  */
 function BusinessProductStory({
   data,
@@ -3004,16 +2946,121 @@ function BusinessProductStory({
   variant: PdpVariantOption;
   license: LicensePresentation;
 }) {
+  const featureCards = sellingFeatures(data.features);
+  const faqs = purchaseFaqFirst(data.faqs);
+  const productRows = data.specs.filter((row) => {
+    const group = specGroup(row.label);
+    return group === "product" || group === "platform";
+  });
+  const quoteHref = `${QUOTE_HREF}?product=${encodeURIComponent(data.slug)}&variant=${encodeURIComponent(variant.id)}`;
+  const hasLicense = hasLicenseFacts(license);
+  const shortPlain = data.shortDescription?.trim() || "";
+
   return (
-    <div data-pdp-story="business">
-      <SoftwareProductStory data={data} variant={variant} license={license} />
+    <div className="mt-10 space-y-10 md:mt-12 md:space-y-12" data-pdp-story="business">
+      {shortPlain || hasHtmlContent(data.description) ? (
+        <section data-pdp-section="business-use-case">
+          <h2 className={SUBSECTION_TITLE_CLASS}>Nhu cầu doanh nghiệp</h2>
+          {shortPlain ? (
+            <p className={`mt-3 max-w-3xl ${SECTION_LEAD_CLASS}`}>{shortPlain}</p>
+          ) : null}
+          {hasHtmlContent(data.description) ? (
+            <div className={shortPlain ? "mt-4" : "mt-3"}>
+              <CollapsibleDescription
+                body={data.description}
+                collapsedMaxPx={160}
+                expandLabel="Xem thêm nội dung"
+              />
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {hasLicense ? (
+        <section data-pdp-section="business-licensing">
+          <LicenseInfoBlock license={license} title="Thông tin bản quyền" hidePolicies />
+        </section>
+      ) : null}
+
+      {productRows.length ? (
+        <section data-pdp-section="business-specs">
+          <SoftwareSpecsCard
+            title="Thông số sản phẩm"
+            specs={productRows}
+            mode="product"
+            moreLabel="Xem thêm thông tin"
+          />
+        </section>
+      ) : null}
+
+      {featureCards.length ? (
+        <section data-pdp-section="business-features">
+          <h2 className={SUBSECTION_TITLE_CLASS}>Điểm nổi bật</h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {featureCards.map((item) => (
+              <li
+                key={item.title}
+                className={`rounded-2xl border border-border bg-white px-4 py-4 ${ELEVATION_HAIRLINE}`}
+              >
+                <p className={`line-clamp-2 text-navy ${CARD_TITLE_CLASS}`}>{item.title}</p>
+                {item.desc ? (
+                  <p className={`mt-1 line-clamp-2 ${CARD_META_CLASS}`}>{item.desc}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section data-pdp-section="business-commercial-process">
+        <h2 className={SUBSECTION_TITLE_CLASS}>Quy trình thương mại</h2>
+        <p className={`mt-2 max-w-3xl ${CARD_META_CLASS}`}>
+          KEYON hỗ trợ mua license doanh nghiệp qua báo giá và xác nhận phạm vi — không cam kết
+          chiết khấu số lượng, SLA hay hợp đồng mẫu trên trang sản phẩm.
+        </p>
+        <ol className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+          {BUSINESS_COMMERCIAL_STEPS.map((step, index) => (
+            <li
+              key={step.title}
+              className={`rounded-2xl border border-border bg-white px-4 py-4 ${ELEVATION_HAIRLINE}`}
+            >
+              <p className={`${OVERLINE_CLASS} text-accent`}>
+                {String(index + 1).padStart(2, "0")}
+              </p>
+              <p className={`mt-2 text-navy ${CARD_TITLE_CLASS}`}>{step.title}</p>
+              <p className={`mt-1 ${CARD_META_CLASS}`}>{step.body}</p>
+            </li>
+          ))}
+        </ol>
+        <p className={`mt-4 ${BODY_MUTED_CLASS}`}>
+          Xem thêm{" "}
+          <Link href="/business" className={LINK_ACCENT_CLASS}>
+            Doanh nghiệp
+          </Link>
+          {" · "}
+          <Link href={quoteHref} className={LINK_ACCENT_CLASS}>
+            Gửi yêu cầu báo giá
+          </Link>
+          .
+        </p>
+      </section>
+
+      {faqs.length ? (
+        <section data-pdp-section="business-faq">
+          <h2 className={`mb-4 ${SUBSECTION_TITLE_CLASS}`}>Câu hỏi thường gặp</h2>
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
+            <FaqAccordion items={faqs.slice(0, Math.ceil(faqs.length / 2))} />
+            <FaqAccordion items={faqs.slice(Math.ceil(faqs.length / 2))} />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
 
 /**
- * E1 Mode C scaffold for non-plan subscription products (e.g. M365 Personal).
- * Infrastructure plan-board products keep InfraProductStory via planLayout.
+ * E2 Mode C — subscription products that are not INFRASTRUCTURE plan-board
+ * (e.g. Microsoft 365 Personal / MANAGED_SUBSCRIPTION).
  */
 function SubscriptionInfraProductStory({
   data,
@@ -3024,9 +3071,126 @@ function SubscriptionInfraProductStory({
   variant: PdpVariantOption;
   license: LicensePresentation;
 }) {
+  const featureCards = sellingFeatures(data.features);
+  const faqs = purchaseFaqFirst(data.faqs);
+  const productRows = data.specs.filter((row) => {
+    const group = specGroup(row.label);
+    return group === "product" || group === "platform";
+  });
+  const managed = variant.fulfillmentStrategy === "MANAGED_SUBSCRIPTION";
+  const factRows = subscriptionFactRows({
+    license,
+    fulfillmentStrategy: variant.fulfillmentStrategy,
+    deliveryLabel: variant.deliveryLabel,
+  });
+  const quoteHref = `${QUOTE_HREF}?product=${encodeURIComponent(data.slug)}&variant=${encodeURIComponent(variant.id)}`;
+
   return (
-    <div data-pdp-story="subscription-infra">
-      <SoftwareProductStory data={data} variant={variant} license={license} />
+    <div
+      className="mt-10 space-y-10 md:mt-12 md:space-y-12"
+      data-pdp-story="subscription-infra"
+      data-pdp-managed={managed ? "1" : "0"}
+    >
+      {hasHtmlContent(data.description) ? (
+        <section data-pdp-section="subscription-overview">
+          <h2 className={SUBSECTION_TITLE_CLASS}>Tổng quan subscription</h2>
+          <CollapsibleDescription
+            body={data.description}
+            collapsedMaxPx={160}
+            expandLabel="Xem thêm nội dung"
+          />
+        </section>
+      ) : null}
+
+      {factRows.length ? (
+        <section data-pdp-section="subscription-facts">
+          <h2 className={SUBSECTION_TITLE_CLASS}>Thông tin subscription</h2>
+          <div className="mt-3 overflow-x-auto rounded-2xl border border-border/80 bg-surface p-4 sm:p-5">
+            <dl className="grid gap-x-8 sm:grid-cols-2">
+              {factRows.map((row) => (
+                <div
+                  key={row.label}
+                  className={`flex items-baseline justify-between gap-3 border-b border-border/60 py-2.5 ${BODY_CLASS}`}
+                >
+                  <dt className="shrink-0 text-muted-soft">{row.label}</dt>
+                  <dd className="min-w-0 text-right font-semibold text-navy">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          {managed ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`} data-pdp-renewal="manual">
+              Sản phẩm này không thanh toán tự phục vụ trên trang PDP. KEYON hỗ trợ nhận và gia hạn
+              theo hướng dẫn — không tự động trừ tiền.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {featureCards.length ? (
+        <section data-pdp-section="subscription-features">
+          <h2 className={SUBSECTION_TITLE_CLASS}>Tính năng</h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {featureCards.map((item) => (
+              <li
+                key={item.title}
+                className={`rounded-2xl border border-border bg-white px-4 py-4 ${ELEVATION_HAIRLINE}`}
+              >
+                <p className={`line-clamp-2 text-navy ${CARD_TITLE_CLASS}`}>{item.title}</p>
+                {item.desc ? (
+                  <p className={`mt-1 line-clamp-2 ${CARD_META_CLASS}`}>{item.desc}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {productRows.length ? (
+        <section data-pdp-section="subscription-specs">
+          <SoftwareSpecsCard
+            title="Thông số"
+            specs={productRows}
+            mode="product"
+            moreLabel="Xem thêm thông tin"
+          />
+        </section>
+      ) : null}
+
+      {hasHtmlContent(data.usageGuideHtml) ? (
+        <section data-pdp-section="subscription-guide">
+          <h2 className={SUBSECTION_TITLE_CLASS}>Hướng dẫn sử dụng</h2>
+          <CollapsibleDescription
+            body={data.usageGuideHtml}
+            contentId="pdp-subscription-guide"
+            collapsedMaxPx={160}
+            expandLabel="Xem hướng dẫn"
+            hiddenUntilOpen
+          />
+        </section>
+      ) : null}
+
+      <p className={BODY_MUTED_CLASS}>
+        Cần hỗ trợ subscription?{" "}
+        <Link href={quoteHref} className={LINK_ACCENT_CLASS}>
+          Liên hệ KEYON
+        </Link>
+        {" · "}
+        <Link href="/business/subscriptions" className={LINK_ACCENT_CLASS}>
+          Subscription và gia hạn
+        </Link>
+        .
+      </p>
+
+      {faqs.length ? (
+        <section data-pdp-section="subscription-faq">
+          <h2 className={`mb-4 ${SUBSECTION_TITLE_CLASS}`}>Câu hỏi thường gặp</h2>
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
+            <FaqAccordion items={faqs.slice(0, Math.ceil(faqs.length / 2))} />
+            <FaqAccordion items={faqs.slice(Math.ceil(faqs.length / 2))} />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -3070,20 +3234,9 @@ function SoftwareProductStory({
   }
   const featureCards = sellingFeatures(data.features);
   const faqs = purchaseFaqFirst(data.faqs);
-  const hasLicense = Boolean(
-    license.channelLabel ||
-      license.termLabel ||
-      license.seats ||
-      license.activationLabel ||
-      license.regionLabel ||
-      license.platformLabels.length ||
-      license.languageLabel ||
-      license.accountRequired ||
-      license.transferPolicy ||
-      license.upgradePolicy,
-  );
+  const hasLicense = hasLicenseFacts(license);
   const anchors = [
-    { id: "tong-quan", label: "Tổng quan", show: Boolean(stripHtml(data.description).trim()) },
+    { id: "tong-quan", label: "Tổng quan", show: hasHtmlContent(data.description) },
     { id: "tinh-nang", label: "Tính năng", show: featureCards.length > 0 },
     { id: "license", label: "Bản quyền", show: hasLicense },
     { id: "thong-so", label: "Thông số", show: productRows.length > 0 || systemRows.length > 0 },

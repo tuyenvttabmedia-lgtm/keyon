@@ -28,11 +28,7 @@ import {
   PRODUCT_CATEGORY_KEYS,
 } from "@/storefront/lib/product-cms";
 import { parseSeoKeywords } from "@/storefront/lib/license-catalog";
-import {
-  catalogDescriptionFallback,
-  catalogFeatureFallback,
-  parseOfferingProfile,
-} from "@/storefront/lib/offering-profile";
+import { parseOfferingProfile } from "@/storefront/lib/offering-profile";
 import { resolvePdpMode } from "@/storefront/lib/pdp-mode";
 import {
   infraCrossSellRank,
@@ -356,9 +352,8 @@ export default async function ProductPage({
   const data: PdpProductData = {
     slug: product.slug,
     name: product.name,
-    description:
-      product.description?.trim() ||
-      catalogDescriptionFallback(offeringProfile, product.name),
+    // E2: no invented description/feature placeholders — omit when CMS empty.
+    description: product.description?.trim() || "",
     shortDescription: cleanStorefrontBlurb(product.shortDescription),
     brandName: product.brand.name,
     categoryId,
@@ -371,11 +366,8 @@ export default async function ProductPage({
     imageUrl: cmsGallery[0] ?? null,
     variants,
     initialVariantId: activeVariant.id,
-    features: cmsFeatures.length
-      ? cmsFeatures
-      : offeringProfile === "INFRASTRUCTURE"
-        ? []
-        : [catalogFeatureFallback(offeringProfile, product.name)],
+    features: cmsFeatures,
+    // Specs: prefer CMS; otherwise only persisted identity facts (brand / variant / receive).
     specs: cmsSpecs.length
       ? cmsSpecs
       : [
