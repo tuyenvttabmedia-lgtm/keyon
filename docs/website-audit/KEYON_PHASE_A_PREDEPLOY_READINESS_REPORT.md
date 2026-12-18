@@ -11,7 +11,8 @@
 
 Phase A code on `main` is coherent, re-tested, and **production-buildable** against a throwaway Postgres with full migrations. Local `keyon` DB is behind schema (explains the earlier build failure). Live `keyon.vn` still serves pre-Phase-A behavior (`/knowledge` → 404).
 
-**Deployment candidate:** `26674f9` (current `origin/main` HEAD).
+**Deployment candidate (runtime):** any tip ≥ `1505ac2` (identical `web/` tree).  
+**Recommended tip at readiness close:** `6ee2b61` (this report on `main`; docs-only after `26674f9`).
 
 **Limitation (why not full READY_FOR_OWNER_DEPLOY_APPROVAL):**
 
@@ -28,8 +29,8 @@ Phase A code on `main` is coherent, re-tested, and **production-buildable** agai
 | Branch | `main` |
 | Working tree | Clean |
 | Sync with `origin/main` | Up to date |
-| HEAD (full) | `26674f956435cbb1021e8c3fb6bfa1809164c702` |
-| HEAD (short) | **`26674f9`** |
+| HEAD when readiness body was written | `26674f9` |
+| HEAD after publishing this report | **`6ee2b61`** (docs-only; preferred deploy tip) |
 
 ### Tip discrepancy: `604e483` vs `26674f9`
 
@@ -68,8 +69,9 @@ None in working tree. Phase A commits do not include Phase B–F nav/catalog/PDP
 
 ### Deployment candidate
 
-**Deploy:** `26674f9` (includes impl `1505ac2` + docs notes).  
-**Equivalent for runtime:** any tip ≥ `1505ac2` on this line; prefer **`26674f9`** as exact `origin/main` tip.
+**Deploy tip:** **`6ee2b61`** (current `origin/main` after this report).  
+**Runtime-equivalent floor:** `1505ac2`.  
+Commits `604e483`, `26674f9`, `6ee2b61` change **docs only** — no further `web/` delta.
 
 ---
 
@@ -314,6 +316,6 @@ $home = (Invoke-WebRequest "https://keyon.vn/" -UseBasicParsing).Content
 
 ## 8. Owner decision
 
-Approve production deploy of commit **`26674f9`** using the standard KEYON redeploy helper, then run §5 smoke commands.
+Approve production deploy of commit **`6ee2b61`** (or any ≥ `1505ac2`) using the standard KEYON redeploy helper, then run §5 smoke commands.
 
 **Status: `READY_WITH_LIMITATIONS` — awaiting Owner deploy approval.**
