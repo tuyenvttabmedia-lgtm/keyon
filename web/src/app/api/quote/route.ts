@@ -17,6 +17,8 @@ import { notifyLeadTelegram } from "@/server/notify/lead-telegram";
 import { runQuoteRequestFollowUp } from "@/server/quote/quote-request-ops";
 import { assertTurnstileToken } from "@/server/auth/turnstile";
 import { toErrorResponse } from "@/lib/errors";
+import { resolveQuoteInterests } from "@/server/quote/interests";
+import { quoteInterestLabel } from "@/lib/quote-variant";
 
 const log = childLogger("quote");
 
@@ -67,10 +69,14 @@ export async function POST(req: Request) {
 
     const body = quoteRequestBodySchema.parse(raw);
     const phone = normalizePhone(body.phone);
-    const products = body.interestedProducts.map((p) => ({
-      slug: p.slug?.trim() || undefined,
-      name: p.name.trim(),
-    }));
+    const resolvedInterests = await resolveQuoteInterests(body.interestedProducts);
+    if (!resolvedInterests.ok) {
+      return NextResponse.json(
+        { error: resolvedInterests.error, fields: { interestedProducts: resolvedInterests.error } },
+        { status: 400 },
+      );
+    }
+    const products = resolvedInterests.items;
     const message = body.message?.trim() || null;
     const jobTitle = body.jobTitle?.trim() || null;
     const requestType = (body.requestType || "GENERAL").toUpperCase().slice(0, 60);
@@ -112,7 +118,7 @@ export async function POST(req: Request) {
             : ESTIMATED_USERS_LABEL[body.estimatedUsers];
         const productLine =
           products.length > 0
-            ? products.map((p) => p.name).join(", ")
+            ? products.map((p) => quoteInterestLabel(p)).join(", ")
             : "—";
 
         const subject = `[KEYON Quote] ${row.referenceCode} — ${body.companyName}`;

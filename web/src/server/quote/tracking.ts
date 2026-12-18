@@ -85,7 +85,14 @@ function productSummary(raw: unknown): string {
   const names = raw
     .map((p) =>
       p && typeof p === "object" && typeof (p as { name?: unknown }).name === "string"
-        ? (p as { name: string }).name.trim()
+        ? (() => {
+            const name = (p as { name: string }).name.trim();
+            const variant =
+              typeof (p as { variantName?: unknown }).variantName === "string"
+                ? (p as { variantName: string }).variantName.trim()
+                : "";
+            return variant ? `${name} — ${variant}` : name;
+          })()
         : "",
     )
     .filter(Boolean);

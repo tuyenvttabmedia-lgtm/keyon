@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { prisma } from "@/lib/db";
+import { bindQuoteSearchParams } from "@/lib/quote-variant";
 import { defaultCmsContact, readJsonFile } from "@/server/cms/store";
+import { loadQuoteCatalog } from "@/server/quote/interests";
 import { buildMainPageMetadata } from "@/server/seo/metadata";
 import { absoluteTitle } from "@/server/seo/title";
 import { isQuotePublicTrackingEnabled } from "@/server/quote/tracking";
@@ -24,6 +25,7 @@ type Props = {
   searchParams: Promise<{
     estimatedUsers?: string;
     product?: string;
+    variant?: string;
     intent?: string;
     requestType?: string;
   }>;
@@ -45,16 +47,17 @@ function resolveSourcePath(intent?: string) {
 
 export default async function ContactQuotePage({ searchParams }: Props) {
   const sp = await searchParams;
-  const [products, cmsRaw, publicTrackingEnabled] = await Promise.all([
-    prisma.product.findMany({
-      where: { active: true },
-      orderBy: [{ name: "asc" }],
-      select: { slug: true, name: true },
-      take: 200,
-    }),
+  const [catalog, cmsRaw, publicTrackingEnabled] = await Promise.all([
+    loadQuoteCatalog(),
     readJsonFile("contact-page.json", defaultCmsContact),
     isQuotePublicTrackingEnabled(),
   ]);
+  const products = catalog.map((p) => ({ slug: p.slug, name: p.name }));
+  const bound = bindQuoteSearchParams({
+    productSlug: sp.product,
+    variantId: sp.variant,
+    catalog,
+  });
   const cms = { ...defaultCmsContact, ...cmsRaw };
 
   const contact: QuoteContactInfo = {
@@ -72,7 +75,15 @@ export default async function ContactQuotePage({ searchParams }: Props) {
       contact={contact}
       initial={{
         estimatedUsers: sp.estimatedUsers,
-        productSlug: sp.product,
+        productSlug: bound.product?.slug,
+        variantId: bound.variant?.id,
+        boundProductName: bound.product?.name,
+        boundVariantName: bound.variant?.name,
+        boundVariantSku: bound.variant?.sku,
+        variantIssue:
+          bound.status === "invalid_variant" || bound.status === "variant_mismatch"
+            ? bound.status
+            : undefined,
         requestType: resolveRequestType(sp.intent, sp.requestType),
         sourcePath: resolveSourcePath(sp.intent),
       }}

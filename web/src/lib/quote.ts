@@ -79,6 +79,9 @@ function phoneOk(raw: string): boolean {
 const productItem = z.object({
   slug: z.string().trim().max(120).optional(),
   name: z.string().trim().min(1).max(200),
+  variantId: z.string().trim().max(80).optional(),
+  variantName: z.string().trim().max(200).optional(),
+  variantSku: z.string().trim().max(80).optional(),
 });
 
 export const quoteRequestBodySchema = z

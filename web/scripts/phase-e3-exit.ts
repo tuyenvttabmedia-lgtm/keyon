@@ -127,7 +127,7 @@ function read(rel: string) {
     fail("7", "missing variant context in URL");
   } else {
     pass("6", "Quote CTA includes product context");
-    pass("7", "Quote CTA includes variant in URL (form may not bind — documented)");
+    pass("7", "Quote CTA includes variant in URL");
   }
   const managedHref = buildPdpQuoteHref({
     productSlug: "microsoft-365-personal",

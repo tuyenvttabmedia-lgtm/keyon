@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ShopSidebar } from "./ShopSidebar";
 import { ShopProductCard } from "./ShopProductCard";
 import {
@@ -172,9 +172,13 @@ export function ShopCatalog({
     priceMin > boundMin ||
     priceMax < boundMax;
 
+  const searchedTermRef = useRef<string | null>(null);
+
   useEffect(() => {
     const term = initialQuery.trim();
     if (!term) return;
+    if (searchedTermRef.current === term) return;
+    searchedTermRef.current = term;
     const listPath =
       typeof window !== "undefined" ? window.location.pathname : "/products";
     trackSearch({

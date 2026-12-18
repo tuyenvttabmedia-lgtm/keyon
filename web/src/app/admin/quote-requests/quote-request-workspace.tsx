@@ -202,8 +202,9 @@ export function QuoteRequestWorkspace({
                   ) : (
                     <ul className="list-inside list-disc space-y-0.5">
                       {data.interestedProducts.map((p) => (
-                        <li key={`${p.slug ?? ""}-${p.name}`}>
+                        <li key={`${p.slug ?? ""}-${p.name}-${p.variantId ?? ""}`}>
                           {p.name}
+                          {p.variantName ? ` — ${p.variantName}` : ""}
                           {p.slug ? (
                             <span className="text-muted"> ({p.slug})</span>
                           ) : null}

@@ -47,6 +47,35 @@ const PII_KEYS = new Set([
 const ORGANIC_HOST_RE =
   /(^|\.)(google|bing|yahoo|duckduckgo|coccoc|baidu|yandex)\./i;
 
+const VIEW_ITEM_DEDUPE_MS = 2500;
+let lastViewItem: { slug: string; at: number } | null = null;
+let lastNotFound: { path: string; at: number } | null = null;
+
+/** Survives React Strict Mode remounts; allows a later PDP revisit. */
+export function claimViewItem(slug: string, now = Date.now()): boolean {
+  if (
+    lastViewItem &&
+    lastViewItem.slug === slug &&
+    now - lastViewItem.at < VIEW_ITEM_DEDUPE_MS
+  ) {
+    return false;
+  }
+  lastViewItem = { slug, at: now };
+  return true;
+}
+
+export function claimPageNotFound(pagePath: string, now = Date.now()): boolean {
+  if (
+    lastNotFound &&
+    lastNotFound.path === pagePath &&
+    now - lastNotFound.at < VIEW_ITEM_DEDUPE_MS
+  ) {
+    return false;
+  }
+  lastNotFound = { path: pagePath, at: now };
+  return true;
+}
+
 function sanitizeParams(
   params: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -203,7 +232,17 @@ export function trackSelectPlan(input: {
 export function trackBeginCheckout(input: {
   items: AnalyticsItem[];
   value: number;
+  orderId?: string;
 }) {
+  if (typeof window !== "undefined" && input.orderId) {
+    const key = `keyon_begin_checkout_${input.orderId}`;
+    try {
+      if (sessionStorage.getItem(key) === "1") return;
+      sessionStorage.setItem(key, "1");
+    } catch {
+      // private mode / blocked storage — still fire once this mount
+    }
+  }
   const attr = typeof window === "undefined" ? {} : readPdpAttribution();
   pushGa4Event(
     "begin_checkout",
@@ -265,14 +304,17 @@ export function trackQuoteCtaClick(input: {
 
 export function trackQuoteFormSubmit(input: {
   productSlug?: string;
+  variantId?: string;
   requestType?: string;
 }) {
   pushAnalyticsEvent("quote_form_submit", {
     product_slug: input.productSlug,
+    variant_id: input.variantId,
     request_type: input.requestType,
   });
   pushAnalyticsEvent("generate_lead", {
     product_slug: input.productSlug,
+    variant_id: input.variantId,
     request_type: input.requestType,
     lead_source: "quote_form",
   });

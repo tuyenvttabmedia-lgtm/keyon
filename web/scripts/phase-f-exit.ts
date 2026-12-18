@@ -72,6 +72,8 @@ const schema = read("prisma/schema.prisma");
   if (!pdp.includes("trackSelectItem")) fail("3c", "variant select missing");
   if (!pdp.includes("trackSelectPlan")) fail("3d", "Mode C plan select missing");
   if (!pdp.includes("viewedProductRef")) fail("3e", "view_item dedupe missing");
+  if (!pdp.includes("claimViewItem")) fail("3i", "view_item remount dedupe missing");
+  if (!catalog.includes("searchedTermRef")) fail("4e", "search re-fire guard missing");
   if (!pdp.includes("trackQuoteCtaClick")) fail("3f", "quote CTA click missing");
   if (!pdp.includes("trackTimeToProduct")) fail("3g", "time_to_product missing");
   if (!pdp.includes("rememberPdpAttribution")) fail("3h", "pdp_mode attribution missing");
@@ -84,6 +86,7 @@ const schema = read("prisma/schema.prisma");
   if (!analytics.includes("zero_result_search")) fail("4b", "zero-result event missing");
   if (!card.includes("trackCategoryToPdp")) fail("4c", "category→PDP missing");
   if (!card.includes('startsWith("/categories/")')) fail("4d", "category path guard missing");
+  if (!catalog.includes("searchedTermRef")) fail("4e", "search re-fire guard missing");
   if (!process.exitCode) pass("4", "Search, zero-result, category→PDP wired");
 }
 
@@ -106,6 +109,8 @@ const schema = read("prisma/schema.prisma");
 // 6. Checkout conversion attribution; Core unchanged
 {
   if (!checkoutView.includes("trackBeginCheckout")) fail("6a", "begin_checkout missing");
+  if (!checkoutView.includes("orderId: order.id")) fail("6f", "begin_checkout order dedupe missing");
+  if (!analytics.includes("keyon_begin_checkout_")) fail("6g", "begin_checkout session dedupe missing");
   if (!successView.includes("trackPurchase")) fail("6b", "purchase missing");
   if (!analytics.includes("readPdpAttribution")) fail("6c", "checkout pdp_mode attribution missing");
   if (!checkoutCore.includes("MANAGED_SUBSCRIPTION")) fail("6d", "Core managed gate missing");

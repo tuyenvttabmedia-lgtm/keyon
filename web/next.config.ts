@@ -57,6 +57,12 @@ const nextConfig: NextConfig = {
         destination: "/kien-thuc",
         permanent: true,
       },
+      // Office 2024 Home stale alias. Live slug stays /products/office-2024-home.
+      {
+        source: "/products/office-home-2024",
+        destination: "/products/office-2024-home",
+        permanent: true,
+      },
       {
         source: "/knowledge/",
         destination: "/kien-thuc",

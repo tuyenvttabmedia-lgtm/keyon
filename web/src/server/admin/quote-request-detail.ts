@@ -2,7 +2,13 @@ import "server-only";
 
 import { prisma } from "@/lib/db";
 
-export type QuoteRequestProduct = { slug?: string; name: string };
+export type QuoteRequestProduct = {
+  slug?: string;
+  name: string;
+  variantId?: string;
+  variantName?: string;
+  variantSku?: string;
+};
 
 export type StaffAssigneeOption = {
   id: string;
@@ -50,7 +56,19 @@ function parseProducts(raw: unknown): QuoteRequestProduct[] {
         typeof (p as { slug?: unknown }).slug === "string"
           ? (p as { slug: string }).slug.trim() || undefined
           : undefined;
-      return { name, slug };
+      const variantId =
+        typeof (p as { variantId?: unknown }).variantId === "string"
+          ? (p as { variantId: string }).variantId.trim() || undefined
+          : undefined;
+      const variantName =
+        typeof (p as { variantName?: unknown }).variantName === "string"
+          ? (p as { variantName: string }).variantName.trim() || undefined
+          : undefined;
+      const variantSku =
+        typeof (p as { variantSku?: unknown }).variantSku === "string"
+          ? (p as { variantSku: string }).variantSku.trim() || undefined
+          : undefined;
+      return { name, slug, variantId, variantName, variantSku };
     })
     .filter((x): x is QuoteRequestProduct => x != null);
 }

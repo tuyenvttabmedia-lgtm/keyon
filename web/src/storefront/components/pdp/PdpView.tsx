@@ -39,6 +39,7 @@ import {
 } from "@/storefront/typography";
 import { QUOTE_HREF } from "@/storefront/lib/cta";
 import {
+  claimViewItem,
   rememberPdpAttribution,
   trackQuoteCtaClick,
   trackSelectItem,
@@ -177,13 +178,15 @@ export function PdpView({ data }: { data: PdpProductData }) {
     rememberPdpAttribution({ pdpMode, variantId: variant.id });
     if (viewedProductRef.current !== data.slug) {
       viewedProductRef.current = data.slug;
-      trackViewItem({
-        value: variant.priceVnd,
-        items,
-        pdpMode,
-        variantId: variant.id,
-      });
-      trackTimeToProduct({ productSlug: data.slug, pdpMode });
+      if (claimViewItem(data.slug)) {
+        trackViewItem({
+          value: variant.priceVnd,
+          items,
+          pdpMode,
+          variantId: variant.id,
+        });
+        trackTimeToProduct({ productSlug: data.slug, pdpMode });
+      }
       return;
     }
     trackSelectItem({

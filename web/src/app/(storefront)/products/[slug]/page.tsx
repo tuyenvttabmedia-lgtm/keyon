@@ -50,7 +50,8 @@ import {
   buildBreadcrumbJsonLd,
   buildFaqPageJsonLd,
 } from "@/server/seo/structured-data";
-import { absoluteUrl } from "@/server/seo/site-url";
+import { absoluteUrl, getSiteOrigin } from "@/server/seo/site-url";
+import { resolveProductCanonicalUrl } from "@/server/seo/product-canonical";
 import { InventoryReadModel } from "@/server/inventory-read-model";
 import { isHtmlBody, stripHtml } from "@/server/cms/blog-utils";
 
@@ -114,8 +115,12 @@ export async function generateMetadata({
     product.ogTitle?.trim() || seo.title;
   const ogDescription =
     product.ogDescription?.trim() || seo.description;
-  const canonical =
-    product.canonicalUrl?.trim() || seo.canonical;
+  const canonical = resolveProductCanonicalUrl({
+    slug,
+    storedCanonical: product.canonicalUrl,
+    fallbackCanonical: seo.canonical,
+    origin: getSiteOrigin(),
+  });
 
   return {
     ...meta,

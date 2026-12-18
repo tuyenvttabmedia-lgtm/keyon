@@ -16,6 +16,7 @@ import {
 import { LANDING_CRUMB_GAP } from "@/storefront/components/marketing/hero-shell";
 import {
   BADGE_CLASS,
+  BODY_CLASS,
   BODY_MUTED_CLASS,
   BREADCRUMB_CLASS,
   BREADCRUMB_CURRENT_CLASS,
@@ -50,8 +51,15 @@ import {
   QUOTE_USER_RANGES,
 } from "@/lib/quote";
 import { trackQuoteFormSubmit } from "@/storefront/lib/analytics";
+import { quoteInterestLabel } from "@/lib/quote-variant";
 
-type ProductOption = { slug?: string; name: string };
+type ProductOption = {
+  slug?: string;
+  name: string;
+  variantId?: string;
+  variantName?: string;
+  variantSku?: string;
+};
 type EstimatedUsers = (typeof QUOTE_USER_RANGES)[number];
 type NeedType = "NEW" | "RENEWAL" | "UPGRADE" | "MIGRATION" | "UNDECIDED";
 
@@ -67,6 +75,11 @@ export type QuoteContactInfo = {
 export type QuoteInitial = {
   estimatedUsers?: string;
   productSlug?: string;
+  variantId?: string;
+  boundProductName?: string;
+  boundVariantName?: string;
+  boundVariantSku?: string;
+  variantIssue?: "invalid_variant" | "variant_mismatch";
   requestType?: string;
   sourcePath?: string;
 };
@@ -315,8 +328,22 @@ export function QuoteRequestLanding({
     !isPlaceholderHotline(contact.hotlineValue!);
   const prefillProduct = useMemo(() => {
     if (!initial.productSlug) return null;
-    return products.find((p) => p.slug === initial.productSlug) ?? null;
-  }, [initial.productSlug, products]);
+    const product = products.find((p) => p.slug === initial.productSlug) ?? null;
+    if (!product) return null;
+    if (!initial.variantId || !initial.boundVariantName) return product;
+    return {
+      ...product,
+      variantId: initial.variantId,
+      variantName: initial.boundVariantName,
+      variantSku: initial.boundVariantSku,
+    };
+  }, [
+    initial.productSlug,
+    initial.variantId,
+    initial.boundVariantName,
+    initial.boundVariantSku,
+    products,
+  ]);
 
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<FormState>(() => ({
@@ -486,6 +513,7 @@ export function QuoteRequestLanding({
       setSubmitted(true);
       trackQuoteFormSubmit({
         productSlug: initial.productSlug,
+        variantId: initial.variantId,
         requestType,
       });
     } catch (e) {
@@ -603,6 +631,24 @@ export function QuoteRequestLanding({
             ) : (
               <div className={`rounded-2xl border border-border bg-white p-5 sm:p-6 md:p-7 ${ELEVATION_HAIRLINE}`}>
                 <Stepper step={step} />
+
+                {initial.boundProductName ? (
+                  <div className="mt-5 rounded-xl border border-border bg-[#F7FAFC] px-4 py-3">
+                    <p className={FORM_LABEL_CLASS}>Sản phẩm đã chọn</p>
+                    <p className={`mt-1 ${BODY_CLASS}`}>{initial.boundProductName}</p>
+                    {initial.boundVariantName ? (
+                      <>
+                        <p className={`mt-3 ${FORM_LABEL_CLASS}`}>Gói đã chọn</p>
+                        <p className={`mt-1 ${BODY_CLASS}`}>{initial.boundVariantName}</p>
+                      </>
+                    ) : null}
+                    {initial.variantIssue ? (
+                      <p className={`mt-3 ${BODY_MUTED_CLASS}`}>
+                        Gói trên liên kết không còn khớp sản phẩm này. Bạn vẫn có thể gửi yêu cầu cho sản phẩm đã chọn.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 {step === 1 ? (
                   <div className="mt-7 space-y-4">
@@ -891,7 +937,7 @@ export function QuoteRequestLanding({
                             label="Sản phẩm"
                             value={
                               form.interestedProducts.length
-                                ? form.interestedProducts.map((p) => p.name).join(", ")
+                                ? form.interestedProducts.map((p) => quoteInterestLabel(p)).join(", ")
                                 : "—"
                             }
                           />
