@@ -3,6 +3,7 @@
 **Verdict:** `E3_COMPLETE_WITH_LIMITATIONS`  
 **Date (UTC):** 2026-12-18  
 **Mode:** Local implementation only — **production deploy NOT authorized**  
+**E3 implementation commit:** `7e409ed3bd97e75120163cd229429797475a2852`  
 **E2 code baseline:** `1e33b10`  
 **Production baseline (unchanged):** `8338716ae0bd677dfc7ff69e685fe536a3d12d29`
 
