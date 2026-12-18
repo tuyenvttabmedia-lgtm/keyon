@@ -1,4 +1,4 @@
-# KEYON — Phase C1 Catalog & Category Implementation Report
+﻿# KEYON — Phase C1 Catalog & Category Implementation Report
 
 **Final verdict:** `C1_COMPLETE_WITH_LIMITATIONS`  
 **Date:** 2026-12-18  
@@ -30,7 +30,7 @@ Accepted: `KEYON_PHASE_C0_CATALOG_DISCOVERY_REPORT.md`.
 |------|-----|
 | Production app baseline | `9e5bd2b` |
 | Docs tip before C1 | `87ea5f0` (C0 report) |
-| C1 implementation | _(filled after commit)_ |
+| C1 implementation | _11d7561_ |
 
 ---
 
@@ -208,3 +208,4 @@ No DB rollback needed (no data writes).
 **STOP — WAIT FOR OWNER REVIEW.**
 
 Do not migrate. Do not modify production data. Do not deploy. Do not start Phase D/E/F.
+
