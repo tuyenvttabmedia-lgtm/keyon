@@ -119,6 +119,9 @@ Aligned to IA §4.3 expectations vs **current code capability**.
 |----|-------|-------|
 | E0-P0-1 | IA three variants ≠ explicit PDP modes | Risk of inconsistent Business/Subscription UX if Phase E assumes templates already exist |
 | E0-P0-2 | `SERVICE` / `OTHER` get thinner story than SOFTWARE | Possible incomplete merchandising for service-priced SKUs if introduced |
+| E0-P0-3 | Business presentation missing as a branch | Only SOFTWARE / INFRASTRUCTURE strong layouts; B2B uses same shell + soft quote |
+| E0-P0-4 | `quoteRequired` mapped in loader but **unused in `PdpView`** | UI keys off `canBuy` only — lead-only vs priced-manual quote not distinguished |
+| E0-P0-5 | `MANAGED_SUBSCRIPTION` (e.g. M365 Personal per C0) | `canBuy=false`; sticky hidden; easy to read as “unavailable” rather than quote/manage path |
 
 ### P1
 
@@ -130,6 +133,9 @@ Aligned to IA §4.3 expectations vs **current code capability**.
 | E0-P1-4 | Gallery empty → fallback art path | `types.ts` notes empty → demo art; confirm go-live voice / media |
 | E0-P1-5 | Related products heuristic may cross categories | Ranked pools; curated IDs preferred |
 | E0-P1-6 | Sticky mobile buy bar + long infra pages | Layout complexity; needs mobile QA in E1 |
+| E0-P1-7 | `StickyBar` returns null when `!canBuy` | Quote-only SKUs lack sticky quote CTA on mobile |
+| E0-P1-8 | JSON-LD Offer `OutOfStock` when `!canBuy` | Quote/managed SKUs may signal OutOfStock despite sellable via tư vấn |
+| E0-P1-9 | Orphan `products/[slug]/buy-button.tsx` | No imports; checkout lives in `PdpView` — cleanup candidate |
 
 ### P2
 
@@ -240,6 +246,19 @@ Batches may merge after Owner review; order preserves Core Stable.
 | **E0-OD6** | Priority SKU set for golden tests (list 3–6 slugs) |
 | **E0-OD7** | Empty gallery: keep illustration fallback vs require real media |
 | **E0-OD8** | Reviews tab: hide when no real reviews vs keep empty state |
+| **E0-OD9** | JSON-LD for non-checkout SKUs: `OutOfStock` vs omit Offer vs other availability |
+| **E0-OD10** | Sticky bar when quote-only: show quote CTA or remain hidden? |
+| **E0-OD11** | Wire `quoteRequired` in UI vs derive presentation only from `canBuy`? |
+
+---
+
+## 12b. Deep-discovery addendum
+
+Additional evidence from parallel READ-ONLY exploration ([E0 PDP discovery](aaefc665-3d77-4d5d-b9a5-07585582f235)):
+
+- Layout switch is strictly `planLayout` / `softwareLayout` / else — **no Business branch**.
+- `PdpVariantOption.quoteRequired` is populated in `page.tsx` but **never referenced** in `PdpView.tsx`.
+- Prod catalog matrix was **not re-queried** in E0; treat Phase C0 snapshot as last verified distribution until a separate read-only SELECT is authorized.
 
 ---
 
