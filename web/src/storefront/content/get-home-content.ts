@@ -30,6 +30,7 @@ import { resolveMediaUrl } from "@/lib/media-url";
 import { resolveStorage } from "@/server/storage/config";
 import { resourcePostHref } from "@/storefront/lib/resources";
 import { remapLegacyKnowledgeHref } from "@/storefront/lib/legacy-knowledge-urls";
+import { normalizeBusinessImplementationFooterLabel } from "@/storefront/lib/footer-link-normalize";
 import { solutionTopicCards } from "@/storefront/nav/ia";
 import { isBlogPostLive } from "@/server/cms/blog-utils";
 import { CATEGORY_LABELS, inferCategory, shopCatFromCmsIcon } from "@/storefront/components/shop/shop-utils";
@@ -514,7 +515,7 @@ async function loadHomeContent(): Promise<HomeContent> {
   };
 }
 
-const getHomeContentCached = unstable_cache(loadHomeContent, ["storefront-home-content-v9"], {
+const getHomeContentCached = unstable_cache(loadHomeContent, ["storefront-home-content-v10"], {
   revalidate: 60,
 });
 
@@ -615,13 +616,8 @@ function sanitizeFooterColumns(
           if (label === "Hướng dẫn nhận hàng" || label === "Cách nhận hàng") {
             label = "Cách KEYON hoạt động";
           }
-          // Phase B / D1: Business handover label (CMS may still say “Dịch vụ triển khai”).
-          if (
-            href === "/business/implementation" &&
-            (label === "Dịch vụ triển khai" || /triển\s*khai/i.test(label))
-          ) {
-            label = "Hỗ trợ bàn giao license";
-          }
+          // Phase B / D1-FH: shared Business handover footer label normalize.
+          label = normalizeBusinessImplementationFooterLabel(href, label);
           // Shorten very long address labels in company column
           if (isCompany && href === "/contact" && label.length > 48) {
             label = "Hà Nội, Việt Nam";

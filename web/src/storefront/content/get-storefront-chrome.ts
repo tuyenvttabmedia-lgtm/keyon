@@ -14,6 +14,7 @@ import {
 import { resolveMediaUrl } from "@/lib/media-url";
 import { resolveStorage } from "@/server/storage/config";
 import { remapLegacyKnowledgeHref } from "@/storefront/lib/legacy-knowledge-urls";
+import { normalizeFooterLink } from "@/storefront/lib/footer-link-normalize";
 import { homeFixture } from "./home.fixture";
 import type { HomeContent } from "./types";
 
@@ -59,7 +60,8 @@ async function loadStorefrontChrome(): Promise<StorefrontChrome> {
           const raw = (l.href || "").trim();
           if (!raw) return l;
           const href = remapLegacyKnowledgeHref(raw);
-          return href !== raw ? { ...l, href } : { ...l, href: raw };
+          // Phase D1-FH: shared label normalize (legacy CMS “Dịch vụ triển khai”).
+          return normalizeFooterLink({ ...l, href });
         })
         .filter((l) => (l.href || "").trim()),
     }),
@@ -155,7 +157,7 @@ async function loadStorefrontChrome(): Promise<StorefrontChrome> {
 
 const getStorefrontChromeCached = unstable_cache(
   loadStorefrontChrome,
-  ["storefront-chrome-v2"],
+  ["storefront-chrome-v3"],
   { revalidate: 60 },
 );
 
