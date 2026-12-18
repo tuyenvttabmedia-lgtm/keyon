@@ -47,6 +47,37 @@ function pathActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Phase B — hub active state includes related catalog / support routes (not cross-mega). */
+function megaNavActive(pathname: string, item: PrimaryNavItem): boolean {
+  if (pathActive(pathname, item.href)) return true;
+  switch (item.id) {
+    case "products":
+      return (
+        pathname.startsWith("/categories") ||
+        pathname.startsWith("/brands") ||
+        pathname.startsWith("/products/")
+      );
+    case "business":
+      // Quote CTA lives under Doanh nghiệp mega — not Support.
+      return (
+        pathname === "/contact/quote" || pathname.startsWith("/contact/quote/")
+      );
+    case "knowledge":
+      return pathname === "/faq" || pathname.startsWith("/faq/");
+    case "support":
+      return (
+        pathname === "/how-it-works" ||
+        pathname === "/contact" ||
+        (pathname.startsWith("/contact/") &&
+          !pathname.startsWith("/contact/quote")) ||
+        pathname.startsWith("/account/orders") ||
+        pathname.startsWith("/account/tickets")
+      );
+    default:
+      return false;
+  }
+}
+
 /** Storefront header — IA v1 mega / dropdown (NAV-01..05) */
 export function SiteHeader({
   brand,
@@ -246,7 +277,7 @@ function DesktopNavItem({
   onToggle: () => void;
 }) {
   const panelId = useId();
-  const active = pathActive(pathname, item.href);
+  const active = megaNavActive(pathname, item);
   const triggerClass = active
     ? "text-navy underline decoration-accent decoration-2 underline-offset-[6px]"
     : `${linkEase} hover:text-accent`;

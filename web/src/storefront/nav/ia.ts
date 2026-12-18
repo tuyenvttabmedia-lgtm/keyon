@@ -1,6 +1,7 @@
 /**
  * KEYON IA v1 — Navigation / merchandising layer.
  * Frozen: NAV-01..05 — Brand ≠ Category ≠ Collection ≠ Solution ≠ Navigation.
+ * Phase B labels/structure: docs/website-audit/KEYON_IA_BASELINE_v1.md
  *
  * Sản phẩm  = what to buy (`/products`, brands, collections).
  * Giải pháp = what need to solve (`/solutions/*` + hub `/solutions`).
@@ -47,46 +48,46 @@ export type DropdownNavItem = {
 
 export type PrimaryNavItem = MegaNavItem | DropdownNavItem;
 
-/** License shelves in the products menu. */
+/** License shelves in the products menu (IA Baseline §2.1). */
 export const LICENSE_COLLECTIONS: NavLink[] = [
   {
-    label: "Windows & OS",
+    label: "Windows & Hệ điều hành",
     href: "/categories/windows",
-    description: "Windows, Windows Server",
+    description: "Windows và Windows Server trên catalog KEYON",
   },
   {
     label: "Microsoft 365 & Office",
     href: "/categories/office",
-    description: "Word, Excel, PowerPoint, Teams, OneDrive",
+    description: "Gói Office và Microsoft 365 để mua trên catalog",
   },
   {
-    label: "Adobe Creative",
-    href: "/categories/adobe",
-    description: "Creative Cloud, Acrobat",
-  },
-  {
-    label: "Autodesk",
-    href: "/categories/autodesk",
-    description: "AutoCAD, kỹ thuật",
-  },
-  {
-    label: "Bảo mật",
+    label: "Bảo mật máy tính",
     href: "/categories/security",
-    description: "Antivirus & endpoint",
+    description: "Phần mềm bảo mật endpoint sẵn sàng mua",
   },
   {
     label: "Backup & Storage",
     href: "/categories/backup",
-    description: "Acronis và các gói backup trên catalog",
+    description: "License backup và lưu trữ trên catalog",
+  },
+  {
+    label: "Adobe Creative",
+    href: "/categories/adobe",
+    description: "Ứng dụng Adobe Creative trên catalog",
+  },
+  {
+    label: "Autodesk",
+    href: "/categories/autodesk",
+    description: "AutoCAD và sản phẩm Autodesk trên catalog",
   },
 ];
 
-/** Rented infrastructure shelves. Professional services stay off this menu until a service SKU exists. */
+/** Rented infrastructure shelves — product SKUs, not deployment services. */
 export const INFRA_COLLECTIONS: NavLink[] = [
   {
-    label: "Cloud & Hạ tầng",
+    label: "VPS & Máy chủ",
     href: "/categories/cloud",
-    description: "VPS Linux, VPS Windows và Dedicated Server",
+    description: "VPS Linux, VPS Windows và Dedicated Server để thuê",
   },
 ];
 
@@ -104,7 +105,10 @@ export type SolutionTopicArt =
   | "cloud"
   | "backup";
 
-/** Outcome-oriented topics — Home, `/solutions` hub, Giải pháp mega. */
+/**
+ * Outcome-oriented topics — hub cards + Giải pháp mega (subset).
+ * `/solutions/by-need` stays as a page; demoted from mega in Phase B.
+ */
 export const SOLUTION_TOPICS: {
   id: string;
   label: string;
@@ -114,42 +118,42 @@ export const SOLUTION_TOPICS: {
 }[] = [
   {
     id: "microsoft-365-office",
-    label: "Microsoft & Productivity",
+    label: "Microsoft & Năng suất làm việc",
     href: "/solutions/microsoft-365-office",
     description:
-      "Microsoft 365, Windows và Office — license và subscription cho cá nhân, đội nhóm và doanh nghiệp.",
+      "Chọn hướng Microsoft 365 và Office theo nhu cầu làm việc — rồi tới sản phẩm hoặc tư vấn phù hợp.",
     art: "trend",
   },
   {
     id: "cloud",
-    label: "Cloud & Hạ tầng",
+    label: "Cloud & Hạ tầng doanh nghiệp",
     href: "/solutions/cloud",
     description:
-      "License Cloud, máy chủ và lưu trữ — chọn gói hạ tầng phù hợp với quy mô sử dụng trên KEYON.",
+      "Định hướng hạ tầng thuê và vận hành máy chủ — phân biệt với dịch vụ triển khai kỹ thuật.",
     art: "cloud",
   },
   {
     id: "security",
-    label: "Bảo mật",
+    label: "Bảo mật doanh nghiệp",
     href: "/solutions/security",
     description:
-      "Khám phá các sản phẩm và license bảo mật cho thiết bị, email, dữ liệu, danh tính và mạng trên KEYON.",
+      "Khung nhu cầu bảo mật cho tổ chức — dẫn tới sản phẩm hoặc dịch vụ triển khai phù hợp.",
     art: "shield",
   },
   {
     id: "backup",
-    label: "Sao lưu và khôi phục",
+    label: "Sao lưu & Khôi phục dữ liệu",
     href: "/solutions/backup",
     description:
-      "Phần mềm và license backup cho PC, máy chủ, Microsoft 365 và dữ liệu Cloud trên KEYON.",
+      "Nhu cầu sao lưu và khôi phục — kết nối license backup và dịch vụ DR khi cần.",
     art: "backup",
   },
   {
     id: "license-management",
-    label: "License Management",
+    label: "Quản lý bản quyền phần mềm",
     href: "/solutions/license-management",
     description:
-      "Theo dõi license, thời hạn, subscription và trạng thái kích hoạt trên tài khoản KEYON.",
+      "Theo dõi license, thời hạn và gia hạn trong tài khoản KEYON.",
     art: "stack",
   },
   {
@@ -162,7 +166,8 @@ export const SOLUTION_TOPICS: {
   },
 ];
 
-const SOLUTION_NEED_IDS = [
+/** Mega: four outcome topics (excludes by-need). */
+const SOLUTION_MEGA_NEED_IDS = [
   "microsoft-365-office",
   "cloud",
   "security",
@@ -170,11 +175,12 @@ const SOLUTION_NEED_IDS = [
 ] as const;
 
 export const SOLUTION_NEED_LINKS: NavLink[] = SOLUTION_TOPICS.filter((t) =>
-  (SOLUTION_NEED_IDS as readonly string[]).includes(t.id),
+  (SOLUTION_MEGA_NEED_IDS as readonly string[]).includes(t.id),
 ).map(({ label, href, description }) => ({ label, href, description }));
 
+/** Mega: org/ops — license management only (by-need demoted from nav). */
 export const SOLUTION_ORG_LINKS: NavLink[] = SOLUTION_TOPICS.filter(
-  (t) => t.id === "license-management" || t.id === "by-need",
+  (t) => t.id === "license-management",
 ).map(({ label, href, description }) => ({ label, href, description }));
 
 /** @deprecated Use SOLUTION_NEED_LINKS — kept for older imports. */
@@ -194,17 +200,17 @@ export const BUSINESS_BUY_LINKS: NavLink[] = [
   {
     label: "Mua bản quyền số lượng lớn",
     href: "/business/volume-licensing",
-    description: "Tư vấn license, báo giá và bàn giao theo quy mô doanh nghiệp",
+    description: "Quy trình mua volume, báo giá và bàn giao theo quy mô",
   },
   {
     label: "Subscription & Gia hạn",
     href: "/business/subscriptions",
-    description: "Mua theo thời hạn, theo dõi thời gian sử dụng và hỗ trợ gia hạn",
+    description: "Mua theo thời hạn, theo dõi và hỗ trợ gia hạn",
   },
   {
-    label: "Hợp đồng & đơn hàng",
+    label: "Hợp đồng & Đơn hàng",
     href: "/business/contracts",
-    description: "Theo dõi đơn hàng và license trong Tài khoản. PO và hợp đồng qua đội kinh doanh",
+    description: "Đơn hàng, PO và hợp đồng qua đội kinh doanh KEYON",
   },
 ];
 
@@ -212,17 +218,17 @@ export const BUSINESS_ADVISORY_LINKS: NavLink[] = [
   {
     label: "Tư vấn bản quyền",
     href: "/business/licensing-consulting",
-    description: "Tư vấn chọn bản quyền phần mềm trước khi mua",
+    description: "Tư vấn chọn hình thức cấp phép trước khi mua",
   },
   {
-    label: "Dịch vụ triển khai",
+    label: "Hỗ trợ bàn giao license",
     href: "/business/implementation",
-    description: "Bàn giao, kích hoạt và hướng dẫn sử dụng bản quyền sau khi mua",
+    description: "Bàn giao, kích hoạt và hướng dẫn sau khi mua — không thay dịch vụ triển khai hệ thống",
   },
   {
-    label: "Liên hệ kinh doanh",
+    label: "Yêu cầu báo giá",
     href: "/contact/quote",
-    description: "Nhận báo giá bản quyền theo nhu cầu doanh nghiệp",
+    description: "Gửi yêu cầu báo giá bản quyền doanh nghiệp",
   },
 ];
 
@@ -287,12 +293,12 @@ export const SERVICE_TOPICS: ServiceTopic[] = [
   {
     slug: CLOUD_SERVER_SERVICE_SLUG,
     column: "deploy",
-    label: "Cloud & Server Deployment",
+    label: "Triển khai VPS & Máy chủ",
     description:
-      "Triển khai VPS, Cloud Server, storage và môi trường máy chủ.",
+      "Công việc triển khai VPS và máy chủ — khác với thuê VPS trên catalog sản phẩm.",
     bullets: [
-      "Triển khai VPS, Cloud Server và storage",
-      "Dựng môi trường máy chủ theo cấu hình đã chốt",
+      "Triển khai VPS, Cloud Server và storage theo phạm vi đã chốt",
+      "Dựng môi trường máy chủ theo cấu hình đã thống nhất",
       "Bàn giao quyền truy cập cho người phụ trách",
     ],
   },
@@ -323,7 +329,7 @@ export const SERVICE_TOPICS: ServiceTopic[] = [
   {
     slug: "microsoft-365-management",
     column: "manage",
-    label: "Quản lý Microsoft 365",
+    label: "Quản trị Microsoft 365",
     description:
       "Quản trị người dùng, license, tenant và cấu hình Microsoft 365.",
     bullets: [
@@ -367,7 +373,7 @@ export const RESOURCE_LINKS: NavLink[] = [
     description: "Cài đặt, kích hoạt, sử dụng",
   },
   {
-    label: "Chuyên sâu",
+    label: "Kiến thức chuyên sâu",
     href: "/kien-thuc/chuyen-sau",
     description: "Bản quyền, Microsoft 365, bảo mật",
   },
@@ -377,9 +383,9 @@ export const RESOURCE_LINKS: NavLink[] = [
     description: "Cập nhật sản phẩm, vendor và KEYON",
   },
   {
-    label: "FAQ",
+    label: "Câu hỏi thường gặp",
     href: "/faq",
-    description: "Câu hỏi thường gặp",
+    description: "Câu hỏi thường gặp về mua và dùng trên KEYON",
   },
 ];
 
@@ -390,7 +396,7 @@ export const SUPPORT_LINKS: NavLink[] = [
     description: "Tìm câu trả lời nhanh",
   },
   {
-    label: "Cách KEYON hoạt động",
+    label: "Hướng dẫn sử dụng KEYON",
     href: "/how-it-works",
     description: "Chọn sản phẩm → thanh toán hoặc báo giá → nhận bàn giao → quản lý trong Tài khoản",
   },
@@ -400,7 +406,7 @@ export const SUPPORT_LINKS: NavLink[] = [
     description: "Cần đăng nhập — tìm theo mã đơn trong Tài khoản",
   },
   {
-    label: "Gửi yêu cầu hỗ trợ",
+    label: "Hỗ trợ kỹ thuật",
     href: "/account/tickets",
     description: "Tạo ticket và theo dõi xử lý",
   },
@@ -429,8 +435,8 @@ export const IA_PRIMARY_NAV: PrimaryNavItem[] = [
     href: "/solutions",
     kind: "mega",
     columns: [
-      { title: "Giải pháp theo nhu cầu", links: SOLUTION_NEED_LINKS },
-      { title: "Dành cho tổ chức", links: SOLUTION_ORG_LINKS },
+      { title: "Theo nhu cầu", links: SOLUTION_NEED_LINKS },
+      { title: "Quản lý license", links: SOLUTION_ORG_LINKS },
     ],
     footerCta: { label: "Khám phá tất cả giải pháp →", href: "/solutions" },
   },
@@ -441,10 +447,10 @@ export const IA_PRIMARY_NAV: PrimaryNavItem[] = [
     kind: "mega",
     columns: [
       { title: "Mua & quản lý", links: BUSINESS_BUY_LINKS },
-      { title: "Tư vấn", links: BUSINESS_ADVISORY_LINKS },
+      { title: "Tư vấn & báo giá", links: BUSINESS_ADVISORY_LINKS },
     ],
     footerCta: {
-      label: "Khám phá dịch vụ doanh nghiệp →",
+      label: "Khám phá dành cho doanh nghiệp →",
       href: "/business",
     },
   },
@@ -455,7 +461,7 @@ export const IA_PRIMARY_NAV: PrimaryNavItem[] = [
     kind: "mega",
     columns: [
       { title: "Triển khai & chuyển đổi", links: SERVICE_DEPLOY_LINKS },
-      { title: "Quản lý & bảo mật", links: SERVICE_MANAGE_LINKS },
+      { title: "Quản trị & MSP", links: SERVICE_MANAGE_LINKS },
     ],
     footerCta: { label: "Xem tất cả dịch vụ →", href: "/services" },
   },
@@ -479,4 +485,16 @@ export const IA_PRIMARY_NAV: PrimaryNavItem[] = [
 
 export function iaTopLinks(): NavLink[] {
   return IA_PRIMARY_NAV.map((n) => ({ label: n.label, href: n.href }));
+}
+
+/** Flatten all mega child links for validation / smoke. */
+export function iaAllMegaChildLinks(): NavLink[] {
+  const out: NavLink[] = [];
+  for (const item of IA_PRIMARY_NAV) {
+    if (item.kind !== "mega") continue;
+    for (const col of item.columns) {
+      out.push(...col.links);
+    }
+  }
+  return out;
 }
