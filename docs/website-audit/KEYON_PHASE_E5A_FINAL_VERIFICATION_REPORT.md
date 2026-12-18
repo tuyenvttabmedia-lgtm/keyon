@@ -419,7 +419,7 @@ This is a recommendation only. **Do not deploy** until Owner explicitly authoriz
 
 ## 20. Commit hash
 
-*(filled after commit)*
+**E5-A verification artifacts:** `65aae9334396025c47ba7a11b6e30b79fd2cdb9d`
 
 ---
 
