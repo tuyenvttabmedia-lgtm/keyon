@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ShopSidebar } from "./ShopSidebar";
 import { ShopProductCard } from "./ShopProductCard";
 import {
@@ -25,6 +25,7 @@ import {
   EMPTY_TITLE_CLASS,
   INPUT_TEXT_CLASS,
 } from "@/storefront/typography";
+import { trackSearch } from "@/storefront/lib/analytics";
 
 export function ShopCatalog({
   products,
@@ -170,6 +171,18 @@ export function ShopCatalog({
     platforms.length > 0 ||
     priceMin > boundMin ||
     priceMax < boundMax;
+
+  useEffect(() => {
+    const term = initialQuery.trim();
+    if (!term) return;
+    const listPath =
+      typeof window !== "undefined" ? window.location.pathname : "/products";
+    trackSearch({
+      searchTerm: term,
+      resultCount: filtered.length,
+      listPath,
+    });
+  }, [initialQuery, filtered.length]);
 
   const clearFilters = () => {
     setCategory("all");

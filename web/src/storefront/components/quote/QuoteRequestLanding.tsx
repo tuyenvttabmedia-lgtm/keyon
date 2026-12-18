@@ -49,6 +49,7 @@ import {
   LICENSE_TYPE_LABEL,
   QUOTE_USER_RANGES,
 } from "@/lib/quote";
+import { trackQuoteFormSubmit } from "@/storefront/lib/analytics";
 
 type ProductOption = { slug?: string; name: string };
 type EstimatedUsers = (typeof QUOTE_USER_RANGES)[number];
@@ -483,6 +484,10 @@ export function QuoteRequestLanding({
       }
       setReferenceCode(data.referenceCode ?? null);
       setSubmitted(true);
+      trackQuoteFormSubmit({
+        productSlug: initial.productSlug,
+        requestType,
+      });
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "Gửi yêu cầu thất bại");
     } finally {
