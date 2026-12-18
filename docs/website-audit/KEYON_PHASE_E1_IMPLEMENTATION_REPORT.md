@@ -169,7 +169,7 @@ Exit coverage: ordered rules, precedence conflicts, NULL profile, golden SKUs, A
 |------|--------|
 | Branch | `main` |
 | Start tip | `f975350` (E0 decision package) |
-| E1 implementation commit | `fa1d4136f5b83b1be0a29ff9bc7200b88c1b77ed ($(git rev-parse --short HEAD)) |
+| E1 implementation commit | `fa1d4136f5b83b1be0a29ff9bc7200b88c1b77ed` (`fa1d413`) |
 
 ---
 
