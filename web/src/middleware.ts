@@ -33,6 +33,11 @@ function redirectPublic(req: NextRequest, path: string) {
   return NextResponse.redirect(new URL(path, publicOrigin(req)));
 }
 
+/** Permanent redirect (308) for legacy Knowledge URLs — one hop before slash normalize. */
+function permanentRedirectPublic(req: NextRequest, path: string) {
+  return NextResponse.redirect(new URL(path, publicOrigin(req)), 308);
+}
+
 /**
  * Server-side Admin path gate (complements client AdminPathGuard).
  * Role from JWT only — APIs still enforce capabilities + DB session + TOTP.
@@ -41,6 +46,14 @@ function redirectPublic(req: NextRequest, path: string) {
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const method = req.method.toUpperCase();
+
+  // Phase A Hotfix 1 — Knowledge trailing-slash + hub: single-hop 308 (scoped; not global slash policy).
+  if (pathname === "/knowledge" || pathname === "/knowledge/") {
+    return permanentRedirectPublic(req, "/kien-thuc");
+  }
+  if (pathname === "/knowledge/news" || pathname === "/knowledge/news/") {
+    return permanentRedirectPublic(req, "/kien-thuc/tin-tuc");
+  }
 
   // Design-system demos — not part of public storefront in production.
   if (pathname === "/demo" || pathname.startsWith("/demo/")) {
@@ -136,5 +149,9 @@ export const config = {
     "/api/:path*",
     "/demo",
     "/demo/:path*",
+    "/knowledge",
+    "/knowledge/",
+    "/knowledge/news",
+    "/knowledge/news/",
   ],
 };

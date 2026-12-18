@@ -13,6 +13,7 @@ import {
 } from "@/server/cms/store";
 import { resolveMediaUrl } from "@/lib/media-url";
 import { resolveStorage } from "@/server/storage/config";
+import { remapLegacyKnowledgeHref } from "@/storefront/lib/legacy-knowledge-urls";
 import { homeFixture } from "./home.fixture";
 import type { HomeContent } from "./types";
 
@@ -53,7 +54,14 @@ async function loadStorefrontChrome(): Promise<StorefrontChrome> {
   const columns = (footer.columns.length ? footer.columns : homeFixture.footer.columns).map(
     (col) => ({
       ...col,
-      links: (col.links ?? []).filter((l) => (l.href || "").trim()),
+      links: (col.links ?? [])
+        .map((l) => {
+          const raw = (l.href || "").trim();
+          if (!raw) return l;
+          const href = remapLegacyKnowledgeHref(raw);
+          return href !== raw ? { ...l, href } : { ...l, href: raw };
+        })
+        .filter((l) => (l.href || "").trim()),
     }),
   );
 
@@ -147,7 +155,7 @@ async function loadStorefrontChrome(): Promise<StorefrontChrome> {
 
 const getStorefrontChromeCached = unstable_cache(
   loadStorefrontChrome,
-  ["storefront-chrome-v1"],
+  ["storefront-chrome-v2"],
   { revalidate: 60 },
 );
 

@@ -6,6 +6,7 @@ import nextConfig from "../next.config";
 import { CATEGORY_LABELS } from "../src/storefront/components/shop/shop-utils";
 import { PRODUCT_CATEGORY_KEYS } from "../src/storefront/lib/product-cms";
 import { MAIN_SEO_PATHS } from "../src/lib/seo-main-pages";
+import { remapLegacyKnowledgeHref } from "../src/storefront/lib/legacy-knowledge-urls";
 
 const expectedLabels: Record<string, string> = {
   windows: "Windows & Hệ điều hành",
@@ -36,6 +37,19 @@ async function main() {
       `CATEGORY_LABELS[${key}] === ${label}`,
     );
   }
+
+  // Hotfix 1 — shared remap helper
+  assert(remapLegacyKnowledgeHref("/knowledge") === "/kien-thuc", "remap /knowledge");
+  assert(remapLegacyKnowledgeHref("/knowledge/") === "/kien-thuc", "remap /knowledge/");
+  assert(
+    remapLegacyKnowledgeHref("/knowledge/news") === "/kien-thuc/tin-tuc",
+    "remap /knowledge/news",
+  );
+  assert(
+    remapLegacyKnowledgeHref("/knowledge/news/") === "/kien-thuc/tin-tuc",
+    "remap /knowledge/news/",
+  );
+  assert(remapLegacyKnowledgeHref("/products") === "/products", "remap leaves other hrefs");
 
   // A3 — redirects present in next.config
   const redirects = await nextConfig.redirects!();

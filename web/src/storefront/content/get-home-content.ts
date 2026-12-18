@@ -29,6 +29,7 @@ import { prisma } from "@/lib/db";
 import { resolveMediaUrl } from "@/lib/media-url";
 import { resolveStorage } from "@/server/storage/config";
 import { resourcePostHref } from "@/storefront/lib/resources";
+import { remapLegacyKnowledgeHref } from "@/storefront/lib/legacy-knowledge-urls";
 import { solutionTopicCards } from "@/storefront/nav/ia";
 import { isBlogPostLive } from "@/server/cms/blog-utils";
 import { CATEGORY_LABELS, inferCategory, shopCatFromCmsIcon } from "@/storefront/components/shop/shop-utils";
@@ -604,11 +605,7 @@ function sanitizeFooterColumns(
           if (href === "/categories/design") href = "/categories/adobe";
           if (href === "/contact/sales") href = "/contact/quote";
           // Legacy Knowledge hub paths (ADR-006 / IA Baseline Phase A) — map before generic prefix rules.
-          if (href === "/knowledge" || href === "/knowledge/") {
-            href = "/kien-thuc";
-          } else if (href === "/knowledge/news" || href === "/knowledge/news/") {
-            href = "/kien-thuc/tin-tuc";
-          }
+          href = remapLegacyKnowledgeHref(href);
           if (href === "/resources" || href.startsWith("/resources/")) {
             href = href.replace(/^\/resources/, "/kien-thuc");
           }
