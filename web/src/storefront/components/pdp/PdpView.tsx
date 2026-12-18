@@ -40,6 +40,13 @@ import {
 import { QUOTE_HREF } from "@/storefront/lib/cta";
 import { trackViewItem } from "@/storefront/lib/analytics";
 import {
+  BUSINESS_SUBSCRIPTIONS_HREF,
+  BUSINESS_SUBSCRIPTIONS_LABEL,
+  buildPdpQuoteHref,
+  resolvePdpCta,
+  type PdpCtaResolution,
+} from "@/storefront/lib/pdp-cta";
+import {
   pdpModeUsesPlanLayout,
   resolvePdpMode,
   type PdpMode,
@@ -83,7 +90,6 @@ import {
   Z_OVERLAY,
 } from "@/storefront/effects";
 
-const PDP_QUOTE_LABEL = "Tư vấn license" as const;
 const LICENSE_WARNING_COPY =
   "License được kích hoạt theo chính sách của nhà phát hành. Vui lòng kiểm tra loại license, thời hạn và điều kiện sử dụng trước khi thanh toán." as const;
 
@@ -231,6 +237,8 @@ export function PdpView({ data }: { data: PdpProductData }) {
   }, [data.variants]);
 
   async function checkout() {
+    // E3: never invoke checkout when Core eligibility is false (managed / quote-only).
+    if (!variant.canBuy) return;
     setLoading(true);
     setError(null);
     try {
@@ -264,8 +272,41 @@ export function PdpView({ data }: { data: PdpProductData }) {
     pdpMode === "BUSINESS" ||
     (pdpMode === "SUBSCRIPTION_INFRA" && !planLayout);
 
+  const cta = useMemo(
+    () =>
+      resolvePdpCta({
+        canBuy: variant.canBuy,
+        quoteRequired: variant.quoteRequired,
+        fulfillmentStrategy: variant.fulfillmentStrategy,
+        planLayout,
+      }),
+    [
+      variant.canBuy,
+      variant.quoteRequired,
+      variant.fulfillmentStrategy,
+      planLayout,
+    ],
+  );
+
+  const quoteHref = useMemo(
+    () =>
+      buildPdpQuoteHref({
+        productSlug: data.slug,
+        variantId: variant.id,
+        intent:
+          cta.primaryKind === "MANAGED_CONTACT"
+            ? "subscription-consult"
+            : null,
+      }),
+    [data.slug, variant.id, cta.primaryKind],
+  );
+
   return (
-    <div className="bg-white pb-28" data-pdp-mode={pdpMode}>
+    <div
+      className="bg-white pb-28"
+      data-pdp-mode={pdpMode}
+      data-pdp-cta={cta.primaryKind}
+    >
       <div className="home-container home-section">
         <Breadcrumb data={data} variant={variant} />
 
@@ -302,6 +343,8 @@ export function PdpView({ data }: { data: PdpProductData }) {
             soldCount={soldCount}
             planLayout={planLayout}
             softwareLayout={softwareLayout}
+            cta={cta}
+            quoteHref={quoteHref}
           />
         </div>
 
@@ -393,13 +436,14 @@ export function PdpView({ data }: { data: PdpProductData }) {
         license={license}
         qty={qty}
         loading={loading}
-        canBuy={variant.canBuy}
         onBuy={checkout}
         compare={compare}
         disc={disc}
         planLayout={planLayout}
         softwareLayout={softwareLayout}
         onQty={setQty}
+        cta={cta}
+        quoteHref={quoteHref}
       />
     </div>
   );
@@ -963,18 +1007,6 @@ function planHeroChips(variant: PdpVariantOption) {
   return [...new Set(chips.filter(Boolean))];
 }
 
-function infraBuyLabel(productName: string) {
-  if (/^dedicated server\b/i.test(productName)) return "Thuê máy chủ";
-  if (/^vps\b/i.test(productName)) return "Đăng ký VPS";
-  return "Đăng ký dịch vụ";
-}
-
-function infraQuoteLabel(productName: string) {
-  if (/^dedicated server\b/i.test(productName)) return "Yêu cầu báo giá";
-  if (/^vps\b/i.test(productName)) return "Tư vấn cấu hình";
-  return "Tư vấn gói";
-}
-
 function infraUnitLabel(productName: string) {
   if (/^dedicated server\b/i.test(productName)) return "máy chủ";
   if (/^vps\b/i.test(productName)) return "máy";
@@ -1344,6 +1376,8 @@ function PurchaseColumn({
   soldCount,
   planLayout,
   softwareLayout,
+  cta,
+  quoteHref,
 }: {
   data: PdpProductData;
   variant: PdpVariantOption;
@@ -1361,6 +1395,8 @@ function PurchaseColumn({
   soldCount: number | null;
   planLayout: boolean;
   softwareLayout: boolean;
+  cta: PdpCtaResolution;
+  quoteHref: string;
 }) {
   const hasReviews =
     typeof data.rating === "number" &&
@@ -1370,7 +1406,6 @@ function PurchaseColumn({
   const shortPlain = data.shortDescription
     ? stripHtml(data.shortDescription) || data.shortDescription
     : "";
-  const quoteHref = `${QUOTE_HREF}?product=${encodeURIComponent(data.slug)}&variant=${encodeURIComponent(variant.id)}`;
 
   return (
     <div className="min-w-0">
@@ -1685,7 +1720,7 @@ function PurchaseColumn({
               ))}
             </dl>
           ) : null}
-          {!data.loggedIn ? (
+          {cta.primaryKind === "BUY" && !data.loggedIn ? (
             <label className="mt-4 block">
               <span className="sr-only">Email nhận tài khoản</span>
               <input
@@ -1699,34 +1734,23 @@ function PurchaseColumn({
             </label>
           ) : null}
           {error ? <p className={`mt-3 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
-          {variant.canBuy ? (
-            <button
-              type="button"
-              disabled={loading || !email}
-              onClick={onBuy}
-              className={`mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white shadow-sm ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER} disabled:opacity-50`}
-            >
-              <BoltIcon />
-              {loading ? "Đang tạo đơn…" : infraBuyLabel(data.name)}
-            </button>
-          ) : (
-            <div className="mt-4 rounded-xl bg-accent-soft p-4 text-sm text-accent">
-              Gói này hiện cần báo giá. Dùng tư vấn cấu hình bên dưới.
-            </div>
-          )}
+          <PdpCtaActions
+            cta={cta}
+            quoteHref={quoteHref}
+            loading={loading}
+            emailReady={data.loggedIn || Boolean(email)}
+            onBuy={onBuy}
+            className="mt-4"
+          />
           <p className={`mt-2 text-center ${CARD_META_CLASS}`}>
             {planShortName(variant.name)} · {qty} {infraUnitLabel(data.name)} · {cloudTermLabel(variant.licenseTerm)} ·{" "}
             {formatVnd(variant.priceVnd * qty)}
           </p>
-          <p className={`mt-2 ${CARD_META_CLASS}`}>
-            KEYON xử lý provisioning sau khi thanh toán được xác nhận.
-          </p>
-          <Link
-            href={quoteHref}
-            className={`mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-white px-5 ${CTA_LABEL_CLASS} text-navy ${TRANSITION_UI} hover:border-accent hover:text-accent`}
-          >
-            {infraQuoteLabel(data.name)}
-          </Link>
+          {cta.primaryKind === "BUY" ? (
+            <p className={`mt-2 ${CARD_META_CLASS}`}>
+              KEYON xử lý provisioning sau khi thanh toán được xác nhận.
+            </p>
+          ) : null}
         </div>
       ) : softwareLayout ? (
         <SoftwareBuyBox
@@ -1743,6 +1767,7 @@ function PurchaseColumn({
           compare={compare}
           disc={disc}
           quoteHref={quoteHref}
+          cta={cta}
         />
       ) : (
       <>
@@ -1801,7 +1826,7 @@ function PurchaseColumn({
       </div>
       )}
 
-      {!data.loggedIn ? (
+      {cta.primaryKind === "BUY" && !data.loggedIn ? (
         <label className="mt-4 block">
           <span className="sr-only">
             {planLayout ? "Email nhận tài khoản" : "Email nhận license"}
@@ -1825,51 +1850,26 @@ function PurchaseColumn({
 
       {error ? <p className={`mt-3 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
 
-      {variant.canBuy ? (
-        <button
-          type="button"
-          disabled={loading || !email}
-          onClick={onBuy}
-          className={`mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white shadow-sm ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER} disabled:opacity-50`}
-        >
-          <BoltIcon />
-          <span className="flex flex-col items-start leading-tight sm:flex-row sm:items-center sm:gap-2">
-            <span>
-              {loading
-                ? "Đang tạo đơn…"
-                : planLayout
-                  ? infraBuyLabel(data.name)
-                  : "Thanh toán ngay"}
-            </span>
-            {!loading && !planLayout ? (
-              <span className={`${CTA_COMPACT_CLASS} font-medium text-white/85`}>
-                {variant.fulfillmentInstant
-                    ? "Kích hoạt tự động — Nhận key ngay"
-                    : "KEYON xử lý sau thanh toán"}
-              </span>
-            ) : null}
-          </span>
-        </button>
-      ) : (
-        <div className="mt-4 rounded-xl bg-accent-soft p-4 text-sm text-accent">
-          Gói này hiện cần báo giá / chưa mở mua tự phục vụ. Dùng tư vấn license bên dưới.
-        </div>
-      )}
-
-      {planLayout ? (
-        <p className={`mt-4 text-center ${CARD_META_CLASS} sm:text-left`}>
-          Cần cấu hình riêng?
-        </p>
-      ) : null}
-      <Link
-        href={quoteHref}
-        className={`mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-white px-5 ${CTA_LABEL_CLASS} text-navy ${TRANSITION_UI} hover:border-accent hover:text-accent`}
-      >
-        {planLayout ? infraQuoteLabel(data.name) : PDP_QUOTE_LABEL}
-      </Link>
+      <PdpCtaActions
+        cta={cta}
+        quoteHref={quoteHref}
+        loading={loading}
+        emailReady={data.loggedIn || Boolean(email)}
+        onBuy={onBuy}
+        className="mt-4"
+        buyHint={
+          cta.primaryKind === "BUY" && !planLayout
+            ? variant.fulfillmentInstant
+              ? "Kích hoạt tự động — Nhận key ngay"
+              : "KEYON xử lý sau thanh toán"
+            : null
+        }
+      />
 
       <p className={`mt-4 border-t border-border pt-4 text-center ${CARD_META_CLASS} sm:text-left`}>
-        Thanh toán an toàn · Giao hàng kỹ thuật số · Hỗ trợ sau bán hàng
+        {cta.primaryKind === "BUY"
+          ? "Thanh toán an toàn · Giao hàng kỹ thuật số · Hỗ trợ sau bán hàng"
+          : "Tư vấn thương mại · Phản hồi trong giờ làm việc"}
       </p>
       </>
       )}
@@ -2735,6 +2735,7 @@ function SoftwareBuyBox({
   compare,
   disc,
   quoteHref,
+  cta,
 }: {
   data: PdpProductData;
   variant: PdpVariantOption;
@@ -2749,6 +2750,7 @@ function SoftwareBuyBox({
   compare?: number;
   disc?: number;
   quoteHref: string;
+  cta: PdpCtaResolution;
 }) {
   return (
     <div className="mt-4">
@@ -2828,7 +2830,7 @@ function SoftwareBuyBox({
         </div>
       </div>
 
-      {!data.loggedIn ? (
+      {cta.primaryKind === "BUY" && !data.loggedIn ? (
         <label className="mt-3 block">
           <span className="sr-only">Email nhận license</span>
           <input
@@ -2842,29 +2844,18 @@ function SoftwareBuyBox({
         </label>
       ) : null}
       {error ? <p className={`mt-3 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
-      {variant.canBuy ? (
-        <button
-          type="button"
-          disabled={loading || !email}
-          onClick={onBuy}
-          className={`mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER} disabled:opacity-50`}
-        >
-          <BoltIcon />
-          {loading ? "Đang tạo đơn…" : "Thanh toán ngay"}
-        </button>
-      ) : (
-        <div className="mt-4 rounded-xl bg-accent-soft p-4 text-sm text-accent">
-          Gói này hiện cần báo giá. Dùng tư vấn license bên dưới.
-        </div>
-      )}
-      <Link
-        href={quoteHref}
-        className={`mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-white px-5 ${CTA_LABEL_CLASS} text-navy ${TRANSITION_UI} hover:border-accent hover:text-accent`}
-      >
-        {PDP_QUOTE_LABEL}
-      </Link>
+      <PdpCtaActions
+        cta={cta}
+        quoteHref={quoteHref}
+        loading={loading}
+        emailReady={data.loggedIn || Boolean(email)}
+        onBuy={onBuy}
+        className="mt-4"
+      />
       <p className={`mt-4 text-center ${CARD_META_CLASS}`}>
-        Thanh toán an toàn · Hỗ trợ kích hoạt
+        {cta.primaryKind === "BUY"
+          ? "Thanh toán an toàn · Hỗ trợ kích hoạt"
+          : "Tư vấn thương mại · Phản hồi trong giờ làm việc"}
       </p>
     </div>
   );
@@ -3411,34 +3402,106 @@ function LicenseNotes({ license }: { license: LicensePresentation }) {
   );
 }
 
+/**
+ * Shared primary (+ optional secondary) CTA stack — single SoT with StickyBar.
+ */
+function PdpCtaActions({
+  cta,
+  quoteHref,
+  loading,
+  emailReady,
+  onBuy,
+  className,
+  buyHint,
+}: {
+  cta: PdpCtaResolution;
+  quoteHref: string;
+  loading: boolean;
+  emailReady: boolean;
+  onBuy: () => void;
+  className?: string;
+  buyHint?: string | null;
+}) {
+  const primaryClass = `inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white shadow-sm ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50`;
+  const secondaryClass = `mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-white px-5 ${CTA_LABEL_CLASS} text-navy ${TRANSITION_UI} hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`;
+
+  return (
+    <div className={className} data-pdp-cta-primary={cta.primaryKind}>
+      {cta.primaryKind === "BUY" ? (
+        <button
+          type="button"
+          disabled={loading || !emailReady}
+          onClick={onBuy}
+          className={primaryClass}
+        >
+          <BoltIcon />
+          {buyHint ? (
+            <span className="flex flex-col items-start leading-tight sm:flex-row sm:items-center sm:gap-2">
+              <span>{loading ? "Đang tạo đơn…" : cta.primaryLabel}</span>
+              {!loading ? (
+                <span className={`${CTA_COMPACT_CLASS} font-medium text-white/85`}>
+                  {buyHint}
+                </span>
+              ) : null}
+            </span>
+          ) : (
+            <span>{loading ? "Đang tạo đơn…" : cta.primaryLabel}</span>
+          )}
+        </button>
+      ) : (
+        <Link href={quoteHref} className={primaryClass}>
+          {cta.primaryLabel}
+        </Link>
+      )}
+
+      {cta.showSecondaryQuote && cta.secondaryLabel ? (
+        <Link href={quoteHref} className={secondaryClass}>
+          {cta.secondaryLabel}
+        </Link>
+      ) : null}
+
+      {cta.showSubscriptionsLink ? (
+        <Link
+          href={BUSINESS_SUBSCRIPTIONS_HREF}
+          className={`${secondaryClass} ${cta.showSecondaryQuote ? "" : ""}`}
+        >
+          {BUSINESS_SUBSCRIPTIONS_LABEL}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
 function StickyBar({
   data,
   variant,
   license,
   qty,
   loading,
-  canBuy,
   onBuy,
   compare,
   disc,
   planLayout,
   softwareLayout,
   onQty,
+  cta,
+  quoteHref,
 }: {
   data: PdpProductData;
   variant: PdpVariantOption;
   license: LicensePresentation;
   qty: number;
   loading: boolean;
-  canBuy: boolean;
   onBuy: () => void;
   compare?: number;
   disc?: number;
   planLayout?: boolean;
   softwareLayout?: boolean;
   onQty?: (n: number) => void;
+  cta: PdpCtaResolution;
+  quoteHref: string;
 }) {
-  if (!canBuy) return null;
+  // E3: sticky mirrors primary action — never hide solely because !canBuy.
   const highlights = packageHighlights(variant.planSpecs).cards;
   const summary = planLayout
     ? (highlights.length
@@ -3452,10 +3515,12 @@ function StickyBar({
   const thumbSrc = data.imageUrl || data.galleryUrls[0] || null;
   const thumbAlt = `${data.name}${variant.name ? ` — ${variant.name}` : ""}`;
   const term = planLayout ? cloudTermLabel(variant.licenseTerm) : null;
+  const stickyCtaClass = `inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} hover:bg-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50`;
 
   return (
     <div
       className={`fixed inset-x-0 bottom-0 ${Z_BANNER} border-t border-border bg-white/95 ${ELEVATION_STICKY_UP} backdrop-blur-md pb-[max(0.75rem,env(safe-area-inset-bottom))] `}
+      data-pdp-sticky-cta={cta.stickyKind}
     >
       <div className="home-container flex items-center justify-between gap-3 py-2.5 md:gap-4 md:py-3">
         <div className="hidden min-w-0 items-center gap-3 sm:flex">
@@ -3518,7 +3583,7 @@ function StickyBar({
               ) : null}
             </div>
           </div>
-          {softwareLayout && onQty ? (
+          {softwareLayout && onQty && cta.primaryKind === "BUY" ? (
             <div className="inline-flex h-10 items-center overflow-hidden rounded-xl border border-border bg-white">
               <button
                 type="button"
@@ -3541,15 +3606,21 @@ function StickyBar({
               </button>
             </div>
           ) : null}
-          <button
-            type="button"
-            disabled={loading}
-            onClick={onBuy}
-            className={`inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} hover:bg-accent-hover disabled:opacity-50`}
-          >
-            <BoltIcon />
-            {loading ? "Đang tạo đơn…" : planLayout ? infraBuyLabel(data.name) : "Thanh toán ngay"}
-          </button>
+          {cta.primaryKind === "BUY" ? (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={onBuy}
+              className={stickyCtaClass}
+            >
+              <BoltIcon />
+              {loading ? "Đang tạo đơn…" : cta.primaryLabel}
+            </button>
+          ) : (
+            <Link href={quoteHref} className={stickyCtaClass}>
+              {cta.primaryLabel}
+            </Link>
+          )}
         </div>
       </div>
     </div>

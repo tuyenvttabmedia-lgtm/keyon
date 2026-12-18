@@ -128,17 +128,22 @@ for (const g of [
   pass("7", "Acronis Mode C; no schema Audience");
 }
 
-// 8 — checkout / sticky / JSON-LD unchanged
+// 8 — checkout Core + JSON-LD unchanged; sticky follows E3 primary action
 {
   const view = read("src/storefront/components/pdp/PdpView.tsx");
   const page = read("src/app/(storefront)/products/[slug]/page.tsx");
   const checkout = read("src/lib/variant-checkout.ts");
-  if (!/if\s*\(\s*!canBuy\s*\)\s*return\s*null/.test(view)) fail("8a", "StickyBar changed");
+  if (/if\s*\(\s*!canBuy\s*\)\s*return\s*null/.test(view)) {
+    fail("8a", "StickyBar still hides on !canBuy");
+  }
+  if (!view.includes("data-pdp-sticky-cta") || !view.includes("resolvePdpCta")) {
+    fail("8a", "E3 sticky/CTA wiring missing");
+  }
   if (!page.includes('availability: activeVariant.canBuy ? "InStock" : "OutOfStock"')) {
     fail("8b", "JSON-LD availability changed");
   }
   if (!checkout.includes("MANAGED_SUBSCRIPTION")) fail("8c", "checkout gate missing");
-  pass("8", "Checkout/sticky/JSON-LD preserved");
+  pass("8", "Checkout Core + JSON-LD preserved; sticky follows primary");
 }
 
 // 9 — subscriptionFactRows omits licenseModel, honest managed renewal
