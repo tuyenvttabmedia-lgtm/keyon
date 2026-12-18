@@ -30,7 +30,7 @@ Accepted: `KEYON_PHASE_C0_CATALOG_DISCOVERY_REPORT.md`.
 |------|-----|
 | Production app baseline | `9e5bd2b` |
 | Docs tip before C1 | `87ea5f0` (C0 report) |
-| C1 implementation | _11d7561_ |
+| C1 implementation | `11d7561` |
 
 ---
 
