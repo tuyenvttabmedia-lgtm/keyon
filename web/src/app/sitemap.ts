@@ -69,8 +69,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       orderBy: { updatedAt: "desc" },
       take: 5000,
     }),
+    // Phase C1: omit empty brands (active brand with zero active products).
+    // Keep brand records + public URLs; do not noindex/delete/redirect here.
     prisma.brand.findMany({
-      where: { active: true },
+      where: {
+        active: true,
+        products: { some: { active: true } },
+      },
       select: { slug: true, updatedAt: true },
       take: 1000,
     }),

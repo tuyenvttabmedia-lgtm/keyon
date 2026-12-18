@@ -8,10 +8,13 @@ import {
   inferCategory,
   inferLicenseTypes,
   inferMark,
-  inferPlatforms,
 } from "@/storefront/components/shop/shop-utils";
 import type { ShopCategoryId, ShopProduct } from "@/storefront/components/shop/types";
 import { parseStringList, PRODUCT_CATEGORY_KEYS } from "@/storefront/lib/product-cms";
+import {
+  buildShopSearchHaystack,
+  resolveShopPlatforms,
+} from "@/storefront/lib/shop-search";
 
 type RelatedSource = {
   id: string;
@@ -19,8 +22,10 @@ type RelatedSource = {
   slug: string;
   categoryKey: string | null;
   galleryUrls: Prisma.JsonValue;
-  brand: { name: string };
+  platforms?: Prisma.JsonValue;
+  brand: { name: string; slug: string };
   variants: Array<{
+    sku?: string;
     name: string;
     priceVnd: number;
     compareAtPriceVnd: number | null;
@@ -50,11 +55,25 @@ export function mapProductsToShopCards(
         : undefined;
     const action = deliveryPromiseLabel(v.fulfillmentStrategy);
     const gal = parseStringList(p.galleryUrls);
+    const skus = p.variants
+      .map((row) => row.sku)
+      .filter((s): s is string => Boolean(s));
+    const packageName = v.name;
     out.push({
       id: p.id,
       brandName: p.brand.name,
+      brandSlug: p.brand.slug,
       productName: p.name,
-      packageName: v.name,
+      packageName,
+      slug: p.slug,
+      skus,
+      searchHaystack: buildShopSearchHaystack({
+        productName: p.name,
+        brandName: p.brand.name,
+        packageName,
+        slug: p.slug,
+        skus,
+      }),
       priceVnd: v.priceVnd,
       receiveLabel: r.label,
       receiveKind: r.kind,
@@ -67,7 +86,7 @@ export function mapProductsToShopCards(
       mark: inferMark(cat, p.name),
       categoryId: cat,
       licenseTypes: inferLicenseTypes(v.name, p.name),
-      platforms: inferPlatforms(p.brand.name, p.name, v.name),
+      platforms: resolveShopPlatforms(p.platforms),
       compareAtPriceVnd: compare,
       discountPercent: discountPercent(v.priceVnd, compare),
       imageUrl: gal[0],

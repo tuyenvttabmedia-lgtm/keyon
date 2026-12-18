@@ -12,7 +12,6 @@ import {
   inferCategory,
   inferLicenseTypes,
   inferMark,
-  inferPlatforms,
   shopPackageLabel,
 } from "@/storefront/components/shop/shop-utils";
 import type { ShopCategoryId, ShopProduct } from "@/storefront/components/shop/types";
@@ -24,6 +23,10 @@ import {
   parseStringList,
   PRODUCT_CATEGORY_KEYS,
 } from "@/storefront/lib/product-cms";
+import {
+  buildShopSearchHaystack,
+  resolveShopPlatforms,
+} from "@/storefront/lib/shop-search";
 
 /** Legacy query / path aliases → canonical category key. */
 const LEGACY_CAT: Record<string, ShopCategoryId | "all"> = {
@@ -98,16 +101,30 @@ export async function loadShopCatalog(): Promise<ShopCatalogPayload> {
       : p.variants.length > 1 || !variantAllowsCheckout(variant)
         ? "Xem sản phẩm"
         : "Mua ngay";
+    const packageName = shopPackageLabel({
+      productName: p.name,
+      variantName: variant.name,
+      licenseChannel: variant.licenseChannel,
+      licenseTerm: variant.licenseTerm,
+      seatsLabel: variant.seatsLabel,
+    });
+    const skus = p.variants.map((row) => row.sku).filter(Boolean);
+    // Phase C1: persisted platforms only — never invent when empty.
+    const platforms = resolveShopPlatforms(p.platforms);
     items.push({
       id: p.id,
       brandName: p.brand.name,
+      brandSlug: p.brand.slug,
       productName: p.name,
-      packageName: shopPackageLabel({
+      packageName,
+      slug: p.slug,
+      skus,
+      searchHaystack: buildShopSearchHaystack({
         productName: p.name,
-        variantName: variant.name,
-        licenseChannel: variant.licenseChannel,
-        licenseTerm: variant.licenseTerm,
-        seatsLabel: variant.seatsLabel,
+        brandName: p.brand.name,
+        packageName,
+        slug: p.slug,
+        skus,
       }),
       ctaLabel,
       priceVnd: variant.priceVnd,
@@ -122,7 +139,7 @@ export async function loadShopCatalog(): Promise<ShopCatalogPayload> {
       mark: inferMark(categoryId, p.name),
       categoryId,
       licenseTypes: inferLicenseTypes(variant.name, p.name),
-      platforms: inferPlatforms(p.brand.name, p.name, variant.name),
+      platforms,
       compareAtPriceVnd,
       discountPercent: disc,
       imageUrl: gallery[0],

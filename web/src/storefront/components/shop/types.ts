@@ -25,6 +25,14 @@ export type ShopProduct = FeaturedProduct & {
   categoryId: ShopCategoryId;
   licenseTypes: ShopLicenseType[];
   platforms: ShopPlatform[];
+  /** Brand slug for multi-select filter (Product → Brand). */
+  brandSlug: string;
+  /** Product URL slug (searchable). */
+  slug: string;
+  /** Active variant SKUs (searchable). */
+  skus: string[];
+  /** Pre-normalized search haystack (accent-folded). */
+  searchHaystack: string;
   /** Stable sort seed when DB has no createdAt on mapped DTO */
   sortIndex?: number;
 };

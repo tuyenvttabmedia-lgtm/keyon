@@ -128,12 +128,14 @@ async function loadHomeContent(): Promise<HomeContent> {
         categoryKey: true,
         offeringProfile: true,
         galleryUrls: true,
-        brand: { select: { name: true } },
+        platforms: true,
+        brand: { select: { name: true, slug: true } },
         variants: {
           where: { active: true },
           orderBy: { priceVnd: "asc" },
           select: {
             id: true,
+            sku: true,
             name: true,
             priceVnd: true,
             compareAtPriceVnd: true,

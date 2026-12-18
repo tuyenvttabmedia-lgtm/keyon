@@ -46,6 +46,7 @@ export function ShopCatalog({
   const [category, setCategory] = useState<ShopCategoryId | "all">(
     isCategory(initialCategory) ? initialCategory : "all",
   );
+  const [brands, setBrands] = useState<string[]>([]);
   const [licenses, setLicenses] = useState<ShopLicenseType[]>([]);
   const [platforms, setPlatforms] = useState<ShopPlatform[]>([]);
   /** Default: full catalog range — do not hide SKUs under an arbitrary floor. */
@@ -80,9 +81,31 @@ export function ShopCatalog({
     [syncCategoryUrl],
   );
 
+  const brandOptions = useMemo(() => {
+    const base = filterProducts(products, {
+      category,
+      brands: [],
+      licenses,
+      platforms,
+      priceMin,
+      priceMax,
+      query: initialQuery,
+    });
+    const map = new Map<string, { slug: string; name: string; count: number }>();
+    for (const p of base) {
+      const cur = map.get(p.brandSlug);
+      if (cur) cur.count += 1;
+      else map.set(p.brandSlug, { slug: p.brandSlug, name: p.brandName, count: 1 });
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name, "vi"),
+    );
+  }, [products, category, licenses, platforms, priceMin, priceMax, initialQuery]);
+
   const licenseCounts = useMemo(() => {
     const base = filterProducts(products, {
       category,
+      brands,
       licenses: [],
       platforms,
       priceMin,
@@ -95,11 +118,12 @@ export function ShopCatalog({
       volume: base.filter((p) => p.licenseTypes.includes("volume")).length,
       subscription: base.filter((p) => p.licenseTypes.includes("subscription")).length,
     };
-  }, [products, category, platforms, priceMin, priceMax, initialQuery]);
+  }, [products, category, brands, platforms, priceMin, priceMax, initialQuery]);
 
   const platformCounts = useMemo(() => {
     const base = filterProducts(products, {
       category,
+      brands,
       licenses,
       platforms: [],
       priceMin,
@@ -112,13 +136,14 @@ export function ShopCatalog({
       linux: base.filter((p) => p.platforms.includes("linux")).length,
       android: base.filter((p) => p.platforms.includes("android")).length,
     };
-  }, [products, category, licenses, priceMin, priceMax, initialQuery]);
+  }, [products, category, brands, licenses, priceMin, priceMax, initialQuery]);
 
   const filtered = useMemo(
     () =>
       sortProducts(
         filterProducts(products, {
           category,
+          brands,
           licenses,
           platforms,
           priceMin,
@@ -127,7 +152,7 @@ export function ShopCatalog({
         }),
         sort,
       ),
-    [products, category, licenses, platforms, priceMin, priceMax, initialQuery, sort],
+    [products, category, brands, licenses, platforms, priceMin, priceMax, initialQuery, sort],
   );
 
   const total = filtered.length;
@@ -140,6 +165,7 @@ export function ShopCatalog({
 
   const hasActiveFilters =
     category !== "all" ||
+    brands.length > 0 ||
     licenses.length > 0 ||
     platforms.length > 0 ||
     priceMin > boundMin ||
@@ -147,6 +173,7 @@ export function ShopCatalog({
 
   const clearFilters = () => {
     setCategory("all");
+    setBrands([]);
     setLicenses([]);
     setPlatforms([]);
     setPriceMin(boundMin);
@@ -160,6 +187,14 @@ export function ShopCatalog({
       categories={categories}
       activeCategory={category}
       onCategory={selectCategory}
+      brands={brands}
+      brandOptions={brandOptions}
+      onToggleBrand={(slug) => {
+        setBrands((prev) =>
+          prev.includes(slug) ? prev.filter((x) => x !== slug) : [...prev, slug],
+        );
+        setPage(1);
+      }}
       licenses={licenses}
       onToggleLicense={(id) => {
         setLicenses((prev) =>

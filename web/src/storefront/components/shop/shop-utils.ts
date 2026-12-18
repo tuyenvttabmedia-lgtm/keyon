@@ -1,3 +1,4 @@
+import { shopSearchMatches } from "@/storefront/lib/shop-search";
 import type {
   ShopCategoryId,
   ShopLicenseType,
@@ -227,20 +228,22 @@ export function filterProducts(
     category?: ShopCategoryId | "all";
     licenses: ShopLicenseType[];
     platforms: ShopPlatform[];
+    /** Brand slug multi-select; empty = all brands. */
+    brands?: string[];
     priceMin: number;
     priceMax: number;
     query?: string;
   },
 ): ShopProduct[] {
-  const q = opts.query?.trim().toLowerCase();
+  const brands = opts.brands ?? [];
   return items.filter((p) => {
     if (opts.category && opts.category !== "all" && p.categoryId !== opts.category) return false;
+    if (brands.length && !brands.includes(p.brandSlug)) return false;
     if (opts.licenses.length && !opts.licenses.some((l) => p.licenseTypes.includes(l))) return false;
     if (opts.platforms.length && !opts.platforms.some((x) => p.platforms.includes(x))) return false;
     if (p.priceVnd < opts.priceMin || p.priceVnd > opts.priceMax) return false;
-    if (q) {
-      const hay = `${p.productName} ${p.brandName} ${p.packageName}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+    if (opts.query?.trim() && !shopSearchMatches(p.searchHaystack, opts.query)) {
+      return false;
     }
     return true;
   });

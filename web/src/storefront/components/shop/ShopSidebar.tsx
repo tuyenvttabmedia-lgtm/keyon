@@ -30,10 +30,19 @@ const CATEGORY_ORDER: ShopCategoryId[] = [
   "other",
 ];
 
+export type ShopBrandOption = {
+  slug: string;
+  name: string;
+  count: number;
+};
+
 type Props = {
   categories: ShopCategoryMeta[];
   activeCategory: ShopCategoryId | "all";
   onCategory: (id: ShopCategoryId | "all") => void;
+  brands: string[];
+  brandOptions: ShopBrandOption[];
+  onToggleBrand: (slug: string) => void;
   licenses: ShopLicenseType[];
   onToggleLicense: (id: ShopLicenseType) => void;
   platforms: ShopPlatform[];
@@ -51,6 +60,16 @@ type Props = {
 };
 
 export function ShopSidebar(props: Props) {
+  const licenseIds = (Object.keys(LICENSE_LABELS) as ShopLicenseType[]).filter(
+    (id) => props.licenseCounts[id] > 0 || props.licenses.includes(id),
+  );
+  const platformIds = (Object.keys(PLATFORM_LABELS) as ShopPlatform[]).filter(
+    (id) => props.platformCounts[id] > 0 || props.platforms.includes(id),
+  );
+  const brandOptions = props.brandOptions.filter(
+    (b) => b.count > 0 || props.brands.includes(b.slug),
+  );
+
   return (
     <aside className="space-y-5">
       <div className={`overflow-hidden rounded-2xl border border-border/80 bg-white ${ELEVATION_HAIRLINE}`}>
@@ -68,7 +87,6 @@ export function ShopSidebar(props: Props) {
           {CATEGORY_ORDER.map((id) => {
             const meta = props.categories.find((c) => c.id === id);
             const count = meta?.count ?? 0;
-            // Hide empty categories (Security/Backup-era zeros mislead shoppers)
             if (!count) return null;
             return (
               <CategoryRow
@@ -99,17 +117,33 @@ export function ShopSidebar(props: Props) {
         </div>
 
         <div className="space-y-5 p-4">
-          <FilterGroup title="Loại giấy phép">
-            {(Object.keys(LICENSE_LABELS) as ShopLicenseType[]).map((id) => (
-              <CheckRow
-                key={id}
-                label={LICENSE_LABELS[id]}
-                count={props.licenseCounts[id]}
-                checked={props.licenses.includes(id)}
-                onChange={() => props.onToggleLicense(id)}
-              />
-            ))}
-          </FilterGroup>
+          {brandOptions.length > 0 ? (
+            <FilterGroup title="Thương hiệu">
+              {brandOptions.map((b) => (
+                <CheckRow
+                  key={b.slug}
+                  label={b.name}
+                  count={b.count}
+                  checked={props.brands.includes(b.slug)}
+                  onChange={() => props.onToggleBrand(b.slug)}
+                />
+              ))}
+            </FilterGroup>
+          ) : null}
+
+          {licenseIds.length > 0 ? (
+            <FilterGroup title="Loại giấy phép">
+              {licenseIds.map((id) => (
+                <CheckRow
+                  key={id}
+                  label={LICENSE_LABELS[id]}
+                  count={props.licenseCounts[id]}
+                  checked={props.licenses.includes(id)}
+                  onChange={() => props.onToggleLicense(id)}
+                />
+              ))}
+            </FilterGroup>
+          ) : null}
 
           <FilterGroup title="Khoảng giá">
             <PriceRange
@@ -122,17 +156,19 @@ export function ShopSidebar(props: Props) {
             />
           </FilterGroup>
 
-          <FilterGroup title="Nền tảng">
-            {(Object.keys(PLATFORM_LABELS) as ShopPlatform[]).map((id) => (
-              <CheckRow
-                key={id}
-                label={PLATFORM_LABELS[id]}
-                count={props.platformCounts[id]}
-                checked={props.platforms.includes(id)}
-                onChange={() => props.onTogglePlatform(id)}
-              />
-            ))}
-          </FilterGroup>
+          {platformIds.length > 0 ? (
+            <FilterGroup title="Nền tảng">
+              {platformIds.map((id) => (
+                <CheckRow
+                  key={id}
+                  label={PLATFORM_LABELS[id]}
+                  count={props.platformCounts[id]}
+                  checked={props.platforms.includes(id)}
+                  onChange={() => props.onTogglePlatform(id)}
+                />
+              ))}
+            </FilterGroup>
+          ) : null}
         </div>
       </div>
     </aside>
