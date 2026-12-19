@@ -90,6 +90,8 @@ export type PdpProductData = {
   creativeCompare?: SecurityEditionCompare | null;
   /** Backup & Storage products for the category comparison table. */
   backupCompare?: SecurityEditionCompare | null;
+  /** VPS and server products for the cloud category comparison table. */
+  cloudCompare?: SecurityEditionCompare | null;
 };
 
 export type SecurityEditionCompare = {

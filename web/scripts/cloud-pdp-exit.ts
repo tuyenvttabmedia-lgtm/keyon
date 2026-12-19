@@ -1,0 +1,355 @@
+/**
+ * VPS & Máy chủ PDP template exit — category gate, plan facts, sales motion.
+ * Run: npx tsx scripts/cloud-pdp-exit.ts
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { usesSecurityPdpTemplate } from "../src/storefront/lib/security-pdp";
+import { usesWindowsPdpTemplate } from "../src/storefront/lib/windows-pdp";
+import { usesOfficePdpTemplate } from "../src/storefront/lib/office-pdp";
+import { usesCreativePdpTemplate } from "../src/storefront/lib/creative-pdp";
+import { usesBackupPdpTemplate } from "../src/storefront/lib/backup-pdp";
+import {
+  buildCloudEditionCompare,
+  buildCloudPlanCompare,
+  cloudBandwidth,
+  cloudCpu,
+  cloudDetailHtml,
+  cloudFallbackGuideHtml,
+  cloudPlanName,
+  cloudPlanScope,
+  cloudPriceCycle,
+  cloudRam,
+  cloudStorage,
+  cloudTermLabel,
+  isCloudPurchaseGuideTitle,
+  usesCloudPdpTemplate,
+} from "../src/storefront/lib/cloud-pdp";
+
+const root = path.join(__dirname, "..");
+const fail = (id: string, msg: string) => {
+  console.error(`FAIL ${id}: ${msg}`);
+  process.exitCode = 1;
+};
+const pass = (id: string, msg: string) => console.log(`PASS ${id}: ${msg}`);
+
+function read(rel: string) {
+  return fs.readFileSync(path.join(root, rel), "utf8");
+}
+
+if (usesCloudPdpTemplate("cloud")) {
+  pass("1", "VPS & Máy chủ uses the cloud template");
+} else {
+  fail("1", "cloud category gate");
+}
+
+for (const cat of ["security", "windows", "office", "adobe", "autodesk", "backup", "other"]) {
+  if (usesCloudPdpTemplate(cat)) fail("2", `${cat} must not use the cloud template`);
+}
+if (
+  !usesSecurityPdpTemplate("cloud") &&
+  !usesWindowsPdpTemplate("cloud") &&
+  !usesOfficePdpTemplate("cloud") &&
+  !usesCreativePdpTemplate("cloud") &&
+  !usesBackupPdpTemplate("cloud")
+) {
+  pass("2", "Cloud stays off the security, Windows, Office, creative, and backup templates");
+} else {
+  fail("2", "cloud category must not use the other templates");
+}
+
+const page = read("src/app/(storefront)/products/[slug]/page.tsx");
+if (
+  page.includes("usesCloudPdpTemplate(categoryId)") &&
+  page.includes("<CloudPdpView data={data} />") &&
+  page.includes("<BackupPdpView data={data} />") &&
+  page.includes("<CreativePdpView data={data} />") &&
+  page.includes("<OfficePdpView data={data} />") &&
+  page.includes("<WindowsPdpView data={data} />") &&
+  page.includes("<SecurityPdpView data={data} />") &&
+  page.includes("<PdpView data={data} />")
+) {
+  pass("3", "product page branches the cloud template without removing the other PDPs");
+} else {
+  fail("3", "product page branch missing");
+}
+
+if (page.includes("buildProductJsonLd") && page.includes("buildBreadcrumbJsonLd") && page.includes("buildFaqPageJsonLd")) {
+  pass("4", "existing Product, Breadcrumb, FAQ JSON-LD stay on the product page");
+} else {
+  fail("4", "SEO JSON-LD wiring missing");
+}
+
+const view = read("src/storefront/components/pdp/cloud/CloudPdpView.tsx");
+const h1 = view.match(/<h1[\s>]/g) ?? [];
+if (h1.length === 1) pass("5", "cloud template has one H1");
+else fail("5", `H1 count ${h1.length}`);
+
+if (view.includes('fetch("/api/checkout"') && view.includes("variantId: variant.id") && view.includes("quantity: qty")) {
+  pass("6", "cloud checkout still posts the current payload");
+} else {
+  fail("6", "checkout payload drifted");
+}
+
+if (
+  view.includes("planLayout: true") &&
+  view.includes("cta.primaryKind === \"BUY\"") &&
+  view.includes("cta.primaryLabel") &&
+  view.includes("cta.showSubscriptionsLink") &&
+  view.includes("BUSINESS_SUBSCRIPTIONS_HREF") &&
+  view.includes("Liên hệ tư vấn") &&
+  view.includes("không tạo đơn thanh toán tự phục vụ")
+) {
+  pass("7", "buy wording comes from the plan CTA resolver, and managed variants stay on consult");
+} else {
+  fail("7", "CTA or managed path missing");
+}
+
+if (/4\.8\/5|128 đánh giá|Phổ biến|1\.990\.000/i.test(view)) {
+  fail("8", "template hardcodes mockup claims, popularity badges, or invented prices");
+} else {
+  pass("8", "template does not hardcode mockup claims, popularity badges, or invented prices");
+}
+
+if (/giỏ hàng|shopping cart|wallet/i.test(view)) fail("9", "cart or wallet copy present");
+else pass("9", "no cart or wallet");
+
+if (view.includes("data.rating") || view.includes("reviewCount")) {
+  fail("10", "cloud template renders rating fields");
+} else {
+  pass("10", "no rating row");
+}
+
+const linuxSpecs = [
+  { label: "vCPU", value: "2 vCPU" },
+  { label: "RAM", value: "4 GB" },
+  { label: "Storage", value: "80 GB" },
+  { label: "Băng thông", value: "3 TB/tháng" },
+];
+const dedicatedSpecs = [
+  { label: "CPU", value: "4 cores / 8 threads" },
+  { label: "RAM", value: "16 GB" },
+  { label: "Storage", value: "2 x 480 GB" },
+  { label: "Băng thông", value: "Theo chính sách nhà cung cấp" },
+];
+if (
+  cloudPlanName("VPS Linux Business · 1 tháng") === "Business" &&
+  cloudPlanName("Dedicated Server Pro · 12 tháng") === "Pro" &&
+  cloudTermLabel("1_MONTH") === "1 tháng" &&
+  cloudPriceCycle("1_MONTH") === "/tháng" &&
+  cloudCpu(linuxSpecs) === "2 vCPU" &&
+  cloudCpu(dedicatedSpecs) === "4 cores / 8 threads" &&
+  cloudRam(linuxSpecs) === "4 GB" &&
+  cloudStorage(dedicatedSpecs) === "2 x 480 GB" &&
+  cloudBandwidth(linuxSpecs) === "3 TB/tháng" &&
+  cloudPlanScope(linuxSpecs) === "2 vCPU · 4 GB · 80 GB" &&
+  isCloudPurchaseGuideTitle("Chọn gói")
+) {
+  pass("11", "plan name, CPU, RAM, storage, and bandwidth stay catalog-based");
+} else {
+  fail("11", "plan fact helpers");
+}
+
+const planCompare = buildCloudPlanCompare(
+  [
+    {
+      id: "basic",
+      name: "VPS Linux Basic · 1 tháng",
+      priceVnd: 149000,
+      licenseTerm: "1_MONTH",
+      planFit: "Website nhỏ",
+      planSpecs: [
+        { label: "vCPU", value: "1 vCPU" },
+        { label: "RAM", value: "1 GB" },
+        { label: "Storage", value: "25 GB" },
+      ],
+    },
+    {
+      id: "standard",
+      name: "VPS Linux Standard · 1 tháng",
+      priceVnd: 299000,
+      licenseTerm: "1_MONTH",
+      planFit: "Website doanh nghiệp",
+      planSpecs: [
+        { label: "vCPU", value: "2 vCPU" },
+        { label: "RAM", value: "2 GB" },
+        { label: "Storage", value: "50 GB" },
+      ],
+    },
+  ],
+  "standard",
+);
+if (
+  planCompare &&
+  planCompare.columns[1]?.featured &&
+  planCompare.rows.some((row) => row.label === "vCPU" && row.values[0] === "1 vCPU" && row.values[1] === "2 vCPU") &&
+  planCompare.rows.some((row) => row.label === "RAM" && row.values[1] === "2 GB") &&
+  !planCompare.columns.some((column) => /windows|backup/i.test(column.name))
+) {
+  pass("12", "plan comparison uses catalog plan specs");
+} else {
+  fail("12", "plan comparison mapping");
+}
+
+if (
+  buildCloudPlanCompare(
+    [
+      {
+        id: "only",
+        name: "VPS Linux Basic · 1 tháng",
+        priceVnd: 149000,
+        licenseTerm: "1_MONTH",
+        planSpecs: [{ label: "vCPU", value: "1 vCPU" }],
+      },
+    ],
+    "only",
+  ) === null &&
+  buildCloudEditionCompare("cloud-server", [
+    {
+      slug: "cloud-server",
+      name: "VPS Linux",
+      features: ["Ảo hóa KVM"],
+      priceFromVnd: 149000,
+      termLabel: "1 tháng",
+      planFit: "Website nhỏ",
+      planSpecs: linuxSpecs,
+    },
+  ]) === null
+) {
+  pass("13", "plan and product comparison stay hidden when there is only one plan or one product");
+} else {
+  fail("13", "single cloud plan or product should not render a comparison");
+}
+
+const editionCompare = buildCloudEditionCompare("cloud-server", [
+  {
+    slug: "cloud-server",
+    name: "VPS Linux",
+    features: ["Ảo hóa KVM"],
+    priceFromVnd: 149000,
+    termLabel: "1 tháng",
+    planFit: "Website nhỏ",
+    planSpecs: [
+      { label: "vCPU", value: "1 vCPU" },
+      { label: "RAM", value: "1 GB" },
+      { label: "Storage", value: "25 GB" },
+      { label: "Hệ điều hành", value: "Linux" },
+    ],
+  },
+  {
+    slug: "dedicated-server",
+    name: "Dedicated Server",
+    features: ["Máy chủ vật lý riêng"],
+    priceFromVnd: 3490000,
+    termLabel: "1 tháng",
+    planFit: "Máy riêng",
+    planSpecs: [
+      { label: "CPU", value: "4 cores / 8 threads" },
+      { label: "RAM", value: "16 GB" },
+      { label: "Storage", value: "2 x 480 GB" },
+      { label: "Hệ điều hành", value: "Linux" },
+    ],
+  },
+]);
+if (
+  editionCompare &&
+  editionCompare.columns[0]?.slug === "cloud-server" &&
+  editionCompare.columns.length === 2 &&
+  editionCompare.rows.some((row) => row.label === "CPU" && row.values[0] === "1 vCPU" && row.values[1] === "4 cores / 8 threads") &&
+  editionCompare.rows.some((row) => row.label === "RAM" && row.values[1] === "16 GB")
+) {
+  pass("14", "product comparison uses same-category catalog facts, including dedicated CPU");
+} else {
+  fail("14", "cloud product comparison mapping");
+}
+
+const managedGuide = cloudFallbackGuideHtml("VPS Linux", true);
+const buyGuide = cloudFallbackGuideHtml("VPS Linux", false);
+const managedDetail = cloudDetailHtml({
+  name: "VPS Linux",
+  planName: "Standard",
+  termLabel: "1 tháng",
+  cpu: "2 vCPU",
+  ram: "2 GB",
+  storage: "50 GB",
+  bandwidth: "2 TB/tháng",
+  planFit: "Website doanh nghiệp",
+  receiveLabel: "Thông tin truy cập",
+  deliveryLabel: "KEYON xử lý thủ công",
+  managed: true,
+});
+if (
+  managedGuide.includes("không tạo đơn thanh toán tự phục vụ") &&
+  !/thanh toán trên KEYON/i.test(managedGuide) &&
+  buyGuide.includes("Chọn gói") &&
+  managedDetail.includes("không tự động trừ tiền") &&
+  managedDetail.includes("2 vCPU")
+) {
+  pass("15", "managed guide does not claim self-serve payment");
+} else {
+  fail("15", "guide or detail copy");
+}
+
+if (
+  view.includes("aspect-square") &&
+  view.includes("items-start gap-8 pb-8 lg:grid-cols-2") &&
+  view.includes("fieldset className=\"mt-5 min-w-0\"") &&
+  view.includes("grid grid-cols-1 gap-2 sm:grid-cols-2") &&
+  view.includes("lg:sticky lg:top-24 lg:self-start") &&
+  view.includes("cloudPlanScope") &&
+  view.includes("lg:hidden") &&
+  view.includes("overflow-x-auto overflow-y-hidden") &&
+  view.includes("flex-nowrap") &&
+  !view.includes("Sẵn sàng đăng ký") &&
+  !view.includes("lg:col-span-2") &&
+  !view.includes("inline-flex rounded-full bg-accent-soft px-3 py-1") &&
+  view.includes("const faqItems = data.faqs") &&
+  view.includes("faqItems.slice(0, Math.ceil(faqItems.length / 2))") &&
+  view.includes("limitSecurityOverview") &&
+  view.includes("PDP_PRICE_CLASS") &&
+  view.includes("buyLabel") &&
+  view.includes("items-stretch") &&
+  view.includes("Email nhận tài khoản") &&
+  view.includes('id="pham-vi"') &&
+  view.includes('data-pdp-template="cloud"') &&
+  view.includes("/categories/${data.categoryId}") &&
+  view.includes("buildCloudPlanCompare") &&
+  view.includes("data.cloudCompare") &&
+  view.includes("CLOUD_SERVICE_HREF") &&
+  view.includes("qty >= 5") &&
+  !view.includes("data.faqs.slice(0, 10)") &&
+  !/Thanh toán ngay|backup storage|officeCompare|creativeCompare|\/categories\/windows/.test(view)
+) {
+  pass("16", "hero stays square, plan scope stays visible, and catalog FAQs stay complete");
+} else {
+  fail("16", "cloud layout drifted");
+}
+
+if (
+  page.includes("data.cloudCompare = buildCloudEditionCompare") &&
+  page.includes('return cat === "cloud"') &&
+  page.includes("related = mapProductsToShopCards(cloudRelated)")
+) {
+  pass("17", "related products and comparison stay inside VPS & Máy chủ");
+} else {
+  fail("17", "cloud related or compare wiring");
+}
+
+const pdp = read("src/storefront/components/pdp/PdpView.tsx");
+const security = read("src/storefront/components/pdp/security/SecurityPdpView.tsx");
+const windows = read("src/storefront/components/pdp/windows/WindowsPdpView.tsx");
+const office = read("src/storefront/components/pdp/office/OfficePdpView.tsx");
+const creative = read("src/storefront/components/pdp/creative/CreativePdpView.tsx");
+const backup = read("src/storefront/components/pdp/backup/BackupPdpView.tsx");
+if (
+  pdp.includes("export function PdpView") &&
+  security.includes("export function SecurityPdpView") &&
+  windows.includes("export function WindowsPdpView") &&
+  office.includes("export function OfficePdpView") &&
+  creative.includes("export function CreativePdpView") &&
+  backup.includes("export function BackupPdpView")
+) {
+  pass("18", "existing PdpView, security, Windows, Office, creative, and backup templates remain");
+} else {
+  fail("18", "existing PDP views missing");
+}

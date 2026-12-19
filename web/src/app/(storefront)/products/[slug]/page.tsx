@@ -12,6 +12,7 @@ import { WindowsPdpView } from "@/storefront/components/pdp/windows/WindowsPdpVi
 import { OfficePdpView } from "@/storefront/components/pdp/office/OfficePdpView";
 import { CreativePdpView } from "@/storefront/components/pdp/creative/CreativePdpView";
 import { BackupPdpView } from "@/storefront/components/pdp/backup/BackupPdpView";
+import { CloudPdpView } from "@/storefront/components/pdp/cloud/CloudPdpView";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
 import {
   buildSecurityEditionCompare,
@@ -35,6 +36,11 @@ import {
   buildBackupEditionCompare,
   usesBackupPdpTemplate,
 } from "@/storefront/lib/backup-pdp";
+import {
+  buildCloudEditionCompare,
+  cloudTermLabel,
+  usesCloudPdpTemplate,
+} from "@/storefront/lib/cloud-pdp";
 import { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import {
   computeSocialRating,
@@ -530,6 +536,35 @@ export default async function ProductPage({
     related = mapProductsToShopCards(backupRelated).slice(0, 4);
   }
 
+  if (usesCloudPdpTemplate(categoryId)) {
+    const cloudPool = await prisma.product.findMany({
+      where: {
+        active: true,
+        id: { not: product.id },
+        OR: [{ categoryKey: "cloud" }, { categoryKey: null }],
+      },
+      include: {
+        brand: true,
+        variants: {
+          where: { active: true },
+          orderBy: { priceVnd: "asc" },
+          take: 1,
+        },
+      },
+    });
+    const cloudRelated = cloudPool
+      .filter((item) => {
+        const cat =
+          item.categoryKey &&
+          (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
+            ? item.categoryKey
+            : inferCategory(item.brand.name, item.name);
+        return cat === "cloud";
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+    related = mapProductsToShopCards(cloudRelated).slice(0, 4);
+  }
+
   const offeringProfile = parseOfferingProfile(product.offeringProfile);
   const initialDbVariant = variantsRaw.find((v) => v.id === activeVariant.id)!;
   const pdpMode = resolvePdpMode({
@@ -907,6 +942,49 @@ export default async function ProductPage({
     data.backupCompare = buildBackupEditionCompare(product.slug, editions);
   }
 
+  if (usesCloudPdpTemplate(categoryId)) {
+    const editionPool = await prisma.product.findMany({
+      where: {
+        active: true,
+        OR: [{ categoryKey: "cloud" }, { categoryKey: null }],
+      },
+      include: {
+        brand: true,
+        variants: {
+          where: { active: true },
+          orderBy: { priceVnd: "asc" },
+          take: 1,
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+    const editions = editionPool
+      .filter((item) => {
+        const cat =
+          item.categoryKey &&
+          (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
+            ? item.categoryKey
+            : inferCategory(item.brand.name, item.name);
+        return cat === "cloud" && item.variants[0];
+      })
+      .map((item) => {
+        const cheapest = item.variants[0]!;
+        return {
+          slug: item.slug,
+          name: item.name,
+          features: parseStringList(item.features),
+          priceFromVnd: cheapest.priceVnd,
+          termLabel: cloudTermLabel(cheapest.licenseTerm),
+          planFit: cheapest.planFit,
+          planSpecs: parseSpecRows(cheapest.planSpecs).map((row) => ({
+            label: row.label,
+            value: row.value,
+          })),
+        };
+      });
+    data.cloudCompare = buildCloudEditionCompare(product.slug, editions);
+  }
+
   // E4 / OD9: availability from dedicated resolver — not canBuy alone.
   // Multi-variant: server Offer = initial/default selected variant only
   // (URL ?variant= or catalog default). Client plan switches do not rewrite JSON-LD.
@@ -991,6 +1069,8 @@ export default async function ProductPage({
         <CreativePdpView data={data} />
       ) : usesBackupPdpTemplate(categoryId) ? (
         <BackupPdpView data={data} />
+      ) : usesCloudPdpTemplate(categoryId) ? (
+        <CloudPdpView data={data} />
       ) : (
         <PdpView data={data} />
       )}
