@@ -366,7 +366,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             <span className="font-semibold text-white">{data.name}</span>
           </nav>
 
-          <div className="grid items-start gap-8 pb-10 xl:grid-cols-[minmax(0,1fr)_minmax(220px,0.82fr)_minmax(320px,1.05fr)] xl:items-center">
+          <div className="grid items-start gap-8 pb-10 xl:grid-cols-[minmax(0,1fr)_minmax(220px,0.82fr)_minmax(320px,1.05fr)]">
             <div className="min-w-0">
               <p className={`${OVERLINE_CLASS} text-accent`}>{data.categoryLabel}</p>
               <h1 className={`mt-3 ${HERO_TITLE_CLASS} !text-white`}>{data.name}</h1>
@@ -402,7 +402,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
               </div>
             </div>
 
-            <div className="flex min-w-0 flex-col justify-center xl:min-h-[520px]">
+            <div className="flex min-w-0 flex-col justify-start">
               <div className="relative mx-auto aspect-square w-full max-w-[460px] overflow-hidden rounded-2xl border border-white/10 bg-white xl:max-w-none">
                 {activeImage ? (
                   <Image
@@ -442,7 +442,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
             <aside
               id="cau-hinh"
-              className={`scroll-mt-28 overflow-hidden rounded-2xl border border-white/10 bg-white text-navy xl:self-start ${ELEVATION_FLOAT}`}
+              className={`scroll-mt-28 overflow-hidden rounded-2xl border border-white/10 bg-white text-navy ${ELEVATION_FLOAT}`}
             >
               {productTabs.length > 1 ? (
                 <div className="grid gap-1 bg-surface p-2" style={{ gridTemplateColumns: `repeat(${Math.min(productTabs.length, 3)}, minmax(0, 1fr))` }}>
