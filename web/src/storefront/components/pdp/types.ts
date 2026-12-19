@@ -88,6 +88,8 @@ export type PdpProductData = {
   officeCompare?: SecurityEditionCompare | null;
   /** Adobe Creative or Autodesk products for the creative comparison table. */
   creativeCompare?: SecurityEditionCompare | null;
+  /** Backup & Storage products for the category comparison table. */
+  backupCompare?: SecurityEditionCompare | null;
 };
 
 export type SecurityEditionCompare = {

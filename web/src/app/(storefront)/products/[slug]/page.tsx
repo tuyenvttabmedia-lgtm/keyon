@@ -11,6 +11,7 @@ import { SecurityPdpView } from "@/storefront/components/pdp/security/SecurityPd
 import { WindowsPdpView } from "@/storefront/components/pdp/windows/WindowsPdpView";
 import { OfficePdpView } from "@/storefront/components/pdp/office/OfficePdpView";
 import { CreativePdpView } from "@/storefront/components/pdp/creative/CreativePdpView";
+import { BackupPdpView } from "@/storefront/components/pdp/backup/BackupPdpView";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
 import {
   buildSecurityEditionCompare,
@@ -29,6 +30,11 @@ import {
   buildCreativeEditionCompare,
   usesCreativePdpTemplate,
 } from "@/storefront/lib/creative-pdp";
+import {
+  backupTermLabel,
+  buildBackupEditionCompare,
+  usesBackupPdpTemplate,
+} from "@/storefront/lib/backup-pdp";
 import { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import {
   computeSocialRating,
@@ -495,6 +501,35 @@ export default async function ProductPage({
     related = mapProductsToShopCards(creativeRelated).slice(0, 4);
   }
 
+  if (usesBackupPdpTemplate(categoryId)) {
+    const backupPool = await prisma.product.findMany({
+      where: {
+        active: true,
+        id: { not: product.id },
+        OR: [{ categoryKey: "backup" }, { categoryKey: null }],
+      },
+      include: {
+        brand: true,
+        variants: {
+          where: { active: true },
+          orderBy: { priceVnd: "asc" },
+          take: 1,
+        },
+      },
+    });
+    const backupRelated = backupPool
+      .filter((item) => {
+        const cat =
+          item.categoryKey &&
+          (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
+            ? item.categoryKey
+            : inferCategory(item.brand.name, item.name);
+        return cat === "backup";
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+    related = mapProductsToShopCards(backupRelated).slice(0, 4);
+  }
+
   const offeringProfile = parseOfferingProfile(product.offeringProfile);
   const initialDbVariant = variantsRaw.find((v) => v.id === activeVariant.id)!;
   const pdpMode = resolvePdpMode({
@@ -829,6 +864,49 @@ export default async function ProductPage({
     data.creativeCompare = buildCreativeEditionCompare(product.slug, editions);
   }
 
+  if (usesBackupPdpTemplate(categoryId)) {
+    const editionPool = await prisma.product.findMany({
+      where: {
+        active: true,
+        OR: [{ categoryKey: "backup" }, { categoryKey: null }],
+      },
+      include: {
+        brand: true,
+        variants: {
+          where: { active: true },
+          orderBy: { priceVnd: "asc" },
+          take: 1,
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+    const editions = editionPool
+      .filter((item) => {
+        const cat =
+          item.categoryKey &&
+          (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
+            ? item.categoryKey
+            : inferCategory(item.brand.name, item.name);
+        return cat === "backup" && item.variants[0];
+      })
+      .map((item) => {
+        const cheapest = item.variants[0]!;
+        return {
+          slug: item.slug,
+          name: item.name,
+          features: parseStringList(item.features),
+          priceFromVnd: cheapest.priceVnd,
+          termLabel: backupTermLabel(cheapest.licenseTerm),
+          planFit: cheapest.planFit,
+          planSpecs: parseSpecRows(cheapest.planSpecs).map((row) => ({
+            label: row.label,
+            value: row.value,
+          })),
+        };
+      });
+    data.backupCompare = buildBackupEditionCompare(product.slug, editions);
+  }
+
   // E4 / OD9: availability from dedicated resolver — not canBuy alone.
   // Multi-variant: server Offer = initial/default selected variant only
   // (URL ?variant= or catalog default). Client plan switches do not rewrite JSON-LD.
@@ -911,6 +989,8 @@ export default async function ProductPage({
         <OfficePdpView data={data} />
       ) : usesCreativePdpTemplate(categoryId) ? (
         <CreativePdpView data={data} />
+      ) : usesBackupPdpTemplate(categoryId) ? (
+        <BackupPdpView data={data} />
       ) : (
         <PdpView data={data} />
       )}
