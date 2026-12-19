@@ -412,7 +412,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             <span className="font-semibold text-white">{data.name}</span>
           </nav>
 
-          <div className="grid items-start gap-6 pb-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-center">
+          <div className="grid items-start gap-6 pb-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
             <div className="min-w-0">
               <p className={`inline-flex rounded-full bg-accent/20 px-3 py-1 ${OVERLINE_CLASS} text-accent`}>
                 {data.categoryLabel}
@@ -494,6 +494,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                     {groups.map((group) => {
                       const pressed = group.items.some((item) => item.id === variant.id);
                       const shown = group.items.find((item) => item.licenseTerm === variant.licenseTerm) ?? group.monthly;
+                      const scopeParts = cloudPlanScope(shown.planSpecs).split(" · ").filter(Boolean);
                       return (
                         <button
                           key={group.key}
@@ -505,7 +506,10 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                           }`}
                         >
                           <span className={`block ${CARD_TITLE_CLASS}`}>{group.key}</span>
-                          <span className={`mt-0.5 block ${CARD_META_CLASS}`}>{cloudPlanScope(shown.planSpecs)}</span>
+                          {scopeParts[0] ? <span className={`mt-0.5 block ${CARD_META_CLASS}`}>{scopeParts[0]}</span> : null}
+                          {scopeParts.length > 1 ? (
+                            <span className={`block ${CARD_META_CLASS}`}>{scopeParts.slice(1).join(" · ")}</span>
+                          ) : null}
                           <span className={`mt-1 block whitespace-nowrap ${CARD_PRICE_CLASS}`}>{formatVnd(shown.priceVnd)}</span>
                           <span className={`block ${CARD_META_CLASS}`}>
                             {cloudPriceCycle(shown.licenseTerm) || cloudTermLabel(shown.licenseTerm)}
@@ -517,14 +521,20 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 </fieldset>
 
                 {specFields.length || bandwidth ? (
-                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-surface px-3 py-2 sm:grid-cols-3">
-                    {[...specFields, ...(bandwidth ? [{ label: "Băng thông", value: bandwidth }] : [])].map((row) => (
-                      <div key={row.label} className="min-w-0">
-                        <dt className={CARD_META_CLASS}>{row.label}</dt>
-                        <dd className={`break-words ${FIELD_VALUE_CLASS}`}>{row.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  <div className="mt-3 rounded-xl bg-surface px-3 py-2">
+                    <p className={CARD_META_CLASS}>Cấu hình theo gói đang chọn</p>
+                    <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
+                      {[...specFields, ...(bandwidth ? [{ label: "Băng thông", value: bandwidth }] : [])].map((row) => (
+                        <div
+                          key={row.label}
+                          className={`min-w-0 ${row.label === "Băng thông" ? "col-span-2 sm:col-span-2" : ""}`}
+                        >
+                          <dt className={CARD_META_CLASS}>{row.label}</dt>
+                          <dd className={FIELD_VALUE_CLASS}>{row.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
                 ) : null}
 
                 <fieldset className="mt-3 min-w-0">
