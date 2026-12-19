@@ -274,6 +274,7 @@ if (
 if (
   view.includes("aspect-square") &&
   view.includes("lg:grid-cols-2") &&
+  view.includes("sm:grid-cols-2") &&
   view.includes("const faqItems = data.faqs") &&
   view.includes("faqItems.slice(0, Math.ceil(faqItems.length / 2))") &&
   view.includes("limitSecurityOverview") &&

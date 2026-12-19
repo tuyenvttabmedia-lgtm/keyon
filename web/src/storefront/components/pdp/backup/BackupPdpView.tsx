@@ -373,9 +373,6 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
     }
   }
 
-  const planColumns =
-    groups.length >= 4 ? "lg:grid-cols-4" : groups.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2";
-
   return (
     <div
       className="bg-white pb-20 md:pb-0"
@@ -449,7 +446,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
             {groups.length ? (
               <fieldset className="mt-5">
                 <legend className={FORM_LABEL_CLASS}>Chọn gói</legend>
-                <div className={`mt-2 flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory lg:grid ${planColumns} lg:overflow-visible`}>
+                <div className="mt-2 flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:overflow-visible">
                   {groups.map((group) => {
                     const shown =
                       group.items.find((item) => item.licenseTerm === variant.licenseTerm) ?? group.monthly;
@@ -464,7 +461,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
                         type="button"
                         aria-pressed={active}
                         onClick={() => choosePlan(group.key)}
-                        className={`flex w-[17rem] shrink-0 snap-start flex-col rounded-xl border px-3.5 py-3.5 text-left lg:w-auto ${TRANSITION_UI} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                        className={`flex w-[17rem] shrink-0 snap-start flex-col rounded-xl border px-3.5 py-3.5 text-left sm:w-auto ${TRANSITION_UI} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                           active ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/60"
                         }`}
                       >
@@ -479,7 +476,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
                             <Check className="h-3 w-3" />
                           </span>
                         </span>
-                        <span className="mt-2 flex flex-wrap items-baseline gap-x-1">
+                        <span className="mt-2 flex items-baseline gap-x-1 whitespace-nowrap">
                           <span className={CARD_PRICE_CLASS}>{formatVnd(shown.priceVnd)}</span>
                           {backupPriceCycle(shown.licenseTerm) ? (
                             <span className={CARD_META_CLASS}>{backupPriceCycle(shown.licenseTerm)}</span>
@@ -491,15 +488,15 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
                         {cardWorkload || cardStorage ? (
                           <span className="mt-3 grid gap-1 border-t border-border pt-3">
                             {cardWorkload ? (
-                              <span className={BODY_CLASS}>
-                                <span className={CARD_META_CLASS}>Workload </span>
-                                {cardWorkload}
+                              <span>
+                                <span className={`block ${CARD_META_CLASS}`}>Workload</span>
+                                <span className={BODY_CLASS}>{cardWorkload}</span>
                               </span>
                             ) : null}
                             {cardStorage ? (
-                              <span className={BODY_CLASS}>
-                                <span className={CARD_META_CLASS}>Backup storage </span>
-                                {cardStorage}
+                              <span>
+                                <span className={`block ${CARD_META_CLASS}`}>Backup storage</span>
+                                <span className={BODY_CLASS}>{cardStorage}</span>
                               </span>
                             ) : null}
                           </span>
@@ -521,7 +518,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
                     );
                   })}
                 </div>
-                <p className={`mt-2 ${CARD_META_CLASS} lg:hidden`}>Vuốt ngang để xem hết các gói.</p>
+                <p className={`mt-2 ${CARD_META_CLASS} sm:hidden`}>Vuốt ngang để xem hết các gói.</p>
               </fieldset>
             ) : null}
 
