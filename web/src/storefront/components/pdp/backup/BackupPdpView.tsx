@@ -391,7 +391,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
           <span className={BREADCRUMB_CURRENT_CLASS}>{data.name}</span>
         </nav>
 
-        <section className="grid items-start gap-8 pb-8 lg:grid-cols-2 lg:gap-10">
+        <section className="grid items-start gap-8 pb-8 lg:grid-cols-2 lg:items-stretch lg:gap-x-10 lg:gap-y-8">
           <div className="min-w-0">
             <BackupGallery
               name={data.name}
@@ -405,7 +405,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
             />
           </div>
 
-          <div className="min-w-0">
+          <div className="flex min-w-0 flex-col">
             <p className={`inline-flex rounded-full bg-accent-soft px-3 py-1 ${BADGE_CLASS} text-accent`}>
               {data.categoryLabel}
             </p>
@@ -443,10 +443,24 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
               ) : null}
             </div>
 
+            <div className="mt-6 hidden rounded-2xl border border-border bg-surface p-4 lg:mt-auto lg:block">
+              <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
+              <p className={`mt-1 ${CARD_TITLE_CLASS}`}>{planName}</p>
+              <dl className="mt-3 grid gap-2">
+                {highlightRows.map((row) => (
+                  <div key={row.label} className="flex items-start justify-between gap-3">
+                    <dt className={CARD_META_CLASS}>{row.label}</dt>
+                    <dd className={`max-w-[68%] text-right ${BODY_CLASS}`}>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </div>
+
             {groups.length ? (
-              <fieldset className="mt-5 min-w-0">
+              <fieldset className="min-w-0 lg:col-span-2">
                 <legend className={FORM_LABEL_CLASS}>Chọn gói</legend>
-                <div className="mt-2 flex min-w-0 max-w-full gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:overflow-visible">
+                <div className="mt-2 flex min-w-0 max-w-full gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:overflow-visible xl:grid-cols-4">
                   {groups.map((group) => {
                     const shown =
                       group.items.find((item) => item.licenseTerm === variant.licenseTerm) ?? group.monthly;
@@ -523,7 +537,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
             ) : null}
 
             {termChoices.length > 1 ? (
-              <div className="mt-4">
+              <div className="min-w-0 lg:col-span-2">
                 <p className={FORM_LABEL_CLASS}>Thời hạn</p>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Thời hạn">
                   {termChoices.map((choice) => {
@@ -547,7 +561,16 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
               </div>
             ) : null}
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-[120px_1fr]">
+            <div className="grid min-w-0 gap-4 rounded-2xl border border-border p-4 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:items-end lg:p-5">
+              <div className="hidden lg:block">
+                <p className={`${OVERLINE_CLASS} text-accent`}>Sẵn sàng đăng ký</p>
+                <p className={`mt-1 ${CARD_TITLE_CLASS}`}>{planName}</p>
+                <p className={`mt-1 ${BODY_MUTED_CLASS}`}>
+                  {[workload, storage, termLabel].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+              <div>
+            <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
               <div>
                 <p className={FORM_LABEL_CLASS} id="backup-qty-label">Số lượng</p>
                 <div className="mt-2 inline-flex h-11 items-center overflow-hidden rounded-xl border border-border">
@@ -644,7 +667,8 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
               </Link>
               .
             </p>
-          </div>
+              </div>
+            </div>
         </section>
       </div>
 
