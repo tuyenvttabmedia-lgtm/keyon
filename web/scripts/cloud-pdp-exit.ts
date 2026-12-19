@@ -292,10 +292,9 @@ if (
 
 if (
   view.includes('id="cau-hinh"') &&
-  view.includes("xl:grid-cols-[minmax(0,1fr)_minmax(220px,0.82fr)_minmax(320px,1.05fr)]") &&
+  view.includes("lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]") &&
   view.includes("cloudPlanScope") &&
-  view.includes("overflow-x-auto overflow-y-hidden") &&
-  view.includes("flex-nowrap") &&
+  !view.includes("minmax(220px,0.82fr)") &&
   view.includes("HERO_TITLE_CLASS") &&
   view.includes("const faqItems = data.faqs") &&
   view.includes("limitSecurityOverview") &&

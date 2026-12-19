@@ -185,7 +185,6 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const [variantId, setVariantId] = useState(data.initialVariantId);
   const [qty, setQty] = useState(1);
-  const [thumb, setThumb] = useState(0);
   const [email, setEmail] = useState(data.defaultEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -216,9 +215,6 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
   const buyLabel = cta.primaryLabel;
   const consultLabel = cta.secondaryLabel;
-  const gallery = data.galleryUrls;
-  const activeImage = gallery[Math.min(thumb, Math.max(gallery.length - 1, 0))] ?? data.imageUrl ?? null;
-  const imageAlt = `${data.name}${variant.name ? ` — ${variant.name}` : ""}`;
   const emailReady = data.loggedIn || Boolean(email.trim());
   const planName = cloudPlanName(variant.name);
   const termLabel = cloudTermLabel(variant.licenseTerm);
@@ -416,8 +412,8 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             <span className="font-semibold text-white">{data.name}</span>
           </nav>
 
-          <div className="grid items-start gap-6 pb-8 xl:grid-cols-[minmax(0,1fr)_minmax(220px,0.82fr)_minmax(320px,1.05fr)]">
-            <div className="min-w-0">
+          <div className="grid items-start gap-6 pb-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
+            <div className="min-w-0 lg:pt-1">
               <p className={`inline-flex rounded-full bg-accent/20 px-3 py-1 ${OVERLINE_CLASS} text-accent`}>
                 {data.categoryLabel}
               </p>
@@ -429,7 +425,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 <p className={`mt-2 max-w-md ${SECTION_LEAD_CLASS} !text-white/75`}>{lead.rest}</p>
               ) : null}
               {heroPoints.length ? (
-                <ul className="mt-4 grid gap-2">
+                <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
                   {heroPoints.map((item) => (
                     <li key={item.title} className="flex items-center gap-2.5">
                       <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-white">
@@ -440,10 +436,10 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   ))}
                 </ul>
               ) : null}
-              <div className="mt-5 flex flex-wrap gap-3">
+              <div className="mt-4 flex flex-wrap gap-3">
                 <a
                   href="#cau-hinh"
-                  className={`inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} ${ELEVATION_CTA_HOVER}`}
+                  className={`inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} ${ELEVATION_CTA_HOVER} lg:hidden`}
                 >
                   Tùy chọn cấu hình
                 </a>
@@ -454,44 +450,6 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   Xem hạ tầng
                 </a>
               </div>
-            </div>
-
-            <div className="flex min-w-0 flex-col justify-center">
-              <div className="relative mx-auto aspect-square w-full max-w-[420px] overflow-hidden rounded-2xl xl:max-w-none">
-                {activeImage ? (
-                  <Image
-                    src={activeImage}
-                    alt={imageAlt}
-                    fill
-                    priority
-                    className="object-contain"
-                    sizes="(min-width: 1280px) 360px, 420px"
-                  />
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-                    <Server className="h-10 w-10 text-accent" aria-hidden />
-                    <p className={`${CARD_TITLE_CLASS} !text-white`}>{data.name}</p>
-                  </div>
-                )}
-              </div>
-              {gallery.length > 1 ? (
-                <div className="mt-3 flex h-16 min-w-0 flex-nowrap gap-2 overflow-x-auto overflow-y-hidden">
-                  {gallery.map((src, index) => (
-                    <button
-                      key={`${src}-${index}`}
-                      type="button"
-                      aria-label={`Xem ảnh ${index + 1} của ${data.name}`}
-                      aria-pressed={thumb === index}
-                      onClick={() => setThumb(index)}
-                      className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border bg-white ${
-                        thumb === index ? "border-accent" : "border-white/20"
-                      }`}
-                    >
-                      <Image src={src} alt="" fill className="object-contain p-1" sizes="64px" />
-                    </button>
-                  ))}
-                </div>
-              ) : null}
             </div>
 
             <aside
@@ -510,60 +468,70 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                         key={tab.slug}
                         href={tab.href}
                         aria-current={tab.featured ? "page" : undefined}
-                        className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-center leading-tight xl:flex-row xl:gap-1.5 ${
+                        className={`flex min-h-11 flex-row items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center leading-tight ${
                           tab.featured ? `${TAB_ACTIVE_CLASS} bg-accent !text-white` : `${TAB_CLASS} hover:bg-white hover:text-navy`
                         }`}
                       >
-                        <Icon className="h-4 w-4" aria-hidden />
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden />
                         {tab.name}
                       </Link>
                     );
                   })}
                 </div>
               ) : null}
-              <div className="p-3.5">
-                <p className={`${OVERLINE_CLASS} text-accent`}>Cấu hình gói</p>
-                <h2 className={`mt-0.5 ${SUBSECTION_TITLE_CLASS}`}>Tùy chọn {data.name}</h2>
-
-                <label className={`mt-2 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-plan">
-                  Gói
-                </label>
-                <select
-                  id="cloud-plan"
-                  value={selectedGroup?.key ?? planName}
-                  onChange={(event) => choosePlan(event.target.value)}
-                  className={`mt-1 h-10 w-full rounded-lg border border-border bg-white px-3 ${INPUT_TEXT_CLASS}`}
-                >
-                  {groups.map((group) => (
-                    <option key={group.key} value={group.key}>
-                      {group.key} · {formatVnd(group.monthly.priceVnd)}
-                      {cloudPriceCycle(group.monthly.licenseTerm)}
-                    </option>
-                  ))}
-                </select>
-
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  {specFields.map((row) => (
-                    <div key={row.label}>
-                      <p className={FORM_LABEL_CLASS}>{row.label}</p>
-                      <p className={`mt-1 flex min-h-10 items-center rounded-lg border border-border bg-surface px-3 ${FIELD_VALUE_CLASS}`}>
-                        {row.value}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                {bandwidth ? (
-                  <div className="mt-2">
-                    <p className={FORM_LABEL_CLASS}>Băng thông</p>
-                    <p className={`mt-1 flex min-h-10 items-center rounded-lg border border-border bg-surface px-3 ${FIELD_VALUE_CLASS}`}>
-                      {bandwidth}
-                    </p>
+              <div className="p-4">
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <p className={`${OVERLINE_CLASS} text-accent`}>Cấu hình gói</p>
+                    <h2 className={`mt-0.5 ${SUBSECTION_TITLE_CLASS}`}>Chọn gói {data.name}</h2>
                   </div>
+                  <p className={CARD_META_CLASS}>{planName}{termLabel ? ` · ${termLabel}` : ""}</p>
+                </div>
+
+                <fieldset className="mt-3 min-w-0">
+                  <legend className={FORM_LABEL_CLASS}>Gói</legend>
+                  <div className="mt-1.5 grid grid-cols-2 gap-2 xl:grid-cols-4">
+                    {groups.map((group) => {
+                      const pressed = group.items.some((item) => item.id === variant.id);
+                      const shown = group.items.find((item) => item.licenseTerm === variant.licenseTerm) ?? group.monthly;
+                      return (
+                        <button
+                          key={group.key}
+                          type="button"
+                          aria-pressed={pressed}
+                          onClick={() => choosePlan(group.key)}
+                          className={`rounded-xl border px-3 py-2 text-left ${TRANSITION_UI} ${
+                            pressed ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/50"
+                          }`}
+                        >
+                          <span className={`block ${CARD_TITLE_CLASS}`}>{group.key}</span>
+                          <span className={`mt-0.5 block ${CARD_META_CLASS}`}>{cloudPlanScope(shown.planSpecs)}</span>
+                          <span className={`mt-1 block ${CARD_PRICE_CLASS}`}>
+                            {formatVnd(shown.priceVnd)}
+                            <span className={`ml-1 ${CARD_META_CLASS}`}>
+                              {cloudPriceCycle(shown.licenseTerm) || cloudTermLabel(shown.licenseTerm)}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                {specFields.length || bandwidth ? (
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl bg-surface px-3 py-2 sm:grid-cols-3">
+                    {[...specFields, ...(bandwidth ? [{ label: "Băng thông", value: bandwidth }] : [])].map((row) => (
+                      <div key={row.label} className="min-w-0">
+                        <dt className={CARD_META_CLASS}>{row.label}</dt>
+                        <dd className={`break-words ${FIELD_VALUE_CLASS}`}>{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 ) : null}
 
-                <fieldset className="mt-2 min-w-0">
+                <fieldset className="mt-3 min-w-0">
                   <legend className={FORM_LABEL_CLASS}>Thời hạn</legend>
-                  <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                  <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {termChoices.map((item) => {
                       const pressed = item.id === variant.id;
                       return (
@@ -572,7 +540,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                           type="button"
                           aria-pressed={pressed}
                           onClick={() => selectVariant(item.id)}
-                          className={`rounded-lg border px-2.5 py-1.5 text-left ${TRANSITION_UI} ${
+                          className={`rounded-xl border px-2.5 py-2 text-left ${TRANSITION_UI} ${
                             pressed ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/50"
                           }`}
                         >
@@ -585,7 +553,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 </fieldset>
 
                 {cta.primaryKind === "BUY" ? (
-                  <div className="mt-2 grid gap-2 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+                  <div className="mt-3 grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)]">
                     <div>
                       <p className={FORM_LABEL_CLASS}>Số lượng</p>
                       <div className="mt-1 flex h-10 items-center rounded-lg border border-border">
@@ -627,43 +595,45 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   </div>
                 ) : null}
 
-                <div className="mt-2 flex items-end justify-between gap-3">
-                  <p className={FORM_LABEL_CLASS}>{qty > 1 ? "Tổng tạm tính" : "Giá tạm tính"}</p>
-                  <p className={`text-right ${PDP_PRICE_CLASS}`}>
-                    {formatVnd(lineTotal)}
-                    {qty === 1 && cycle ? <span className={`ml-1 ${CARD_META_CLASS}`}>{cycle}</span> : null}
-                  </p>
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className={FORM_LABEL_CLASS}>{qty > 1 ? "Tổng tạm tính" : "Giá tạm tính"}</p>
+                    <p className={PDP_PRICE_CLASS}>
+                      {formatVnd(lineTotal)}
+                      {qty === 1 && cycle ? <span className={`ml-1 ${CARD_META_CLASS}`}>{cycle}</span> : null}
+                    </p>
+                    <p className={CARD_META_CLASS}>Đã bao gồm VAT</p>
+                  </div>
+                  <div className="sm:min-w-[220px]">
+                    {cta.primaryKind === "BUY" ? (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={checkout}
+                        className={`inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} ${ELEVATION_CTA_HOVER} disabled:opacity-50`}
+                      >
+                        {loading ? "Đang tạo…" : buyLabel}
+                      </button>
+                    ) : (
+                      <Link
+                        href={quoteHref}
+                        className={`inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} ${ELEVATION_CTA_HOVER}`}
+                      >
+                        {cta.primaryLabel}
+                      </Link>
+                    )}
+                    {cta.showSecondaryQuote && consultLabel ? (
+                      <p className={`mt-1.5 text-center ${BODY_MUTED_CLASS}`}>
+                        <Link href={quoteHref} className={LINK_ACCENT_CLASS}>
+                          {consultLabel}
+                        </Link>
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
-                <p className={`text-right ${CARD_META_CLASS}`}>Đã bao gồm VAT</p>
 
                 {error ? <p className={`mt-2 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
 
-                <div className="mt-2">
-                  {cta.primaryKind === "BUY" ? (
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={checkout}
-                      className={`inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} ${ELEVATION_CTA_HOVER} disabled:opacity-50`}
-                    >
-                      {loading ? "Đang tạo…" : buyLabel}
-                    </button>
-                  ) : (
-                    <Link
-                      href={quoteHref}
-                      className={`inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} ${ELEVATION_CTA_HOVER}`}
-                    >
-                      {cta.primaryLabel}
-                    </Link>
-                  )}
-                </div>
-                {cta.showSecondaryQuote && consultLabel ? (
-                  <p className={`mt-2 text-center ${BODY_MUTED_CLASS}`}>
-                    <Link href={quoteHref} className={LINK_ACCENT_CLASS}>
-                      {consultLabel}
-                    </Link>
-                  </p>
-                ) : null}
                 {cta.showSubscriptionsLink ? (
                   <p className={`mt-2 ${BODY_MUTED_CLASS}`}>
                     {data.name} được tiếp nhận theo hình thức tư vấn. Trang này không tạo đơn thanh toán tự phục vụ.{" "}
