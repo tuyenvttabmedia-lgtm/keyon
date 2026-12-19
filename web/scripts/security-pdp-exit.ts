@@ -153,11 +153,13 @@ if (
   !view.includes("items-stretch") &&
   !view.includes("lg:flex-1") &&
   view.includes("data.faqs.slice(0, 10)") &&
-  view.includes("limitSecurityOverview")
+  view.includes("limitSecurityOverview") &&
+  view.includes("sm:grid-cols-[minmax(0,1fr)_auto]") &&
+  view.includes("Tiết kiệm {choice.discountPercent}%")
 ) {
-  pass("15", "hero image stays square, columns are not stretched, FAQ shows 10 items");
+  pass("15", "hero image stays square, price sits beside feature chips, FAQ shows 10 items");
 } else {
-  fail("15", "hero, overview, or FAQ layout drifted");
+  fail("15", "hero, overview, price, or FAQ layout drifted");
 }
 
 const longOverview = limitSecurityOverview(

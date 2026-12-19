@@ -357,38 +357,44 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
           />
 
           <div>
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-              <h1 className={`min-w-0 flex-1 ${PDP_TITLE_CLASS}`}>{data.name}</h1>
-              <div className="shrink-0 text-right">
-                <div className="flex flex-wrap items-baseline justify-end gap-2">
+            <h1 className={PDP_TITLE_CLASS}>{data.name}</h1>
+            {data.shortDescription ? (
+              <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>{data.shortDescription}</p>
+            ) : null}
+            <div
+              className={`mt-4 grid gap-3 ${
+                chips.length ? "sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" : ""
+              }`}
+            >
+              {chips.length ? (
+                <ul className="flex flex-col items-start gap-2">
+                  {chips.map((chip) => (
+                    <li
+                      key={chip}
+                      className={`rounded-full border border-border bg-white px-3 py-1 ${BODY_CLASS}`}
+                    >
+                      {chip}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className={`shrink-0 ${chips.length ? "sm:text-right" : ""}`}>
+                <div className={`flex flex-wrap items-baseline gap-x-2 gap-y-1 ${chips.length ? "sm:justify-end" : ""}`}>
                   <p className={SUMMARY_TOTAL_CLASS}>{formatVnd(variant.priceVnd * qty)}</p>
                   {compare && compare > variant.priceVnd ? (
                     <p className={COMPARE_PRICE_CLASS}>{formatVnd(compare * qty)}</p>
                   ) : null}
                 </div>
-                <p className={`mt-0.5 ${CARD_META_CLASS}`}>Đã bao gồm VAT</p>
-                {discount ? (
-                  <span className={`mt-1 inline-flex rounded-md bg-accent-soft px-2 py-0.5 ${BADGE_CLASS} text-accent`}>
-                    Tiết kiệm {discount}%
-                  </span>
-                ) : null}
+                <div className={`mt-1 flex flex-wrap items-center gap-2 ${chips.length ? "sm:justify-end" : ""}`}>
+                  <p className={CARD_META_CLASS}>Đã bao gồm VAT</p>
+                  {discount ? (
+                    <span className={`inline-flex rounded-md bg-accent-soft px-2 py-0.5 ${BADGE_CLASS} text-accent`}>
+                      Tiết kiệm {discount}%
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </div>
-            {data.shortDescription ? (
-              <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>{data.shortDescription}</p>
-            ) : null}
-            {chips.length ? (
-              <ul className="mt-4 flex flex-wrap gap-2">
-                {chips.map((chip) => (
-                  <li
-                    key={chip}
-                    className={`rounded-full border border-border bg-white px-3 py-1 ${BODY_CLASS}`}
-                  >
-                    {chip}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
 
             <fieldset className="mt-5">
               <legend className={FORM_LABEL_CLASS}>Chọn gói license</legend>
@@ -422,10 +428,12 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                           <Check className="h-3 w-3" />
                         </span>
                       </span>
-                      <span className={`mt-1 block ${CARD_PRICE_CLASS}`}>{formatVnd(choice.priceVnd)}</span>
-                      {choice.discountPercent ? (
-                        <span className={`mt-1 block ${CARD_META_CLASS}`}>Tiết kiệm {choice.discountPercent}%</span>
-                      ) : null}
+                      <span className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className={CARD_PRICE_CLASS}>{formatVnd(choice.priceVnd)}</span>
+                        {choice.discountPercent ? (
+                          <span className={CARD_META_CLASS}>Tiết kiệm {choice.discountPercent}%</span>
+                        ) : null}
+                      </span>
                     </button>
                   );
                 })}
