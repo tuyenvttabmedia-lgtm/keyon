@@ -274,10 +274,12 @@ if (
 if (
   view.includes("aspect-square") &&
   view.includes("lg:grid-cols-2") &&
-  view.includes("sm:grid-cols-2") &&
-  view.includes("min-w-0 max-w-full") &&
-  view.includes("fieldset className=\"min-w-0 lg:col-span-2\"") &&
-  view.includes("lg:items-stretch") &&
+  view.includes("items-start gap-8 pb-8 lg:grid-cols-2") &&
+  view.includes("fieldset className=\"mt-5 min-w-0\"") &&
+  view.includes("overflow-x-auto overflow-y-hidden") &&
+  view.includes("flex-nowrap") &&
+  !view.includes("Sẵn sàng đăng ký") &&
+  !view.includes("lg:col-span-2") &&
   view.includes("const faqItems = data.faqs") &&
   view.includes("faqItems.slice(0, Math.ceil(faqItems.length / 2))") &&
   view.includes("limitSecurityOverview") &&

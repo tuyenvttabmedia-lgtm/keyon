@@ -233,6 +233,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
   const highlightLabels = new Set(highlightRows.map((row) => row.label.toLowerCase()));
   const detailRows = specRows.filter((row) => !highlightLabels.has(row.label.toLowerCase()));
   const chips = [termLabel, workload, storage].filter((item): item is string => Boolean(item));
+  const selectedPlanFeatures = backupAffirmativePlanFeatures(variant.planSpecs, 6);
   const guideSteps = useMemo(
     () => (hasHtmlContent(data.usageGuideHtml) ? parseSecurityGuideSteps(data.usageGuideHtml) : []),
     [data.usageGuideHtml],
@@ -391,7 +392,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
           <span className={BREADCRUMB_CURRENT_CLASS}>{data.name}</span>
         </nav>
 
-        <section className="grid items-start gap-8 pb-8 lg:grid-cols-2 lg:items-stretch lg:gap-x-10 lg:gap-y-8">
+        <section className="grid items-start gap-8 pb-8 lg:grid-cols-2 lg:gap-10">
           <div className="min-w-0">
             <BackupGallery
               name={data.name}
@@ -405,7 +406,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
             />
           </div>
 
-          <div className="flex min-w-0 flex-col">
+          <div className="min-w-0">
             <p className={`inline-flex rounded-full bg-accent-soft px-3 py-1 ${BADGE_CLASS} text-accent`}>
               {data.categoryLabel}
             </p>
@@ -443,31 +444,17 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
               ) : null}
             </div>
 
-            <div className="mt-6 hidden rounded-2xl border border-border bg-surface p-4 lg:mt-auto lg:block">
-              <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
-              <p className={`mt-1 ${CARD_TITLE_CLASS}`}>{planName}</p>
-              <dl className="mt-3 grid gap-2">
-                {highlightRows.map((row) => (
-                  <div key={row.label} className="flex items-start justify-between gap-3">
-                    <dt className={CARD_META_CLASS}>{row.label}</dt>
-                    <dd className={`max-w-[68%] text-right ${BODY_CLASS}`}>{row.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </div>
-
             {groups.length ? (
-              <fieldset className="min-w-0 lg:col-span-2">
+              <fieldset className="mt-5 min-w-0">
                 <legend className={FORM_LABEL_CLASS}>Chọn gói</legend>
-                <div className="mt-2 flex min-w-0 max-w-full gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:overflow-visible xl:grid-cols-4">
+                <div className="mt-2 grid gap-2">
                   {groups.map((group) => {
                     const shown =
                       group.items.find((item) => item.licenseTerm === variant.licenseTerm) ?? group.monthly;
                     const active = group.items.some((item) => item.id === variant.id);
                     const cardWorkload = backupWorkload(shown.planSpecs);
                     const cardStorage = backupStorage(shown.planSpecs);
-                    const notes = backupAffirmativePlanFeatures(shown.planSpecs);
+                    const scope = [cardWorkload, cardStorage].filter(Boolean).join(" · ");
                     return (
                       <button
                         key={group.key}
@@ -475,69 +462,51 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
                         type="button"
                         aria-pressed={active}
                         onClick={() => choosePlan(group.key)}
-                        className={`flex w-[17rem] shrink-0 snap-start flex-col rounded-xl border px-3.5 py-3.5 text-left sm:w-auto ${TRANSITION_UI} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                        className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-xl border px-3.5 py-3 text-left ${TRANSITION_UI} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                           active ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/60"
                         }`}
                       >
-                        <span className="flex items-start justify-between gap-2">
-                          <span className={`${CARD_TITLE_CLASS} ${active ? "text-accent" : ""}`}>{group.key}</span>
+                        <span className="flex min-w-0 items-center gap-2">
                           <span
-                            className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                            className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
                               active ? "border-accent bg-accent text-white" : "border-border text-transparent"
                             }`}
                             aria-hidden
                           >
                             <Check className="h-3 w-3" />
                           </span>
+                          <span className={`${CARD_TITLE_CLASS} ${active ? "text-accent" : ""}`}>{group.key}</span>
                         </span>
-                        <span className="mt-2 flex items-baseline gap-x-1 whitespace-nowrap">
+                        <span className="flex items-baseline justify-end gap-1 whitespace-nowrap">
                           <span className={CARD_PRICE_CLASS}>{formatVnd(shown.priceVnd)}</span>
                           {backupPriceCycle(shown.licenseTerm) ? (
                             <span className={CARD_META_CLASS}>{backupPriceCycle(shown.licenseTerm)}</span>
                           ) : null}
                         </span>
-                        {backupTermLabel(shown.licenseTerm) ? (
-                          <span className={`mt-0.5 ${CARD_META_CLASS}`}>{backupTermLabel(shown.licenseTerm)}</span>
-                        ) : null}
-                        {cardWorkload || cardStorage ? (
-                          <span className="mt-3 grid gap-1 border-t border-border pt-3">
-                            {cardWorkload ? (
-                              <span>
-                                <span className={`block ${CARD_META_CLASS}`}>Workload</span>
-                                <span className={BODY_CLASS}>{cardWorkload}</span>
-                              </span>
-                            ) : null}
-                            {cardStorage ? (
-                              <span>
-                                <span className={`block ${CARD_META_CLASS}`}>Backup storage</span>
-                                <span className={BODY_CLASS}>{cardStorage}</span>
-                              </span>
-                            ) : null}
-                          </span>
-                        ) : null}
+                        {scope ? <span className={`col-span-2 pl-6 ${BODY_CLASS}`}>{scope}</span> : null}
                         {shown.planFit?.trim() ? (
-                          <span className={`mt-2 ${CARD_META_CLASS}`}>{shown.planFit.trim()}</span>
-                        ) : null}
-                        {notes.length ? (
-                          <span className="mt-2 grid gap-1">
-                            {notes.map((note) => (
-                              <span key={note} className={`flex items-start gap-1.5 ${CARD_META_CLASS}`}>
-                                <Check className="mt-0.5 h-3 w-3 shrink-0 text-accent" aria-hidden />
-                                {note}
-                              </span>
-                            ))}
-                          </span>
+                          <span className={`col-span-2 pl-6 ${CARD_META_CLASS}`}>{shown.planFit.trim()}</span>
                         ) : null}
                       </button>
                     );
                   })}
                 </div>
-                <p className={`mt-2 ${CARD_META_CLASS} sm:hidden`}>Vuốt ngang để xem hết các gói.</p>
               </fieldset>
             ) : null}
 
+            {selectedPlanFeatures.length ? (
+              <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                {selectedPlanFeatures.map((note) => (
+                  <li key={note} className={`flex items-start gap-1.5 ${BODY_CLASS}`}>
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
             {termChoices.length > 1 ? (
-              <div className="min-w-0 lg:col-span-2">
+              <div className="mt-4 min-w-0">
                 <p className={FORM_LABEL_CLASS}>Thời hạn</p>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Thời hạn">
                   {termChoices.map((choice) => {
@@ -561,16 +530,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
               </div>
             ) : null}
 
-            <div className="grid min-w-0 gap-4 rounded-2xl border border-border p-4 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:items-end lg:p-5">
-              <div className="hidden lg:block">
-                <p className={`${OVERLINE_CLASS} text-accent`}>Sẵn sàng đăng ký</p>
-                <p className={`mt-1 ${CARD_TITLE_CLASS}`}>{planName}</p>
-                <p className={`mt-1 ${BODY_MUTED_CLASS}`}>
-                  {[workload, storage, termLabel].filter(Boolean).join(" · ")}
-                </p>
-              </div>
-              <div>
-            <div className="grid gap-3 sm:grid-cols-[120px_1fr]">
+            <div className="mt-4 grid gap-3 sm:grid-cols-[120px_1fr]">
               <div>
                 <p className={FORM_LABEL_CLASS} id="backup-qty-label">Số lượng</p>
                 <div className="mt-2 inline-flex h-11 items-center overflow-hidden rounded-xl border border-border">
@@ -667,8 +627,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
               </Link>
               .
             </p>
-              </div>
-            </div>
+          </div>
         </section>
       </div>
 
@@ -1192,7 +1151,7 @@ function BackupGallery({
         ) : null}
       </div>
       {gallery.length > 1 ? (
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex h-16 min-w-0 items-center gap-2">
           <button
             type="button"
             aria-label="Ảnh trước"
@@ -1201,7 +1160,7 @@ function BackupGallery({
           >
             ‹
           </button>
-          <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          <div className="flex h-16 min-w-0 flex-1 flex-nowrap gap-2 overflow-x-auto overflow-y-hidden">
             {gallery.map((src, index) => (
               <button
                 key={`${src}-${index}`}
