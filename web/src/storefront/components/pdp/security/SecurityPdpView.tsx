@@ -53,10 +53,10 @@ import {
   LINK_ACCENT_CLASS,
   NAV_ITEM_ACTIVE_CLASS,
   NAV_ITEM_CLASS,
+  PDP_PRICE_CLASS,
   PDP_TITLE_CLASS,
   SECTION_LEAD_CLASS,
   SUBSECTION_TITLE_CLASS,
-  SUMMARY_TOTAL_CLASS,
   TABLE_CELL_CLASS,
 } from "@/storefront/typography";
 import {
@@ -344,7 +344,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
           <span className={BREADCRUMB_CURRENT_CLASS}>{data.name}</span>
         </nav>
 
-        <section className="grid items-start gap-8 pb-8 lg:grid-cols-2 lg:gap-10">
+        <section className="grid items-start gap-8 pb-8 lg:grid-cols-2 lg:gap-10 xl:grid-cols-[minmax(0,1fr)_640px]">
           <SecurityGallery
             name={data.name}
             brandName={data.brandName}
@@ -361,29 +361,29 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
             {data.shortDescription ? (
               <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>{data.shortDescription}</p>
             ) : null}
-            <div className="mt-4 grid gap-3">
-              <div className="w-fit max-w-full rounded-xl border border-accent bg-accent-soft px-3 py-3">
+            <div className="mt-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:gap-4">
+              <div className="shrink-0">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <p className={SUMMARY_TOTAL_CLASS}>{formatVnd(variant.priceVnd * qty)}</p>
+                  <p className={PDP_PRICE_CLASS}>{formatVnd(variant.priceVnd * qty)}</p>
                   {compare && compare > variant.priceVnd ? (
                     <p className={COMPARE_PRICE_CLASS}>{formatVnd(compare * qty)}</p>
                   ) : null}
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
                   <p className={CARD_META_CLASS}>Đã bao gồm VAT</p>
                   {discount ? (
-                    <span className={`inline-flex rounded-md bg-white px-2 py-0.5 ${BADGE_CLASS} text-accent`}>
+                    <span className={`inline-flex rounded-md bg-accent-soft px-2 py-0.5 ${BADGE_CLASS} text-accent`}>
                       Tiết kiệm {discount}%
                     </span>
                   ) : null}
                 </div>
               </div>
               {chips.length ? (
-                <ul className="flex flex-wrap gap-2">
+                <ul className="flex flex-wrap gap-2 xl:min-w-0 xl:flex-1 xl:border-l xl:border-border xl:pl-4">
                   {chips.map((chip) => (
                     <li
                       key={chip}
-                      className={`rounded-full border border-border bg-white px-3 py-1 ${BODY_CLASS}`}
+                      className={`whitespace-nowrap rounded-full border border-border bg-white px-3 py-1 ${BODY_CLASS}`}
                     >
                       {chip}
                     </li>
@@ -987,7 +987,7 @@ function SecurityGallery({
             fill
             priority
             className="object-contain p-6"
-            sizes="(min-width: 1024px) 560px, 100vw"
+            sizes="(min-width: 1280px) 480px, (min-width: 1024px) 560px, 100vw"
           />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
