@@ -153,6 +153,8 @@ if (
   !view.includes("items-stretch") &&
   !view.includes("lg:flex-1") &&
   view.includes("data.faqs.slice(0, 10)") &&
+  view.includes("faqItems.slice(0, Math.ceil(faqItems.length / 2))") &&
+  view.includes("faqItems.slice(Math.ceil(faqItems.length / 2))") &&
   view.includes("limitSecurityOverview") &&
   view.includes("lg:grid-cols-2") &&
   !view.includes("640px") &&

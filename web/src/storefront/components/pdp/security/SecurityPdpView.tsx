@@ -810,8 +810,11 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
         {faqItems.length ? (
           <section id="faq" className="scroll-mt-[9.25rem] py-8">
             <h2 className={SUBSECTION_TITLE_CLASS}>Câu hỏi thường gặp</h2>
-            <div className="mt-4">
-              <FaqAccordion items={faqItems} />
+            <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:gap-5">
+              <FaqAccordion items={faqItems.slice(0, Math.ceil(faqItems.length / 2))} />
+              {faqItems.length > 1 ? (
+                <FaqAccordion items={faqItems.slice(Math.ceil(faqItems.length / 2))} />
+              ) : null}
             </div>
             {data.faqs.length > faqItems.length ? (
               <Link href="/faq" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
