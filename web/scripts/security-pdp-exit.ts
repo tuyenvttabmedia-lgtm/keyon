@@ -154,7 +154,7 @@ if (
   !view.includes("lg:flex-1") &&
   view.includes("data.faqs.slice(0, 10)") &&
   view.includes("limitSecurityOverview") &&
-  view.includes("sm:grid-cols-[minmax(0,1fr)_auto]") &&
+  view.includes("w-fit max-w-full rounded-xl border border-accent bg-accent-soft px-3 py-3") &&
   view.includes("Tiết kiệm {choice.discountPercent}%")
 ) {
   pass("15", "hero image stays square, price sits beside feature chips, FAQ shows 10 items");

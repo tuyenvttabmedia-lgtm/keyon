@@ -361,13 +361,25 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
             {data.shortDescription ? (
               <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>{data.shortDescription}</p>
             ) : null}
-            <div
-              className={`mt-4 grid gap-3 ${
-                chips.length ? "sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" : ""
-              }`}
-            >
+            <div className="mt-4 grid gap-3">
+              <div className="w-fit max-w-full rounded-xl border border-accent bg-accent-soft px-3 py-3">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <p className={SUMMARY_TOTAL_CLASS}>{formatVnd(variant.priceVnd * qty)}</p>
+                  {compare && compare > variant.priceVnd ? (
+                    <p className={COMPARE_PRICE_CLASS}>{formatVnd(compare * qty)}</p>
+                  ) : null}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className={CARD_META_CLASS}>Đã bao gồm VAT</p>
+                  {discount ? (
+                    <span className={`inline-flex rounded-md bg-white px-2 py-0.5 ${BADGE_CLASS} text-accent`}>
+                      Tiết kiệm {discount}%
+                    </span>
+                  ) : null}
+                </div>
+              </div>
               {chips.length ? (
-                <ul className="flex flex-col items-start gap-2">
+                <ul className="flex flex-wrap gap-2">
                   {chips.map((chip) => (
                     <li
                       key={chip}
@@ -378,22 +390,6 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                   ))}
                 </ul>
               ) : null}
-              <div className={`shrink-0 ${chips.length ? "sm:text-right" : ""}`}>
-                <div className={`flex flex-wrap items-baseline gap-x-2 gap-y-1 ${chips.length ? "sm:justify-end" : ""}`}>
-                  <p className={SUMMARY_TOTAL_CLASS}>{formatVnd(variant.priceVnd * qty)}</p>
-                  {compare && compare > variant.priceVnd ? (
-                    <p className={COMPARE_PRICE_CLASS}>{formatVnd(compare * qty)}</p>
-                  ) : null}
-                </div>
-                <div className={`mt-1 flex flex-wrap items-center gap-2 ${chips.length ? "sm:justify-end" : ""}`}>
-                  <p className={CARD_META_CLASS}>Đã bao gồm VAT</p>
-                  {discount ? (
-                    <span className={`inline-flex rounded-md bg-accent-soft px-2 py-0.5 ${BADGE_CLASS} text-accent`}>
-                      Tiết kiệm {discount}%
-                    </span>
-                  ) : null}
-                </div>
-              </div>
             </div>
 
             <fieldset className="mt-5">
