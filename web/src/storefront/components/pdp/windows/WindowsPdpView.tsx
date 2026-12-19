@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
@@ -26,7 +26,18 @@ import {
   parseSecurityGuideSteps,
   splitSecurityDescription,
 } from "@/storefront/lib/security-pdp";
-import { isWindowsSystemSpecLabel, windowsFeatureFitsChannel, windowsSeatLabel } from "@/storefront/lib/windows-pdp";
+import {
+  fillWindowsSystemRows,
+  isWindowsPurchaseGuideTitle,
+  isWindowsSystemSpecLabel,
+  windowsEditionDetailHtml,
+  windowsEditionFacts,
+  windowsEditionFamily,
+  windowsFallbackGuideHtml,
+  windowsFeatureFitsChannel,
+  windowsPlainTextLength,
+  windowsSeatLabel,
+} from "@/storefront/lib/windows-pdp";
 import { buildPdpQuoteHref, resolvePdpCta } from "@/storefront/lib/pdp-cta";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
 import {
@@ -47,6 +58,7 @@ import {
   LINK_ACCENT_CLASS,
   NAV_ITEM_ACTIVE_CLASS,
   NAV_ITEM_CLASS,
+  OVERLINE_CLASS,
   PDP_PRICE_CLASS,
   PDP_TITLE_CLASS,
   SECTION_LEAD_CLASS,
@@ -119,7 +131,7 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
   const [email, setEmail] = useState(data.defaultEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [descOpen, setDescOpen] = useState(false);
+  const [descOpen, setDescOpen] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("tong-quan");
 
@@ -165,7 +177,6 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
     cta.secondaryLabel === "Liên hệ tư vấn" ? "Tư vấn sản phẩm" : cta.secondaryLabel;
   const gallery = data.galleryUrls;
   const activeImage = gallery[Math.min(thumb, Math.max(gallery.length - 1, 0))] ?? null;
-  const overviewImage = gallery[1] ?? gallery[0] ?? null;
   const imageAlt = `${data.name}${variant.name ? ` — ${variant.name}` : ""}`;
   const compare = variant.compareAtPriceVnd;
   const discount = variant.discountPercent;
@@ -179,11 +190,13 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
     };
   }, [data.description]);
   const faqItems = data.faqs.slice(0, 10);
-  const systemRows = (
-    data.systemSpecs.some((row) => row.label.trim() && row.value.trim())
+  const systemRows = fillWindowsSystemRows(
+    data.name,
+    (data.systemSpecs.some((row) => row.label.trim() && row.value.trim())
       ? data.systemSpecs
       : data.specs.filter((row) => isWindowsSystemSpecLabel(row.label))
-  ).filter((row) => row.label.trim() && row.value.trim());
+    ).filter((row) => row.label.trim() && row.value.trim()),
+  );
   const systemFromCms = useMemo(
     () =>
       systemRows.length
@@ -191,11 +204,24 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
         : extractSecurityHeadingSection(data.description, /yêu cầu hệ thống/i),
     [data.description, systemRows.length],
   );
-  const specRows = licenseRows(data, variant, license);
+  const editionFacts = windowsEditionFacts(data.slug, data.name);
+  const corePack = data.specs.find((row) => /gói bản quyền|core/i.test(row.label))?.value ?? null;
+  const specRows = [
+    ...licenseRows(data, variant, license),
+    ...editionFacts.filter(
+      (fact) => !licenseRows(data, variant, license).some((row) => row.label.toLowerCase() === fact.label.toLowerCase()),
+    ),
+  ];
   const seatLabel = windowsSeatLabel(license.seats);
   const highlightLabels = ["Loại bản quyền", "Thời hạn", seatLabel, "Nền tảng"];
   const highlightRows = specRows.filter((row) => highlightLabels.includes(row.label));
   const detailRows = specRows.filter((row) => !highlightLabels.includes(row.label));
+  const productInfoRows = [
+    { label: "Sản phẩm", value: data.name },
+    { label: "Nhà phát hành", value: data.brandName },
+    ...highlightRows,
+    ...detailRows,
+  ].filter((row, index, list) => row.value && list.findIndex((item) => item.label === row.label) === index);
   const chips = [license.channelLabel, license.termLabel, license.seats].filter(
     (item): item is string => Boolean(item),
   );
@@ -203,9 +229,26 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
     () => (hasHtmlContent(data.usageGuideHtml) ? parseSecurityGuideSteps(data.usageGuideHtml) : []),
     [data.usageGuideHtml],
   );
-  const purchaseGuideSteps = guideSteps.filter((step) =>
-    /đặt hàng|thanh toán|nhận license|nhận thông tin|kích hoạt/i.test(step.title),
-  );
+  const purchaseGuideSteps = guideSteps.filter((step) => isWindowsPurchaseGuideTitle(step.title));
+  const guideHtml = hasHtmlContent(data.usageGuideHtml)
+    ? data.usageGuideHtml
+    : windowsFallbackGuideHtml(data.name, windowsEditionFamily(data.name) === "server");
+  const detailSupplement = windowsEditionDetailHtml({
+    slug: data.slug,
+    name: data.name,
+    channelLabel: license.channelLabel,
+    termLabel: license.termLabel,
+    seats: license.seats,
+    activationLabel: license.activationLabel,
+    receiveLabel: variant.receiveLabel,
+    corePack,
+  });
+  const detailHtml = `${descriptionParts.detailHtml}${detailSupplement}`;
+  const detailLong = windowsPlainTextLength(detailHtml) > 1800;
+  const buyBlurb =
+    data.shortDescription && windowsFeatureFitsChannel(data.shortDescription, license.channelLabel)
+      ? data.shortDescription
+      : `${data.name} bản quyền. Chọn đúng loại license và edition trước khi thanh toán.`;
   const related = data.related.slice(0, 4);
   const relatedAllWindows = related.length > 0 && related.every((item) => item.categoryId === "windows");
   const visibleFeatures = data.features.filter((feature) =>
@@ -220,7 +263,11 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
       show: Boolean(descriptionParts.leadHtml) || Boolean(data.shortDescription),
     },
     { id: "tinh-nang", label: "Tính năng", show: visibleFeatures.length > 0 },
-    { id: "so-sanh", label: "So sánh phiên bản", show: Boolean(data.windowsCompare) },
+    {
+      id: "so-sanh",
+      label: data.windowsCompare ? "So sánh phiên bản" : "Phiên bản",
+      show: Boolean(data.windowsCompare) || editionFacts.length > 0 || detailRows.length > 0,
+    },
     { id: "thong-so", label: "Thông số", show: specRows.length > 0 },
     {
       id: "yeu-cau",
@@ -228,7 +275,7 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
       show: systemRows.length > 0 || Boolean(systemFromCms),
     },
     { id: "kich-hoat", label: "Hướng dẫn", show: true },
-    { id: "mo-ta", label: "Mô tả", show: Boolean(descriptionParts.detailHtml) },
+    { id: "mo-ta", label: "Mô tả", show: Boolean(detailHtml) },
     { id: "faq", label: "FAQ", show: faqItems.length > 0 },
   ].filter((item) => item.show);
   const sectionKey = sections.map((item) => item.id).join(",");
@@ -342,8 +389,8 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
               {data.categoryLabel}
             </p>
             <h1 className={`mt-3 ${PDP_TITLE_CLASS}`}>{data.name}</h1>
-            {data.shortDescription ? (
-              <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>{data.shortDescription}</p>
+            {buyBlurb ? (
+              <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>{buyBlurb}</p>
             ) : null}
             {chips.length ? (
               <ul className="mt-4 flex flex-wrap gap-2">
@@ -525,13 +572,13 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
         ) : null}
 
         {descriptionParts.leadHtml || data.shortDescription ? (
-          <section id="tong-quan" className="scroll-mt-[9.25rem] grid items-start gap-6 py-8 lg:grid-cols-2">
-            <div>
-              <h2 className={SUBSECTION_TITLE_CLASS}>Tổng quan sản phẩm</h2>
+          <section id="tong-quan" className="scroll-mt-[9.25rem] grid items-start gap-6 py-6 lg:grid-cols-2">
+            <div className="rounded-2xl border border-border bg-white p-5 md:p-6">
+              <WindowsSectionHeading kicker="Sản phẩm" title="Tổng quan sản phẩm" />
               {descriptionParts.leadHtml ? (
-                <StaticPageHtml body={descriptionParts.leadHtml} className="security-pdp-prose mt-3 max-w-none" />
+                <StaticPageHtml body={descriptionParts.leadHtml} className="security-pdp-prose mt-4 max-w-none" />
               ) : (
-                <p className={`mt-3 ${BODY_MUTED_CLASS}`}>{data.shortDescription}</p>
+                <p className={`mt-4 ${BODY_MUTED_CLASS}`}>{data.shortDescription}</p>
               )}
               {overviewPoints.length ? (
                 <ul className="mt-4 grid gap-2">
@@ -543,76 +590,57 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
                   ))}
                 </ul>
               ) : null}
-              {descriptionParts.detailHtml ? (
+              {detailHtml ? (
                 <a href="#mo-ta" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
                   Đọc mô tả chi tiết
                 </a>
               ) : null}
             </div>
-            {overviewImage ? (
-              <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-[radial-gradient(ellipse_at_center,#e7f8f7_0%,#f7fbfc_62%,#ffffff_100%)]">
-                <Image
-                  src={overviewImage}
-                  alt=""
-                  fill
-                  className="object-contain p-6"
-                  sizes="(min-width: 1024px) 560px, 100vw"
-                />
-              </div>
-            ) : (
-              <aside className="rounded-2xl border border-accent/25 bg-accent-soft p-5">
-                <h3 className={CARD_TITLE_CLASS}>Gói đang chọn</h3>
-                <p className={`mt-2 ${BODY_CLASS}`}>{variantTitle(variant, license)}</p>
-                <p className={`mt-1 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
-                <dl className="mt-4 grid gap-3">
-                  {highlightRows.map((row) => (
-                    <div key={row.label} className="flex items-start justify-between gap-3 border-t border-accent/15 pt-3">
-                      <dt className={FORM_LABEL_CLASS}>{row.label}</dt>
-                      <dd className={`text-right ${CARD_TITLE_CLASS}`}>{row.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </aside>
-            )}
+            <aside className="rounded-2xl border border-accent/25 bg-accent-soft p-5 md:p-6">
+              <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
+              <h3 className={`mt-1 ${CARD_TITLE_CLASS}`}>{variantTitle(variant, license)}</h3>
+              <p className={`mt-1 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
+              <dl className="mt-4 grid gap-3">
+                {productInfoRows.map((row) => (
+                  <div key={row.label} className="flex items-start justify-between gap-3 border-t border-accent/15 pt-3">
+                    <dt className={FORM_LABEL_CLASS}>{row.label}</dt>
+                    <dd className={`max-w-[62%] text-right ${CARD_TITLE_CLASS}`}>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </aside>
           </section>
         ) : null}
 
         {visibleFeatures.length ? (
-          <section id="tinh-nang" className="scroll-mt-[9.25rem] py-8">
-            <h2 className={SUBSECTION_TITLE_CLASS}>Tính năng nổi bật</h2>
-            <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <WindowsSection id="tinh-nang" kicker="Khả năng" title="Tính năng nổi bật">
+            <ul className="grid gap-3 sm:grid-cols-2">
               {visibleFeatures.map((feature) => (
-                <li key={feature} className={`rounded-2xl border border-border bg-white p-4 ${ELEVATION_HAIRLINE}`}>
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                <li key={feature} className={`flex items-center gap-3 rounded-2xl border border-border bg-white px-4 py-3 ${ELEVATION_HAIRLINE}`}>
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
                     <Check className="h-4 w-4" aria-hidden />
                   </span>
-                  <p className={`mt-3 ${CARD_TITLE_CLASS}`}>{feature}</p>
+                  <p className={CARD_TITLE_CLASS}>{feature}</p>
                 </li>
               ))}
             </ul>
             <p className={`mt-4 rounded-r-xl border-l-4 border-accent/40 bg-surface px-4 py-3 ${BODY_MUTED_CLASS}`}>
               Tính năng phụ thuộc phiên bản, thiết bị và điều kiện license. Đối chiếu thông tin chính thức của nhà sản xuất trước khi mua.
             </p>
-          </section>
+          </WindowsSection>
         ) : null}
 
         {data.windowsCompare ? (
-          <section id="so-sanh" className="scroll-mt-[9.25rem] py-8">
-            <h2 className={SUBSECTION_TITLE_CLASS}>So sánh phiên bản</h2>
-            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-              Giá khởi điểm và các thông số khác nhau giữa những phiên bản đang bán.
+          <WindowsSection id="so-sanh" kicker="Phiên bản" title="So sánh phiên bản">
+            <p className={SECTION_LEAD_CLASS}>
+              Giá khởi điểm, phạm vi license và khả năng của từng phiên bản đang bán.
             </p>
-            {data.windowsCompare.sharedFacts?.length ? (
-              <p className={`mt-2 ${BODY_MUTED_CLASS}`}>
-                Các phiên bản trong bảng dùng chung: {data.windowsCompare.sharedFacts.join(" · ")}.
-              </p>
-            ) : null}
             <div className={`mt-5 overflow-hidden rounded-2xl border border-accent/30 bg-white ${ELEVATION_HAIRLINE}`}>
               <div className="overflow-x-auto">
-                <table className="min-w-[640px] w-full border-collapse">
+                <table className="min-w-[720px] w-full border-collapse">
                   <thead>
                     <tr className="bg-navy text-white">
-                      <th className={`px-4 py-3.5 text-left ${TABLE_CELL_CLASS} font-semibold !text-white`}>Tính năng</th>
+                      <th className={`px-4 py-3.5 text-left ${TABLE_CELL_CLASS} font-semibold !text-white`}>Hạng mục</th>
                       {data.windowsCompare.columns.map((column) => (
                         <th
                           key={column.slug}
@@ -630,13 +658,21 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
                         <th className={`px-4 py-3.5 text-left ${TABLE_CELL_CLASS} font-semibold`}>{row.label}</th>
                         {row.values.map((value, index) => {
                           const featured = Boolean(data.windowsCompare!.columns[index]?.featured);
-                          const text = value === true ? "Có" : value === false ? "—" : value || "—";
+                          const text = value === true ? "Có" : value === false ? "Không" : value || "—";
                           return (
                             <td
                               key={`${row.label}-${data.windowsCompare!.columns[index]?.slug ?? index}`}
                               className={`px-4 py-3.5 text-center ${row.label === "Giá từ" ? CARD_PRICE_CLASS : TABLE_CELL_CLASS} ${featured ? "bg-accent-soft font-semibold text-navy" : ""}`}
                             >
-                              {text}
+                              {text === "Có" ? (
+                                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white">
+                                  <Check className="h-3.5 w-3.5" aria-label="Có" />
+                                </span>
+                              ) : text === "Không" || text === "—" ? (
+                                <span className="text-muted">{text}</span>
+                              ) : (
+                                text
+                              )}
                             </td>
                           );
                         })}
@@ -646,14 +682,47 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
                 </table>
               </div>
             </div>
-          </section>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {data.windowsCompare.columns.map((column) => (
+                <article
+                  key={column.slug}
+                  className={`rounded-2xl border p-4 ${column.featured ? "border-accent bg-accent-soft" : "border-border bg-white"}`}
+                >
+                  <h3 className={CARD_TITLE_CLASS}>
+                    <Link href={column.href} className="hover:text-accent">{column.name}</Link>
+                  </h3>
+                  <ul className="mt-3 grid gap-2">
+                    {column.features.slice(0, 5).map((feature) => (
+                      <li key={feature} className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+                        <span className={BODY_CLASS}>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+          </WindowsSection>
+        ) : editionFacts.length || detailRows.length ? (
+          <WindowsSection id="so-sanh" kicker="Phiên bản" title="Thông tin phiên bản">
+            <p className={SECTION_LEAD_CLASS}>
+              Các điểm chính của phiên bản đang xem, lấy từ thông tin bản quyền và cấu hình sản phẩm.
+            </p>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {(editionFacts.length ? editionFacts : detailRows).map((row) => (
+                <li key={row.label} className="rounded-2xl border border-border bg-surface px-4 py-3">
+                  <p className={FORM_LABEL_CLASS}>{row.label}</p>
+                  <p className={`mt-1 ${CARD_TITLE_CLASS}`}>{row.value}</p>
+                </li>
+              ))}
+            </ul>
+          </WindowsSection>
         ) : null}
 
         {specRows.length ? (
-          <section id="thong-so" className="scroll-mt-[9.25rem] py-8">
-            <h2 className={SUBSECTION_TITLE_CLASS}>Thông tin bản quyền</h2>
+          <WindowsSection id="thong-so" kicker="License" title="Thông tin bản quyền">
             {highlightRows.length ? (
-              <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {highlightRows.map((row) => (
                   <div key={row.label} className="rounded-2xl border border-accent/20 bg-accent-soft px-4 py-4">
                     <dt className={FORM_LABEL_CLASS}>{row.label}</dt>
@@ -667,16 +736,15 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
                 <SpecTable title="Chi tiết bản quyền" rows={detailRows} />
               </div>
             ) : null}
-          </section>
+          </WindowsSection>
         ) : null}
 
         {systemRows.length || systemFromCms ? (
-          <section id="yeu-cau" className="scroll-mt-[9.25rem] py-8">
-            <h2 className={SUBSECTION_TITLE_CLASS}>Yêu cầu hệ thống</h2>
+          <WindowsSection id="yeu-cau" kicker="Máy tính" title="Yêu cầu hệ thống">
             {systemRows.length ? (
-              <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+              <ul className="grid gap-3 sm:grid-cols-2">
                 {systemRows.map((row) => (
-                  <li key={row.label} className="flex gap-3 rounded-2xl border border-border bg-white px-4 py-3">
+                  <li key={row.label} className="flex gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
                     <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
                       <Check className="h-3.5 w-3.5" aria-hidden />
                     </span>
@@ -690,11 +758,9 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
                 ))}
               </ul>
             ) : (
-              <div className={`mt-5 rounded-2xl border border-border bg-white p-5 ${ELEVATION_HAIRLINE}`}>
-                <StaticPageHtml body={systemFromCms} className="security-pdp-prose blog-prose pdp-prose max-w-none" />
-              </div>
+              <StaticPageHtml body={systemFromCms} className="security-pdp-prose blog-prose pdp-prose max-w-none" />
             )}
-          </section>
+          </WindowsSection>
         ) : null}
 
         <section id="kich-hoat" className="scroll-mt-[9.25rem] rounded-2xl bg-surface px-5 py-8 md:px-7">
@@ -737,12 +803,12 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
               ))}
             </ol>
           )}
-          {hasHtmlContent(data.usageGuideHtml) ? (
+          {guideHtml ? (
             <div className="mt-5 rounded-2xl border border-border bg-white p-5">
               <h3 className={CARD_TITLE_CLASS}>Hướng dẫn cài đặt và kích hoạt</h3>
               <div className={`relative mt-3 overflow-hidden ${guideOpen ? "" : "max-h-80"}`}>
                 <StaticPageHtml
-                  body={demoteSecurityCmsHeadings(data.usageGuideHtml)}
+                  body={demoteSecurityCmsHeadings(guideHtml)}
                   className="security-pdp-prose blog-prose pdp-prose max-w-none"
                 />
               </div>
@@ -758,36 +824,36 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
           ) : null}
         </section>
 
-        {descriptionParts.detailHtml ? (
-          <section id="mo-ta" className="scroll-mt-[9.25rem] py-8">
-            <h2 className={SUBSECTION_TITLE_CLASS}>Mô tả chi tiết</h2>
-            <div className={`relative mt-5 overflow-hidden rounded-2xl border border-border bg-white p-5 ${descOpen ? "" : "max-h-80"}`}>
+        {detailHtml ? (
+          <WindowsSection id="mo-ta" kicker="Nội dung" title="Mô tả chi tiết">
+            <div className={`relative overflow-hidden ${descOpen || !detailLong ? "" : "max-h-[36rem]"}`}>
               <StaticPageHtml
-                body={descriptionParts.detailHtml}
+                body={detailHtml}
                 className="security-pdp-prose blog-prose pdp-prose max-w-none"
               />
             </div>
-            <button
-              type="button"
-              className={`mt-4 ${LINK_ACCENT_CLASS}`}
-              aria-expanded={descOpen}
-              onClick={() => setDescOpen((open) => !open)}
-            >
-              {descOpen ? "Thu gọn mô tả" : "Xem toàn bộ mô tả"}
-            </button>
-          </section>
+            {detailLong ? (
+              <button
+                type="button"
+                className={`mt-4 ${LINK_ACCENT_CLASS}`}
+                aria-expanded={descOpen}
+                onClick={() => setDescOpen((open) => !open)}
+              >
+                {descOpen ? "Thu gọn mô tả" : "Xem toàn bộ mô tả"}
+              </button>
+            ) : null}
+          </WindowsSection>
         ) : null}
 
         {faqItems.length ? (
-          <section id="faq" className="scroll-mt-[9.25rem] py-8">
-            <h2 className={SUBSECTION_TITLE_CLASS}>Câu hỏi thường gặp</h2>
-            <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:gap-5">
+          <WindowsSection id="faq" kicker="Hỏi đáp" title="Câu hỏi thường gặp">
+            <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
               <FaqAccordion items={faqItems.slice(0, Math.ceil(faqItems.length / 2))} />
               {faqItems.length > 1 ? (
                 <FaqAccordion items={faqItems.slice(Math.ceil(faqItems.length / 2))} />
               ) : null}
             </div>
-          </section>
+          </WindowsSection>
         ) : null}
 
         {related.length ? (
@@ -856,6 +922,39 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function WindowsSectionHeading({ kicker, title }: { kicker: string; title: string }) {
+  return (
+    <div className="flex items-start gap-3 border-b border-border pb-3">
+      <span className="mt-1 h-6 w-1 shrink-0 rounded-full bg-accent" aria-hidden />
+      <div>
+        <p className={`${OVERLINE_CLASS} text-accent`}>{kicker}</p>
+        <h2 className={SUBSECTION_TITLE_CLASS}>{title}</h2>
+      </div>
+    </div>
+  );
+}
+
+function WindowsSection({
+  id,
+  kicker,
+  title,
+  children,
+}: {
+  id: string;
+  kicker: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="scroll-mt-[9.25rem] py-4">
+      <div className="rounded-2xl border border-border bg-white p-5 md:p-6">
+        <WindowsSectionHeading kicker={kicker} title={title} />
+        <div className="mt-5">{children}</div>
+      </div>
+    </section>
   );
 }
 

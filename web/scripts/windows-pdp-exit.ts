@@ -7,6 +7,7 @@ import path from "node:path";
 import { usesSecurityPdpTemplate } from "../src/storefront/lib/security-pdp";
 import {
   buildWindowsEditionCompare,
+  fillWindowsSystemRows,
   isWindowsSystemSpecLabel,
   usesWindowsPdpTemplate,
   windowsEditionFamily,
@@ -128,10 +129,12 @@ if (
   !compare.columns.some((column) => column.slug === "windows-server-2025-standard") &&
   compare.rows.some((row) => row.label === "Giá từ") &&
   compare.rows.some((row) => row.label === "Khu vực") &&
-  !compare.rows.some((row) => row.label === "Loại bản quyền") &&
-  compare.sharedFacts?.includes("1 thiết bị")
+  compare.rows.some((row) => row.label === "Số thiết bị") &&
+  compare.rows.some((row) => row.label === "BitLocker" && row.values[0] === "Không" && row.values[1] === "Có") &&
+  compare.rows.some((row) => row.label === "Hyper-V") &&
+  !compare.rows.some((row) => row.label === "Loại bản quyền")
 ) {
-  pass("11", "comparison keeps differing catalog facts and excludes Server from desktop");
+  pass("11", "comparison keeps catalog facts, edition capabilities, and excludes Server from desktop");
 } else {
   fail("11", "comparison mapping");
 }
@@ -195,9 +198,27 @@ if (
   !isWindowsSystemSpecLabel("Khu vực") &&
   view.includes("license.channelLabel, license.termLabel, license.seats") &&
   !windowsFeatureFitsChannel("License Retail – thời hạn vĩnh viễn", "OEM") &&
-  windowsFeatureFitsChannel("License Retail – thời hạn vĩnh viễn", "Retail")
+  windowsFeatureFitsChannel("License Retail – thời hạn vĩnh viễn", "Retail") &&
+  view.includes("Thông tin sản phẩm") === false &&
+  view.includes("Gói đang chọn") &&
+  !view.includes("overviewImage") &&
+  view.includes("items-center gap-3")
 ) {
   pass("15", "system requirement rows stay out of the license table and buy-box chips follow the selected license");
 } else {
   fail("15", "system spec split or license chips");
+}
+
+const filled = fillWindowsSystemRows("Windows 11 Pro", [{ label: "TPM", value: "TPM 2.0" }]);
+if (
+  filled.some((row) => row.label === "CPU tối thiểu") &&
+  filled.some((row) => row.label === "RAM tối thiểu") &&
+  filled.filter((row) => row.label === "TPM").length === 1 &&
+  fillWindowsSystemRows("Windows Server 2025 Standard", [{ label: "RAM tối thiểu", value: "2 GB" }]).length === 1 &&
+  view.includes("windowsEditionDetailHtml") &&
+  view.includes("windowsFallbackGuideHtml")
+) {
+  pass("16", "missing Windows 11 requirements and thin guides are filled without changing Server rows");
+} else {
+  fail("16", "system or description fill");
 }
