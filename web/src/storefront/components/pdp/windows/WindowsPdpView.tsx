@@ -216,12 +216,28 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
   const highlightLabels = ["Loại bản quyền", "Thời hạn", seatLabel, "Nền tảng"];
   const highlightRows = specRows.filter((row) => highlightLabels.includes(row.label));
   const detailRows = specRows.filter((row) => !highlightLabels.includes(row.label));
+  const overviewLabels = [
+    "Nhà phát hành",
+    "Loại bản quyền",
+    "Thời hạn",
+    seatLabel,
+    "Nền tảng",
+    "Ngôn ngữ",
+    "Kích hoạt",
+    "Hình thức nhận",
+    "Khu vực",
+    "Gói bản quyền",
+    "Đối tượng",
+  ];
   const productInfoRows = [
-    { label: "Sản phẩm", value: data.name },
     { label: "Nhà phát hành", value: data.brandName },
-    ...highlightRows,
-    ...detailRows,
-  ].filter((row, index, list) => row.value && list.findIndex((item) => item.label === row.label) === index);
+    ...specRows,
+  ].filter(
+    (row, index, list) =>
+      row.value &&
+      overviewLabels.includes(row.label) &&
+      list.findIndex((item) => item.label === row.label) === index,
+  );
   const chips = [license.channelLabel, license.termLabel, license.seats].filter(
     (item): item is string => Boolean(item),
   );
@@ -572,8 +588,8 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
         ) : null}
 
         {descriptionParts.leadHtml || data.shortDescription ? (
-          <section id="tong-quan" className="scroll-mt-[9.25rem] grid items-start gap-6 py-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-border bg-white p-5 md:p-6">
+          <section id="tong-quan" className="scroll-mt-[9.25rem] grid items-stretch gap-6 py-6 lg:grid-cols-2">
+            <div className="flex h-full flex-col rounded-2xl border border-border bg-white p-5 md:p-6">
               <WindowsSectionHeading kicker="Sản phẩm" title="Tổng quan sản phẩm" />
               {descriptionParts.leadHtml ? (
                 <StaticPageHtml body={descriptionParts.leadHtml} className="security-pdp-prose mt-4 max-w-none" />
@@ -591,12 +607,12 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
                 </ul>
               ) : null}
               {detailHtml ? (
-                <a href="#mo-ta" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+                <a href="#mo-ta" className={`mt-auto inline-flex pt-4 ${LINK_ACCENT_CLASS}`}>
                   Đọc mô tả chi tiết
                 </a>
               ) : null}
             </div>
-            <aside className="rounded-2xl border border-accent/25 bg-accent-soft p-5 md:p-6">
+            <aside className="flex h-full flex-col rounded-2xl border border-accent/25 bg-accent-soft p-5 md:p-6">
               <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
               <h3 className={`mt-1 ${CARD_TITLE_CLASS}`}>{variantTitle(variant, license)}</h3>
               <p className={`mt-1 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
@@ -608,6 +624,11 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
                   </div>
                 ))}
               </dl>
+              {specRows.length ? (
+                <a href="#thong-so" className={`mt-auto inline-flex pt-4 ${LINK_ACCENT_CLASS}`}>
+                  Xem thông tin bản quyền
+                </a>
+              ) : null}
             </aside>
           </section>
         ) : null}

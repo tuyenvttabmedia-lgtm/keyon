@@ -202,7 +202,10 @@ if (
   view.includes("Thông tin sản phẩm") === false &&
   view.includes("Gói đang chọn") &&
   !view.includes("overviewImage") &&
-  view.includes("items-center gap-3")
+  view.includes("items-center gap-3") &&
+  view.includes("items-stretch") &&
+  view.includes("overviewLabels") &&
+  !view.includes("...detailRows")
 ) {
   pass("15", "system requirement rows stay out of the license table and buy-box chips follow the selected license");
 } else {
