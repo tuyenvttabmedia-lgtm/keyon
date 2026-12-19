@@ -224,7 +224,10 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
   const highlightRows = [
     ...(licenseForm ? [{ label: "Hình thức", value: licenseForm }] : []),
     ...specRows,
-  ].filter((row) => highlightLabels.includes(row.label));
+  ].filter(
+    (row, index, list) =>
+      highlightLabels.includes(row.label) && list.findIndex((item) => item.label === row.label) === index,
+  );
   const detailRows = specRows.filter((row) => !highlightLabels.includes(row.label));
   const overviewLabels = [
     "Nhà phát hành",
