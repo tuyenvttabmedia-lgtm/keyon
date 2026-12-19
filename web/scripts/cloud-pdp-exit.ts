@@ -291,24 +291,16 @@ if (
 }
 
 if (
-  view.includes("aspect-square") &&
-  view.includes("items-start gap-8 pb-8 lg:grid-cols-2") &&
-  view.includes("fieldset className=\"mt-5 min-w-0\"") &&
-  view.includes("grid grid-cols-1 gap-2 sm:grid-cols-2") &&
-  view.includes("lg:sticky lg:top-24 lg:self-start") &&
+  view.includes('id="cau-hinh"') &&
+  view.includes("xl:grid-cols-[minmax(0,1fr)_minmax(220px,0.82fr)_minmax(320px,1.05fr)]") &&
   view.includes("cloudPlanScope") &&
-  view.includes("lg:hidden") &&
   view.includes("overflow-x-auto overflow-y-hidden") &&
   view.includes("flex-nowrap") &&
-  !view.includes("Sẵn sàng đăng ký") &&
-  !view.includes("lg:col-span-2") &&
-  !view.includes("inline-flex rounded-full bg-accent-soft px-3 py-1") &&
+  view.includes("HERO_TITLE_CLASS") &&
   view.includes("const faqItems = data.faqs") &&
-  view.includes("faqItems.slice(0, Math.ceil(faqItems.length / 2))") &&
   view.includes("limitSecurityOverview") &&
   view.includes("PDP_PRICE_CLASS") &&
   view.includes("buyLabel") &&
-  view.includes("items-stretch") &&
   view.includes("Email nhận tài khoản") &&
   view.includes('id="pham-vi"') &&
   view.includes('data-pdp-template="cloud"') &&
@@ -318,9 +310,10 @@ if (
   view.includes("CLOUD_SERVICE_HREF") &&
   view.includes("qty >= 5") &&
   !view.includes("data.faqs.slice(0, 10)") &&
+  !/99\.9|Tier III|24\/7|2–5 phút|Phổ biến|199\.000|Tiết kiệm 5%|testimonial/i.test(view) &&
   !/Thanh toán ngay|backup storage|officeCompare|creativeCompare|\/categories\/windows/.test(view)
 ) {
-  pass("16", "hero stays square, plan scope stays visible, and catalog FAQs stay complete");
+  pass("16", "cloud hero follows the infrastructure layout and stays on catalog facts");
 } else {
   fail("16", "cloud layout drifted");
 }
