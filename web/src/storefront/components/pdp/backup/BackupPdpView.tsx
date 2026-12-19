@@ -406,10 +406,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
           </div>
 
           <div className="min-w-0">
-            <p className={`inline-flex rounded-full bg-accent-soft px-3 py-1 ${BADGE_CLASS} text-accent`}>
-              {data.categoryLabel}
-            </p>
-            <h1 className={`mt-3 ${PDP_TITLE_CLASS}`}>{data.name}</h1>
+            <h1 className={PDP_TITLE_CLASS}>{data.name}</h1>
             {buyBlurb ? <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>{buyBlurb}</p> : null}
 
             <div className="mt-4">
