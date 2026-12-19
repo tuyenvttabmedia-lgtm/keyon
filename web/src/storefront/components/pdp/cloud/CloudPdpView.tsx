@@ -22,7 +22,6 @@ import {
   demoteSecurityCmsHeadings,
   extractSecurityHeadingSection,
   limitSecurityOverview,
-  parseSecurityGuideSteps,
   splitSecurityDescription,
 } from "@/storefront/lib/security-pdp";
 import {
@@ -31,7 +30,6 @@ import {
   buildCloudPlanCompare,
   cloudBandwidth,
   cloudCpu,
-  cloudDetailHtml,
   cloudDetailWithoutPulledSections,
   cloudFallbackGuideHtml,
   cloudFeatureParts,
@@ -44,8 +42,8 @@ import {
   cloudTermLabel,
   cloudTermMonths,
   isCloudNegative,
-  isCloudPurchaseGuideTitle,
   isCloudSystemSpecLabel,
+  parseCloudGuideSteps,
 } from "@/storefront/lib/cloud-pdp";
 import {
   BUSINESS_SUBSCRIPTIONS_HREF,
@@ -260,31 +258,14 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   })();
   const specRows = selectedPlanRows(data, variant);
   const managed = cta.primaryKind === "MANAGED_CONTACT";
-  const guideSteps = useMemo(
-    () => (hasHtmlContent(data.usageGuideHtml) ? parseSecurityGuideSteps(data.usageGuideHtml) : []),
-    [data.usageGuideHtml],
-  );
-  const purchaseGuideSteps = guideSteps.filter((step) => isCloudPurchaseGuideTitle(step.title));
   const guideFromDescription = hasHtmlContent(data.usageGuideHtml)
     ? ""
     : extractSecurityHeadingSection(data.description, /hướng dẫn|quy trình đăng ký|quy trình triển khai/i);
-  const guideHtml = hasHtmlContent(data.usageGuideHtml)
+  const guideSource = hasHtmlContent(data.usageGuideHtml)
     ? data.usageGuideHtml
     : guideFromDescription || cloudFallbackGuideHtml(data.name, managed);
-  const detailSupplement = cloudDetailHtml({
-    name: data.name,
-    planName,
-    termLabel,
-    cpu,
-    ram,
-    storage,
-    bandwidth,
-    planFit: planFit || null,
-    receiveLabel: variant.receiveLabel,
-    deliveryLabel: variant.deliveryLabel,
-    managed,
-  });
-  const detailHtml = `${cloudDetailWithoutPulledSections(descriptionParts.detailHtml)}${detailSupplement}`;
+  const guideSteps = useMemo(() => parseCloudGuideSteps(guideSource), [guideSource]);
+  const detailHtml = cloudDetailWithoutPulledSections(descriptionParts.detailHtml);
   const buyBlurb =
     data.shortDescription?.trim() ||
     variant.planSummary?.trim() ||
@@ -315,8 +296,8 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   const provisioningFact =
     specValue(variant, /provisioning/i) || variant.deliveryLabel;
   const stepCards = (
-    purchaseGuideSteps.length
-      ? purchaseGuideSteps.slice(0, 4).map((step, index) => ({
+    guideSteps.length
+      ? guideSteps.map((step, index) => ({
           n: String(index + 1).padStart(2, "0"),
           title: step.title,
           body: step.bodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
@@ -727,7 +708,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
           <section id="goi" className="scroll-mt-28">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className={SECTION_TITLE_CLASS}>Chọn gói {data.name}</h2>
+                <h2 className={SECTION_TITLE_CLASS}>Các gói {data.name}</h2>
                 <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
                   Giá, cấu hình và nhu cầu phù hợp theo thời hạn đang chọn. Thông số lấy từ catalog của từng gói.
                 </p>
@@ -933,7 +914,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
       </section>
 
       <div className="home-container py-8 md:py-10">
-        {descriptionParts.leadHtml || detailHtml || hasHtmlContent(guideHtml) ? (
+        {descriptionParts.leadHtml || detailHtml ? (
           <section id="mo-ta" className="scroll-mt-28">
             <h2 className={SECTION_TITLE_CLASS}>Mô tả chi tiết</h2>
             {descriptionParts.leadHtml ? (
@@ -948,14 +929,6 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
               <div className="mt-4">
                 <StaticPageHtml
                   body={demoteSecurityCmsHeadings(detailHtml)}
-                  className="security-pdp-prose blog-prose pdp-prose max-w-none"
-                />
-              </div>
-            ) : null}
-            {hasHtmlContent(guideHtml) ? (
-              <div className="mt-4">
-                <StaticPageHtml
-                  body={demoteSecurityCmsHeadings(guideHtml)}
                   className="security-pdp-prose blog-prose pdp-prose max-w-none"
                 />
               </div>
@@ -986,7 +959,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
         <section id="kich-hoat" className="mt-10 scroll-mt-28">
           <h2 className={SECTION_TITLE_CLASS}>Quy trình triển khai</h2>
-          <ol className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <ol className={`mt-5 grid gap-3 sm:grid-cols-2 ${stepCards.length > 4 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}>
             {stepCards.map((step) => (
               <li key={step.n} className={`rounded-2xl border border-border bg-white p-4 ${ELEVATION_HAIRLINE}`}>
                 <p className={`${BADGE_CLASS} text-accent`}>{step.n}</p>

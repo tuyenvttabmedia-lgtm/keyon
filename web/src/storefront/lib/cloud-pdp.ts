@@ -1,6 +1,7 @@
 import type { ShopCategoryId } from "@/storefront/components/shop/types";
 import type { SecurityEditionCompare } from "@/storefront/components/pdp/types";
 import { LICENSE_TERM_LABELS, LICENSE_TERMS, type LicenseTermCode } from "@/storefront/lib/license-catalog";
+import { demoteSecurityCmsHeadings } from "@/storefront/lib/security-pdp";
 
 /** VPS & Máy chủ PDP template applies only to the cloud category. */
 export function usesCloudPdpTemplate(categoryId: ShopCategoryId | string): boolean {
@@ -142,18 +143,39 @@ export function cloudFeatureParts(feature: string): { title: string; desc: strin
   };
 }
 
-/** Drop guide blocks already shown in their own section. */
+/** Drop guide and scope blocks already shown in their own section. */
 export function cloudDetailWithoutPulledSections(html: string): string {
   return html
-    .split(/(?=<h3\b)/i)
+    .split(/(?=<h[23]\b)/i)
     .map((part) => part.trim())
     .filter(Boolean)
     .filter((part) => {
-      const heading = part.match(/^<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1] ?? "";
+      const heading = part.match(/^<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/i)?.[1] ?? "";
       const text = heading.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-      return !/hướng dẫn|quy trình đăng ký|quy trình triển khai/i.test(text);
+      return !/hướng dẫn|quy trình đăng ký|quy trình triển khai|phạm vi gói/i.test(text);
     })
     .join("");
+}
+
+/** Read every guide step. CMS guides store steps as h2 or h3, and the first step must stay. */
+export function parseCloudGuideSteps(html: string): Array<{ title: string; bodyHtml: string }> {
+  const source = demoteSecurityCmsHeadings(demoteSecurityCmsHeadings(html));
+  const chunks = source.split(/<h4\b[^>]*>/i);
+  if (chunks.length < 3) return [];
+  const steps: Array<{ title: string; bodyHtml: string }> = [];
+  for (const chunk of chunks.slice(1)) {
+    const close = chunk.search(/<\/h4>/i);
+    if (close < 0) continue;
+    const title = chunk
+      .slice(0, close)
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const bodyHtml = chunk.slice(close + 5).trim();
+    if (!title) continue;
+    steps.push({ title, bodyHtml });
+  }
+  return steps.length >= 2 ? steps : [];
 }
 
 export function cloudDetailHtml(input: {

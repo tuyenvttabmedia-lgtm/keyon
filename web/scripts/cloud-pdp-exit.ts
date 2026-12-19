@@ -15,6 +15,7 @@ import {
   cloudBandwidth,
   cloudCpu,
   cloudDetailHtml,
+  cloudDetailWithoutPulledSections,
   cloudFallbackGuideHtml,
   cloudPlanName,
   cloudPlanScope,
@@ -23,6 +24,7 @@ import {
   cloudStorage,
   cloudTermLabel,
   isCloudPurchaseGuideTitle,
+  parseCloudGuideSteps,
   usesCloudPdpTemplate,
 } from "../src/storefront/lib/cloud-pdp";
 
@@ -265,6 +267,23 @@ if (
 
 const managedGuide = cloudFallbackGuideHtml("VPS Linux", true);
 const buyGuide = cloudFallbackGuideHtml("VPS Linux", false);
+const h2Guide = parseCloudGuideSteps(
+  "<h2>Chọn cấu hình</h2><p>Chọn gói.</p><h2>Chọn thời hạn</h2><p>Chọn thời hạn.</p><h2>Thanh toán</h2><p>Thanh toán đơn.</p>",
+);
+const strippedGuide = cloudDetailWithoutPulledSections(
+  "<h3>Điều kiện và lưu ý</h3><p>Giữ lại.</p><h3>Phạm vi gói đang chọn</h3><p>Bỏ.</p><h3>Quy trình triển khai</h3><p>Bỏ.</p>",
+);
+if (
+  h2Guide[0]?.title === "Chọn cấu hình" &&
+  h2Guide.length === 3 &&
+  strippedGuide.includes("Điều kiện và lưu ý") &&
+  !strippedGuide.includes("Phạm vi gói đang chọn") &&
+  !strippedGuide.includes("Quy trình triển khai")
+) {
+  pass("15b", "cloud guide keeps the first CMS step and description drops repeated sections");
+} else {
+  fail("15b", "cloud guide or description still repeats another section");
+}
 const managedDetail = cloudDetailHtml({
   name: "VPS Linux",
   planName: "Standard",
@@ -300,9 +319,14 @@ if (
   !view.includes('id="workload"') &&
   !view.includes("Phù hợp với nhiều nhu cầu triển khai") &&
   !view.includes("lg:grid-cols-[1.15fr_0.85fr]") &&
+  !view.includes("cloudDetailHtml") &&
+  !view.includes("hasHtmlContent(guideHtml)") &&
+  view.includes("parseCloudGuideSteps") &&
+  view.includes("Các gói {data.name}") &&
   view.indexOf('id="goi"') < view.indexOf('id="so-sanh"') &&
   view.indexOf('id="so-sanh"') < view.indexOf('id="pham-vi"') &&
-  view.indexOf('id="pham-vi"') < view.indexOf('id="ha-tang"') &&
+  view.indexOf('id="pham-vi"') < view.indexOf('id="dong-san-pham"') &&
+  view.indexOf('id="dong-san-pham"') < view.indexOf('id="ha-tang"') &&
   view.indexOf('id="ha-tang"') < view.indexOf('id="mo-ta"') &&
   view.indexOf('id="mo-ta"') < view.indexOf('id="kich-hoat"') &&
   view.indexOf('id="kich-hoat"') < view.indexOf('id="faq"') &&
