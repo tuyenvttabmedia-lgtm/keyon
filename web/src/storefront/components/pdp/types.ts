@@ -86,6 +86,8 @@ export type PdpProductData = {
   windowsCompare?: SecurityEditionCompare | null;
   /** Microsoft 365 and Office products for the office comparison table. */
   officeCompare?: SecurityEditionCompare | null;
+  /** Adobe Creative or Autodesk products for the creative comparison table. */
+  creativeCompare?: SecurityEditionCompare | null;
 };
 
 export type SecurityEditionCompare = {
