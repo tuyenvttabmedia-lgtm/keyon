@@ -457,15 +457,15 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             </div>
 
             <div className="flex min-w-0 flex-col justify-center">
-              <div className="relative mx-auto aspect-square w-full max-w-[380px] xl:max-w-none">
+              <div className="relative mx-auto aspect-square w-full max-w-[420px] overflow-hidden rounded-2xl xl:max-w-none">
                 {activeImage ? (
                   <Image
                     src={activeImage}
                     alt={imageAlt}
                     fill
                     priority
-                    className="object-contain mix-blend-multiply"
-                    sizes="(min-width: 1280px) 340px, 380px"
+                    className="object-contain"
+                    sizes="(min-width: 1280px) 360px, 420px"
                   />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
@@ -510,7 +510,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                         key={tab.slug}
                         href={tab.href}
                         aria-current={tab.featured ? "page" : undefined}
-                        className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-center leading-tight ${
+                        className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-center leading-tight xl:flex-row xl:gap-1.5 ${
                           tab.featured ? `${TAB_ACTIVE_CLASS} bg-accent !text-white` : `${TAB_CLASS} hover:bg-white hover:text-navy`
                         }`}
                       >
@@ -813,8 +813,8 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                     <span className="mt-3 block">
                       {rows.map((row) => (
                         <span key={row.label} className="flex items-start justify-between gap-2 border-b border-border/70 py-1.5">
-                          <span className={FORM_LABEL_CLASS}>{row.label}</span>
-                          <span className={`text-right ${FIELD_VALUE_CLASS}`}>{row.value}</span>
+                          <span className={`shrink-0 ${FORM_LABEL_CLASS}`}>{row.label}</span>
+                          <span className={`min-w-0 text-right ${FIELD_VALUE_CLASS}`}>{row.value}</span>
                         </span>
                       ))}
                     </span>
@@ -942,7 +942,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
           ].map((item) => (
             <div key={item.label} className="border-white/15 px-1 lg:border-r lg:px-4 lg:last:border-r-0">
               <p className={`${CARD_META_CLASS} !text-white/60`}>{item.label}</p>
-              <p className={`mt-1 ${CARD_TITLE_CLASS} !text-white`}>{item.value}</p>
+              <p className={`mt-1 text-balance ${CARD_TITLE_CLASS} !text-white`}>{item.value}</p>
             </div>
           ))}
         </div>
@@ -989,7 +989,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 Xem tất cả {data.categoryLabel} →
               </Link>
             </div>
-            <div className="mt-5 grid gap-3 md:grid-cols-3">
+            <div className={`mt-5 grid gap-3 ${related.length > 2 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
               {related.map((item) => (
                 <Link
                   key={item.id}
