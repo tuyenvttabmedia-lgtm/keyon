@@ -11,8 +11,6 @@ import {
   validateQuoteInterests,
   type QuoteCatalogProduct,
 } from "../src/lib/quote-variant";
-import { claimViewItem } from "../src/storefront/lib/analytics";
-
 const root = path.join(__dirname, "..");
 const fail = (id: string, msg: string) => {
   console.error(`FAIL ${id}: ${msg}`);
@@ -191,11 +189,17 @@ const catalog: QuoteCatalogProduct[] = [
 }
 
 {
-  const first = claimViewItem("windows-11-pro", 1_000);
-  const second = claimViewItem("windows-11-pro", 1_200);
-  const later = claimViewItem("windows-11-pro", 4_000);
-  if (!first || second || !later) fail("f-1", "view_item remount window");
-  else pass("f-1", "view_item remount dedupe window");
+  const analytics = read("src/storefront/lib/analytics.ts");
+  const layout = read("src/app/(storefront)/layout.tsx");
+  const pdp = read("src/storefront/components/pdp/PdpView.tsx");
+  if (analytics.includes("pdp_mode") || analytics.includes("time_to_product")) {
+    fail("f-1", "Phase F analytics helpers must stay undeployed");
+  }
+  if (layout.includes("MeasurementBeacon")) fail("f-2", "MeasurementBeacon must stay undeployed");
+  if (pdp.includes("trackQuoteCtaClick") || pdp.includes("claimViewItem")) {
+    fail("f-3", "PDP Phase F instrumentation must stay undeployed");
+  }
+  if (!process.exitCode) pass("f-1", "Phase F measurement runtime is not in this release");
 }
 
 {

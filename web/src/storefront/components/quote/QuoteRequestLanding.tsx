@@ -50,7 +50,6 @@ import {
   LICENSE_TYPE_LABEL,
   QUOTE_USER_RANGES,
 } from "@/lib/quote";
-import { trackQuoteFormSubmit } from "@/storefront/lib/analytics";
 import { quoteInterestLabel } from "@/lib/quote-variant";
 
 type ProductOption = {
@@ -511,11 +510,6 @@ export function QuoteRequestLanding({
       }
       setReferenceCode(data.referenceCode ?? null);
       setSubmitted(true);
-      trackQuoteFormSubmit({
-        productSlug: initial.productSlug,
-        variantId: initial.variantId,
-        requestType,
-      });
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "Gửi yêu cầu thất bại");
     } finally {

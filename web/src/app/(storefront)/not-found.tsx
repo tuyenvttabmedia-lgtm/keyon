@@ -1,12 +1,10 @@
 import Link from "next/link";
 import { StoreButton } from "@/storefront/components/StoreButton";
-import { IndexErrorTracker } from "@/storefront/components/seo/IndexErrorTracker";
 import { PAGE_TITLE_CLASS } from "@/storefront/typography";
 
 export default function NotFound() {
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-lg flex-col items-center justify-center px-4 py-16 text-center">
-      <IndexErrorTracker />
       <p className="text-sm font-semibold uppercase tracking-wide text-accent">404</p>
       <h1 className={`mt-2 ${PAGE_TITLE_CLASS}`}>
         Không tìm thấy trang

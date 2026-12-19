@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatVnd } from "./shop-utils";
 import type { ShopProduct } from "./types";
-import { trackCategoryToPdp } from "@/storefront/lib/analytics";
 import {
   BADGE_CLASS,
   CARD_META_CLASS,
@@ -68,19 +67,9 @@ export function ShopProductCard({ item }: { item: ShopProduct }) {
   const cta = item.ctaLabel?.trim() || "Mua ngay";
   const showCompare = Boolean(compare && compare > item.priceVnd);
 
-  const onCategoryNavigate = () => {
-    if (typeof window === "undefined") return;
-    if (!window.location.pathname.startsWith("/categories/")) return;
-    trackCategoryToPdp({
-      categoryPath: window.location.pathname,
-      productHref: item.href,
-      productName: item.productName,
-    });
-  };
-
   return (
     <article className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-white ${ELEVATION_HAIRLINE} ${TRANSITION_PANEL} ${HOVER_LIFT_CARD} hover:border-border ${ELEVATION_CARD_HOVER}`}>
-      <Link href={item.href} className="flex flex-1 flex-col" onClick={onCategoryNavigate}>
+      <Link href={item.href} className="flex flex-1 flex-col">
         <div className="relative aspect-[4/3] overflow-hidden bg-white">
           {discount ? (
             <span className={`absolute left-3 top-3 z-[1] inline-flex h-9 w-9 items-center justify-center rounded-full bg-rose-500 ${BADGE_CLASS} text-white`}>
@@ -121,7 +110,6 @@ export function ShopProductCard({ item }: { item: ShopProduct }) {
       <div className="px-3.5 pb-3.5">
         <Link
           href={item.href}
-          onClick={onCategoryNavigate}
           className={`inline-flex h-10 w-full items-center justify-center rounded-xl bg-accent ${CTA_COMPACT_CLASS} text-white hover:bg-accent-hover`}
         >
           {cta}

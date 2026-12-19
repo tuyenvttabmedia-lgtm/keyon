@@ -340,7 +340,6 @@ export function CheckoutView({
   useEffect(() => {
     if (!item) return;
     trackBeginCheckout({
-      orderId: order.id,
       value: order.totalVnd,
       items: [
         {
