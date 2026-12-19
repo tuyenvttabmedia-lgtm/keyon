@@ -293,6 +293,8 @@ if (
 if (
   view.includes('id="cau-hinh"') &&
   view.includes("lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]") &&
+  view.includes("lg:items-stretch") &&
+  view.includes("heroFacts") &&
   view.includes("cloudPlanScope") &&
   !view.includes("minmax(220px,0.82fr)") &&
   view.includes("HERO_TITLE_CLASS") &&

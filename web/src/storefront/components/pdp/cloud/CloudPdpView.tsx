@@ -306,6 +306,11 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
     os ? { label: "Hệ điều hành", value: os } : null,
   ].filter((row): row is { label: string; value: string } => Boolean(row));
   const adminFact = specValue(variant, /quản trị/i);
+  const heroFacts = [
+    ...specFields,
+    ...(bandwidth ? [{ label: "Băng thông", value: bandwidth }] : []),
+    ...(adminFact ? [{ label: "Quản trị", value: adminFact }] : []),
+  ];
   const infraFact = specValue(variant, /hạ tầng/i) || specValue(variant, /loại dịch vụ/i);
   const supportFact = variant.slaPromise?.trim() || "Trong phạm vi gói";
   const provisioningFact =
@@ -412,9 +417,9 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             <span className="font-semibold text-white">{data.name}</span>
           </nav>
 
-          <div className="grid items-start gap-6 pb-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
-            <div className="min-w-0">
-              <p className={`inline-flex rounded-full bg-accent/20 px-3 py-1 ${OVERLINE_CLASS} text-accent`}>
+          <div className="grid items-start gap-6 pb-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-stretch">
+            <div className="flex min-w-0 flex-col">
+              <p className={`inline-flex w-fit rounded-full bg-accent/20 px-3 py-1 ${OVERLINE_CLASS} text-accent`}>
                 {data.categoryLabel}
               </p>
               <h1 className={`mt-3 ${HERO_TITLE_CLASS} !text-white`}>{data.name}</h1>
@@ -436,7 +441,27 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   ))}
                 </ul>
               ) : null}
-              <div className="mt-4 flex flex-wrap gap-3">
+              {heroFacts.length ? (
+                <div className="mt-5 hidden rounded-2xl border border-white/10 bg-white/5 p-4 lg:block">
+                  <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
+                  <p className={`mt-1 ${CARD_TITLE_CLASS} !text-white`}>
+                    {planName}
+                    {termLabel ? ` · ${termLabel}` : ""}
+                  </p>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
+                    {heroFacts.map((row) => (
+                      <div key={row.label} className="min-w-0">
+                        <dt className={`${CARD_META_CLASS} !text-white/60`}>{row.label}</dt>
+                        <dd className={`${FIELD_VALUE_CLASS} !text-white`}>{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {planFit ? (
+                    <p className={`mt-3 ${BODY_CLASS} !text-white/75`}>Phù hợp với {planFit}</p>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="mt-4 flex flex-wrap gap-3 lg:mt-auto lg:pt-5">
                 <a
                   href="#cau-hinh"
                   className={`inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} ${ELEVATION_CTA_HOVER} lg:hidden`}
@@ -521,7 +546,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 </fieldset>
 
                 {specFields.length || bandwidth ? (
-                  <div className="mt-3 rounded-xl bg-surface px-3 py-2">
+                  <div className="mt-3 rounded-xl bg-surface px-3 py-2 lg:hidden">
                     <p className={CARD_META_CLASS}>Cấu hình theo gói đang chọn</p>
                     <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
                       {[...specFields, ...(bandwidth ? [{ label: "Băng thông", value: bandwidth }] : [])].map((row) => (
