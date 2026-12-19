@@ -84,6 +84,8 @@ export type PdpProductData = {
   securityCompare?: SecurityEditionCompare | null;
   /** Windows desktop or Server editions for the OS comparison table. */
   windowsCompare?: SecurityEditionCompare | null;
+  /** Microsoft 365 and Office products for the office comparison table. */
+  officeCompare?: SecurityEditionCompare | null;
 };
 
 export type SecurityEditionCompare = {
