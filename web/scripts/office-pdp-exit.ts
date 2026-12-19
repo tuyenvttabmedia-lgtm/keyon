@@ -198,6 +198,7 @@ if (
   view.includes('id="yeu-cau"') &&
   view.includes('data-pdp-template="office"') &&
   view.includes("/categories/office") &&
+  view.includes("isOfficeSystemSpecLabel(item.label)") &&
   !view.includes("data.faqs.slice(0, 10)")
 ) {
   pass("15", "hero stays square, overview columns stretch, and catalog FAQs stay visible");

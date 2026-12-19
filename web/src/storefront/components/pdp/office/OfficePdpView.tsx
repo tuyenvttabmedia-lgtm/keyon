@@ -196,11 +196,15 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
     };
   }, [data.description]);
   const faqItems = data.faqs;
-  const systemRows = (
-    data.systemSpecs.some((row) => row.label.trim() && row.value.trim())
-      ? data.systemSpecs
-      : data.specs.filter((row) => isOfficeSystemSpecLabel(row.label))
-  ).filter((row) => row.label.trim() && row.value.trim());
+  const systemRows = (() => {
+    const filled = (rows: Array<{ label: string; value: string }>) =>
+      rows.filter((row) => row.label.trim() && row.value.trim());
+    const merged = filled(data.systemSpecs);
+    for (const row of filled(data.specs.filter((item) => isOfficeSystemSpecLabel(item.label)))) {
+      if (!merged.some((item) => item.label.toLowerCase() === row.label.toLowerCase())) merged.push(row);
+    }
+    return merged;
+  })();
   const systemFromCms = useMemo(
     () =>
       systemRows.length
