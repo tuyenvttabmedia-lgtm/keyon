@@ -110,7 +110,7 @@ const COPY: Record<ShopCategoryId | "all", ShopCategoryCopy> = {
     lead: "Chọn gói VPS hoặc máy chủ theo cấu hình và thời hạn. Thông tin truy cập được bàn giao sau khi đơn được xử lý.",
     seoDescription: "Mua VPS và máy chủ tại KEYON — xem cấu hình, thời hạn và hình thức bàn giao thông tin truy cập.",
     trust: [
-      { title: "Bàn giao truy cập", desc: "Thông tin truy cập gửi theo hình thức của gói.", icon: "bolt" },
+      { title: "Bàn giao rõ", desc: "Thông tin truy cập gửi theo hình thức của gói.", icon: "bolt" },
       { title: "Cấu hình ghi trên gói", desc: "CPU, RAM, ổ đĩa và thời hạn được ghi trước khi đặt.", icon: "check" },
       { title: "Thanh toán an toàn", desc: "QR / chuyển khoản thuận tiện.", icon: "lock" },
       { title: "Hỗ trợ vận hành", desc: "Ticket hỗ trợ ngay trong Tài khoản.", icon: "support" },

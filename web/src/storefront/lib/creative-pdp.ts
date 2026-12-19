@@ -139,7 +139,7 @@ export function creativeDetailHtml(input: {
 <ul>
 <li>Chuẩn bị ${input.accountLabel} dùng để nhận hoặc kích hoạt sản phẩm.</li>
 <li>Đối chiếu thời hạn, phạm vi sử dụng và nền tảng của đúng gói đã chọn.</li>
-<li>Làm theo hướng dẫn nhận ${input.receiveLabel} trên ${input.accountLabel} và kiểm tra trạng thái kích hoạt sau khi đăng nhập.</li>
+<li>Làm theo hướng dẫn nhận ${input.receiveLabel.toLocaleLowerCase("vi")} trên ${input.accountLabel} và kiểm tra trạng thái kích hoạt sau khi đăng nhập.</li>
 </ul>
 `.trim();
 }

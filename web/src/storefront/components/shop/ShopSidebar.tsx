@@ -269,7 +269,7 @@ function PriceRange({
           type="range"
           min={boundMin}
           max={boundMax}
-          step={50_000}
+          step={1_000}
           value={priceMin}
           onChange={(e) => onPriceMin(Math.min(Number(e.target.value), priceMax))}
           className="absolute inset-x-0 top-1 z-[2] w-full accent-accent"
@@ -279,7 +279,7 @@ function PriceRange({
           type="range"
           min={boundMin}
           max={boundMax}
-          step={50_000}
+          step={1_000}
           value={priceMax}
           onChange={(e) => onPriceMax(Math.max(Number(e.target.value), priceMin))}
           className="absolute inset-x-0 top-1 z-[1] w-full accent-accent"

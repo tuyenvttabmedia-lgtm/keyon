@@ -43,6 +43,8 @@ if (
   catalog.includes("p.categoryId === category") &&
   catalog.includes('showLicenseFilter={category !== "cloud"}') &&
   catalog.includes("boundMax={boundMax}") &&
+  sidebar.includes("step={1_000}") &&
+  !sidebar.includes("step={50_000}") &&
   !catalog.includes("10_000_000") &&
   sidebar.includes("showLicenseFilter")
 ) {
