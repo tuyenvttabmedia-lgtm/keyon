@@ -154,10 +154,13 @@ if (
   !view.includes("lg:flex-1") &&
   view.includes("data.faqs.slice(0, 10)") &&
   view.includes("limitSecurityOverview") &&
+  view.includes("lg:grid-cols-2") &&
+  !view.includes("640px") &&
   view.includes("xl:flex-row xl:items-center") &&
   view.includes("PDP_PRICE_CLASS") &&
+  view.includes("mt-0.5 ${COMPARE_PRICE_CLASS}") &&
   view.includes("flex flex-wrap gap-2") &&
-  view.includes("whitespace-nowrap") &&
+  !view.includes("whitespace-nowrap rounded-full") &&
   !view.includes("border-accent bg-accent-soft px-3 py-3") &&
   view.includes("Tiết kiệm {choice.discountPercent}%")
 ) {
