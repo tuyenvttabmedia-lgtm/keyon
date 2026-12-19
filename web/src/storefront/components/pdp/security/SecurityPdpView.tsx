@@ -27,6 +27,7 @@ import {
   limitSecurityOverview,
   parseSecurityGuideSteps,
   securityLicenseDisplay,
+  securityOverviewTextLength,
   securitySeatSortValue,
   splitSecurityDescription,
 } from "@/storefront/lib/security-pdp";
@@ -228,6 +229,11 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
       !isSecurityPlatformSpec(row.label) &&
       !isSecurityCapabilitySpec(row.label, row.value),
   );
+  const pairSpecColumns =
+    detailRows.length > 0 &&
+    (systemRows.length > 0 || Boolean(systemFromCms)) &&
+    systemRows.length <= detailRows.length + 4 &&
+    (!systemFromCms || securityOverviewTextLength(systemFromCms) <= 800);
   const related = data.related.slice(0, 4);
   const relatedAllSecurity = related.length > 0 && related.every((item) => item.categoryId === "security");
   const sectionKey = sectionsIds(data, descriptionParts, specRows.length, systemRows.length, Boolean(systemFromCms));
@@ -710,7 +716,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 ))}
               </ul>
             ) : null}
-            <div className={`mt-4 grid gap-4 ${detailRows.length && (systemRows.length || systemFromCms) ? "lg:grid-cols-2" : ""}`}>
+            <div className={`mt-4 grid items-start gap-4 ${pairSpecColumns ? "lg:grid-cols-2" : ""}`}>
               {detailRows.length ? (
                 <SpecTable title="Chi tiết bản quyền" rows={detailRows} />
               ) : null}

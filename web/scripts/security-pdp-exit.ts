@@ -153,6 +153,8 @@ if (
   !view.includes("items-stretch") &&
   !view.includes("lg:flex-1") &&
   view.includes("data.faqs.slice(0, 10)") &&
+  view.includes("securityOverviewTextLength(systemFromCms) <= 800") &&
+  view.includes("grid items-start gap-4 ${pairSpecColumns ? \"lg:grid-cols-2\"") &&
   view.includes("faqItems.slice(0, Math.ceil(faqItems.length / 2))") &&
   view.includes("faqItems.slice(Math.ceil(faqItems.length / 2))") &&
   view.includes("limitSecurityOverview") &&
