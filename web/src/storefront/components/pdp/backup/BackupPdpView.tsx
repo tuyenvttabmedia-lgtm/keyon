@@ -392,7 +392,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
         </nav>
 
         <section className="grid items-start gap-8 pb-8 lg:grid-cols-2 lg:gap-10">
-          <div>
+          <div className="min-w-0">
             <BackupGallery
               name={data.name}
               brandName={data.brandName}
@@ -405,7 +405,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
             />
           </div>
 
-          <div>
+          <div className="min-w-0">
             <p className={`inline-flex rounded-full bg-accent-soft px-3 py-1 ${BADGE_CLASS} text-accent`}>
               {data.categoryLabel}
             </p>
@@ -444,9 +444,9 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
             </div>
 
             {groups.length ? (
-              <fieldset className="mt-5">
+              <fieldset className="mt-5 min-w-0">
                 <legend className={FORM_LABEL_CLASS}>Chọn gói</legend>
-                <div className="mt-2 flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:overflow-visible">
+                <div className="mt-2 flex min-w-0 max-w-full gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-2 sm:overflow-visible">
                   {groups.map((group) => {
                     const shown =
                       group.items.find((item) => item.licenseTerm === variant.licenseTerm) ?? group.monthly;
@@ -1070,7 +1070,7 @@ function CompareTable({
   linked?: boolean;
 }) {
   return (
-    <div className={`mt-5 overflow-hidden rounded-2xl border border-accent/30 bg-white ${ELEVATION_HAIRLINE}`}>
+    <div className={`mt-5 min-w-0 overflow-hidden rounded-2xl border border-accent/30 bg-white ${ELEVATION_HAIRLINE}`}>
       <div className="overflow-x-auto">
         <table className="min-w-[720px] w-full border-collapse">
           <thead>
