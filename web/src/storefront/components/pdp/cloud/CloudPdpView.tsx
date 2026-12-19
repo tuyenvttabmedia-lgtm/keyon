@@ -412,8 +412,8 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             <span className="font-semibold text-white">{data.name}</span>
           </nav>
 
-          <div className="grid items-start gap-6 pb-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
-            <div className="min-w-0 lg:pt-1">
+          <div className="grid items-start gap-6 pb-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-center">
+            <div className="min-w-0">
               <p className={`inline-flex rounded-full bg-accent/20 px-3 py-1 ${OVERLINE_CLASS} text-accent`}>
                 {data.categoryLabel}
               </p>
@@ -506,11 +506,9 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                         >
                           <span className={`block ${CARD_TITLE_CLASS}`}>{group.key}</span>
                           <span className={`mt-0.5 block ${CARD_META_CLASS}`}>{cloudPlanScope(shown.planSpecs)}</span>
-                          <span className={`mt-1 block ${CARD_PRICE_CLASS}`}>
-                            {formatVnd(shown.priceVnd)}
-                            <span className={`ml-1 ${CARD_META_CLASS}`}>
-                              {cloudPriceCycle(shown.licenseTerm) || cloudTermLabel(shown.licenseTerm)}
-                            </span>
+                          <span className={`mt-1 block whitespace-nowrap ${CARD_PRICE_CLASS}`}>{formatVnd(shown.priceVnd)}</span>
+                          <span className={`block ${CARD_META_CLASS}`}>
+                            {cloudPriceCycle(shown.licenseTerm) || cloudTermLabel(shown.licenseTerm)}
                           </span>
                         </button>
                       );
