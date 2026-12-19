@@ -276,7 +276,9 @@ if (
   view.includes("lg:grid-cols-2") &&
   view.includes("items-start gap-8 pb-8 lg:grid-cols-2") &&
   view.includes("fieldset className=\"mt-5 min-w-0\"") &&
-  view.includes("hidden rounded-2xl border border-border bg-surface p-4 lg:block") &&
+  view.includes("grid grid-cols-1 gap-2 sm:grid-cols-2") &&
+  view.includes("lg:sticky lg:top-24 lg:self-start") &&
+  !view.includes("hidden rounded-2xl border border-border bg-surface p-4 lg:block") &&
   view.includes("lg:hidden") &&
   view.includes("overflow-x-auto overflow-y-hidden") &&
   view.includes("flex-nowrap") &&
