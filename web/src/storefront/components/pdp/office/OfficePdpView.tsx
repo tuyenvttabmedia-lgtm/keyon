@@ -196,6 +196,10 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
     };
   }, [data.description]);
   const faqItems = data.faqs;
+  const systemFromCms = useMemo(
+    () => extractSecurityHeadingSection(data.description, /yêu cầu hệ thống/i),
+    [data.description],
+  );
   const systemRows = (() => {
     const filled = (rows: Array<{ label: string; value: string }>) =>
       rows.filter((row) => row.label.trim() && row.value.trim());
@@ -203,15 +207,15 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
     for (const row of filled(data.specs.filter((item) => isOfficeSystemSpecLabel(item.label)))) {
       if (!merged.some((item) => item.label.toLowerCase() === row.label.toLowerCase())) merged.push(row);
     }
+    if (
+      merged.length &&
+      license.platformLabels.length &&
+      !merged.some((row) => /hệ điều hành|operating system/i.test(row.label))
+    ) {
+      merged.unshift({ label: "Hệ điều hành", value: license.platformLabels.join(", ") });
+    }
     return merged;
   })();
-  const systemFromCms = useMemo(
-    () =>
-      systemRows.length
-        ? ""
-        : extractSecurityHeadingSection(data.description, /yêu cầu hệ thống/i),
-    [data.description, systemRows.length],
-  );
   const licenseForm = officeLicenseForm(data.name, license.termLabel);
   const appList = data.specs.find((row) => /ứng dụng/i.test(row.label))?.value ?? null;
   const specRows = licenseRows(data, variant, license);
@@ -783,9 +787,12 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
                   </li>
                 ))}
               </ul>
-            ) : (
-              <StaticPageHtml body={systemFromCms} className="security-pdp-prose blog-prose pdp-prose max-w-none" />
-            )}
+            ) : null}
+            {systemFromCms ? (
+              <div className={systemRows.length ? "mt-5" : ""}>
+                <StaticPageHtml body={systemFromCms} className="security-pdp-prose blog-prose pdp-prose max-w-none" />
+              </div>
+            ) : null}
           </OfficeSection>
         ) : null}
 
