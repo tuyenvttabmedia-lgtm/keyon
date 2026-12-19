@@ -199,3 +199,12 @@ if (split.leadHtml.includes("Lead") && split.detailHtml.includes("Kết luận")
 const pdp = read("src/storefront/components/pdp/PdpView.tsx");
 if (pdp.includes("export function PdpView")) pass("12", "existing PdpView remains");
 else fail("12", "PdpView missing");
+
+if (
+  page.includes("related = mapProductsToShopCards(securityRelated).slice(0, 4)") &&
+  !page.includes("securityCards")
+) {
+  pass("17", "related products stay inside Bảo mật máy tính");
+} else {
+  fail("17", "security related products can include another category");
+}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ShopCatalog } from "./ShopCatalog";
 import type { ShopCatalogProps } from "./types";
 import { LANDING_CRUMB_GAP } from "@/storefront/components/marketing/hero-shell";
+import { shopCategoryCopy } from "@/storefront/lib/shop-copy";
 import {
   BREADCRUMB_CLASS,
   BREADCRUMB_CURRENT_CLASS,
@@ -12,26 +13,13 @@ import {
   STAT_VALUE_CLASS,
 } from "@/storefront/typography";
 
-const TRUST = [
-  { title: "Giao license nhanh", desc: "Giao theo hình thức của từng gói.", icon: "bolt" as const },
-  { title: "Bản quyền chính hãng", desc: "Nguồn cung rõ ràng, thông tin license minh bạch.", icon: "check" as const },
-  { title: "Thanh toán an toàn", desc: "QR / chuyển khoản thuận tiện.", icon: "lock" as const },
-  { title: "Hỗ trợ kích hoạt", desc: "Ticket hỗ trợ ngay trong Tài khoản.", icon: "support" as const },
-];
-
-const STATS = [
-  { value: "Giao tự động", label: "Giao key tự động khi còn tồn", icon: "grid" as const },
-  { value: "Xử lý thủ công", label: "Ops xử lý khi cần kiểm tra", icon: "shield" as const },
-  { value: "Quản lý trên Portal", label: "License lưu trong Tài khoản", icon: "clock" as const },
-  { value: "Hỗ trợ qua Ticket", label: "Hỗ trợ kích hoạt có lịch sử", icon: "headset" as const },
-];
-
 export function ShopView(props: ShopCatalogProps) {
+  const copy = shopCategoryCopy(props.initialCategory);
   const heading = props.heading?.trim() || "Cửa hàng";
-  const lead =
-    props.lead?.trim() ||
-    "Bản quyền phần mềm chính hãng, giá minh bạch và giao license theo từng sản phẩm.";
+  const lead = props.lead?.trim() || copy.lead;
   const crumbCurrent = props.crumbCurrent?.trim();
+  const TRUST = copy.trust;
+  const STATS = copy.stats;
 
   return (
     <div>
@@ -72,7 +60,7 @@ export function ShopView(props: ShopCatalogProps) {
                 {TRUST.map((t, i) => (
                   <li
                     key={t.title}
-                    className={`flex items-start gap-2 px-3 py-3 sm:px-3.5 sm:py-3.5 ${trustCellBorder(i)}`}
+                    className={`flex items-start gap-2 px-3 py-3 sm:px-3.5 sm:py-3.5 ${trustCellBorder(i, TRUST.length)}`}
                   >
                     <span className="mt-0.5 inline-flex shrink-0 text-accent">
                       <TrustIcon name={t.icon} />
@@ -120,7 +108,7 @@ export function ShopView(props: ShopCatalogProps) {
   );
 }
 
-function trustCellBorder(index: number): string {
+function trustCellBorder(index: number, count: number): string {
   const col = index % 2;
   const row = Math.floor(index / 2);
   return [
@@ -128,7 +116,7 @@ function trustCellBorder(index: number): string {
     col === 0 ? "border-r border-border" : "",
     row === 0 ? "border-b border-border sm:border-b-0" : "",
     // sm+ row of 4
-    index < TRUST.length - 1 ? "sm:border-r" : "",
+    index < count - 1 ? "sm:border-r" : "",
   ]
     .filter(Boolean)
     .join(" ");

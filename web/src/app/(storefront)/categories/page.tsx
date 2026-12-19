@@ -7,6 +7,7 @@ import {
   loadShopCatalog,
 } from "@/storefront/lib/shop-catalog";
 import { PRODUCT_CATEGORY_KEYS } from "@/storefront/lib/product-cms";
+import { CATEGORY_INDEX_LEAD } from "@/storefront/lib/shop-copy";
 import { buildMainPageMetadata } from "@/server/seo/metadata";
 import {
   BODY_MUTED_CLASS,
@@ -37,8 +38,7 @@ export default async function CategoriesIndexPage() {
     <div className="home-container home-section">
       <h1 className={PAGE_TITLE_CLASS}>Danh mục sản phẩm</h1>
       <p className={`mt-3 max-w-2xl ${SECTION_LEAD_CLASS}`}>
-        Chọn nhóm phần mềm bản quyền chính hãng trên KEYON — xem giá và nhận
-        license trong Tài khoản.
+        {CATEGORY_INDEX_LEAD}
       </p>
       <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((c) => (

@@ -220,3 +220,13 @@ if (
 } else {
   fail("16", "existing PDP views missing");
 }
+
+if (
+  !view.includes("OVERLINE_CLASS") &&
+  view.includes("receiveEmailLabel(variant.receiveKind)") &&
+  page.includes("customerReceiveForProduct")
+) {
+  pass("17", "office headings stay title-first and Microsoft 365 receive copy names the account");
+} else {
+  fail("17", "office receive label or section kicker");
+}

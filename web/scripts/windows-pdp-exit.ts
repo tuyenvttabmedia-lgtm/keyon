@@ -225,3 +225,9 @@ if (
 } else {
   fail("16", "system or description fill");
 }
+
+if (!view.includes("OVERLINE_CLASS")) {
+  pass("17", "Windows section headings stay title-first");
+} else {
+  fail("17", "Windows section kicker remains");
+}

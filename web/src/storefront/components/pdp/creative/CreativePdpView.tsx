@@ -18,6 +18,7 @@ import { StaticPageHtml } from "@/storefront/components/StaticPageHtml";
 import { trackViewItem } from "@/storefront/lib/analytics";
 import { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import { hasHtmlContent } from "@/storefront/lib/pdp-info";
+import { receiveEmailLabel, receiveHandoffTitle } from "@/storefront/lib/customer-labels";
 import {
   demoteSecurityCmsHeadings,
   extractSecurityHeadingSection,
@@ -62,7 +63,6 @@ import {
   LINK_ACCENT_CLASS,
   NAV_ITEM_ACTIVE_CLASS,
   NAV_ITEM_CLASS,
-  OVERLINE_CLASS,
   PDP_PRICE_CLASS,
   PDP_TITLE_CLASS,
   SECTION_LEAD_CLASS,
@@ -363,7 +363,7 @@ export function CreativePdpView({ data }: { data: PdpProductData }) {
   async function checkout() {
     if (!variant.canBuy) return;
     if (!emailReady) {
-      setError("Vui lòng nhập email nhận license.");
+      setError(`Vui lòng nhập ${receiveEmailLabel(variant.receiveKind).toLowerCase()}.`);
       emailRef.current?.focus();
       return;
     }
@@ -522,7 +522,7 @@ export function CreativePdpView({ data }: { data: PdpProductData }) {
               </div>
               {cta.primaryKind === "BUY" && !data.loggedIn ? (
                 <label className="block">
-                  <span className={FORM_LABEL_CLASS}>Email nhận license</span>
+                  <span className={FORM_LABEL_CLASS}>{receiveEmailLabel(variant.receiveKind)}</span>
                   <input
                     ref={emailRef}
                     type="email"
@@ -580,7 +580,7 @@ export function CreativePdpView({ data }: { data: PdpProductData }) {
             </div>
             <p className={`mt-3 text-center ${CARD_META_CLASS}`}>
               {cta.primaryKind === "BUY"
-                ? "Thanh toán an toàn · Đơn hàng được ghi nhận ngay · License giao theo hình thức nhận của gói"
+                ? "Thanh toán an toàn · Đơn hàng được ghi nhận ngay · Thông tin nhận theo hình thức của gói"
                 : "Tư vấn thương mại · Không tự động trừ tiền · Phản hồi trong giờ làm việc"}
             </p>
           </div>
@@ -590,6 +590,7 @@ export function CreativePdpView({ data }: { data: PdpProductData }) {
       <CreativeTrustBar
         managed={managed}
         receiveLabel={variant.receiveLabel}
+        receiveKind={variant.receiveKind}
         deliveryLabel={variant.deliveryLabel}
       />
 
@@ -643,7 +644,7 @@ export function CreativePdpView({ data }: { data: PdpProductData }) {
               ) : null}
             </div>
             <aside className="flex h-full flex-col rounded-2xl border border-accent/25 bg-accent-soft p-5 md:p-6">
-              <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
+              <p className={CARD_META_CLASS}>Gói đang chọn</p>
               <h3 className={`mt-1 ${CARD_TITLE_CLASS}`}>{variantTitle(variant, license)}</h3>
               <p className={`mt-1 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
               <dl className="mt-4 grid gap-3">
@@ -831,15 +832,18 @@ export function CreativePdpView({ data }: { data: PdpProductData }) {
                     {
                       title: "KEYON xử lý",
                       body: variant.fulfillmentInstant
-                        ? "License được chuẩn bị sau khi thanh toán thành công."
-                        : "KEYON kiểm tra và chuẩn bị license.",
+                        ? "Thông tin nhận gói được chuẩn bị sau khi thanh toán thành công."
+                        : "KEYON kiểm tra và chuẩn bị thông tin nhận gói.",
                     },
-                    { title: "Nhận license", body: "Thông tin license nằm trong email và mục Tài sản." },
+                    {
+                      title: `Nhận ${variant.receiveLabel.toLowerCase()}`,
+                      body: "Thông tin nhận gói nằm trong email và mục Tài sản.",
+                    },
                     {
                       title: "Kích hoạt",
                       body: license.activationLabel
-                        ? `Kích hoạt theo hình thức ${license.activationLabel}.`
-                        : "Làm theo hướng dẫn đi kèm license.",
+                        ? `Kích hoạt theo hình thức ${license.activationLabel} trên ${accountLabel}.`
+                        : `Đăng nhập ${accountLabel} và làm theo hướng dẫn kích hoạt.`,
                     },
                   ]
               ).map((step, index) => (
@@ -973,12 +977,11 @@ export function CreativePdpView({ data }: { data: PdpProductData }) {
   );
 }
 
-function CreativeSectionHeading({ kicker, title }: { kicker: string; title: string }) {
+function CreativeSectionHeading({ title }: { kicker?: string; title: string }) {
   return (
     <div className="flex items-start gap-3 border-b border-border pb-3">
       <span className="mt-1 h-6 w-1 shrink-0 rounded-full bg-accent" aria-hidden />
       <div>
-        <p className={`${OVERLINE_CLASS} text-accent`}>{kicker}</p>
         <h2 className={SUBSECTION_TITLE_CLASS}>{title}</h2>
       </div>
     </div>
@@ -987,19 +990,18 @@ function CreativeSectionHeading({ kicker, title }: { kicker: string; title: stri
 
 function CreativeSection({
   id,
-  kicker,
   title,
   children,
 }: {
   id: string;
-  kicker: string;
+  kicker?: string;
   title: string;
   children: ReactNode;
 }) {
   return (
     <section id={id} className="scroll-mt-[9.25rem] py-4">
       <div className="rounded-2xl border border-border bg-white p-5 md:p-6">
-        <CreativeSectionHeading kicker={kicker} title={title} />
+        <CreativeSectionHeading title={title} />
         <div className="mt-5">{children}</div>
       </div>
     </section>
@@ -1116,10 +1118,12 @@ function CreativeGallery({
 function CreativeTrustBar({
   managed,
   receiveLabel,
+  receiveKind,
   deliveryLabel,
 }: {
   managed: boolean;
   receiveLabel: string;
+  receiveKind: "key" | "account" | "activation";
   deliveryLabel: string;
 }) {
   const items = [
@@ -1133,7 +1137,7 @@ function CreativeTrustBar({
     },
     {
       icon: PackageCheck,
-      title: "Giao license rõ ràng",
+      title: receiveHandoffTitle(receiveKind),
       body: `${receiveLabel} · ${deliveryLabel}`,
     },
     { icon: Headphones, title: "Hỗ trợ kích hoạt", body: "Hướng dẫn đăng nhập, cài đặt và kiểm tra trạng thái bản quyền." },

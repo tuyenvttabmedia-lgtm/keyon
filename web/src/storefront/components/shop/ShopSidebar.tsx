@@ -49,6 +49,7 @@ type Props = {
   onTogglePlatform: (id: ShopPlatform) => void;
   licenseCounts: Record<ShopLicenseType, number>;
   platformCounts: Record<ShopPlatform, number>;
+  showLicenseFilter?: boolean;
   priceMin: number;
   priceMax: number;
   boundMin: number;
@@ -131,7 +132,7 @@ export function ShopSidebar(props: Props) {
             </FilterGroup>
           ) : null}
 
-          {licenseIds.length > 0 ? (
+          {props.showLicenseFilter !== false && licenseIds.length > 0 ? (
             <FilterGroup title="Loại giấy phép">
               {licenseIds.map((id) => (
                 <CheckRow

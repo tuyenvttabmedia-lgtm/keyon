@@ -16,8 +16,8 @@ import {
 } from "@/storefront/components/shop/shop-utils";
 import type { ShopCategoryId, ShopProduct } from "@/storefront/components/shop/types";
 import {
+  customerReceiveForProduct,
   deliveryPromiseLabel,
-  receiveFromDeliverable,
 } from "@/storefront/lib/customer-labels";
 import {
   parseStringList,
@@ -80,7 +80,7 @@ export async function loadShopCatalog(): Promise<ShopCatalogPayload> {
   for (const p of products) {
     const variant = p.variants[0];
     if (!variant) continue;
-    const receive = receiveFromDeliverable(variant.deliverableType);
+    const receive = customerReceiveForProduct(variant.deliverableType, p.name);
     const action = deliveryPromiseLabel(variant.fulfillmentStrategy);
     const categoryId: ShopCategoryId =
       p.categoryKey &&

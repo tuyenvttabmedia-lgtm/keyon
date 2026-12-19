@@ -140,7 +140,7 @@ export function backupAffirmativePlanFeatures(
     .slice(0, limit);
 }
 
-/** Drop guide and system-requirement blocks already shown in their own sections. */
+/** Drop guide, scope, and system-requirement blocks already shown in their own sections. */
 export function backupDetailWithoutPulledSections(html: string): string {
   return html
     .split(/(?=<h3\b)/i)
@@ -149,9 +149,14 @@ export function backupDetailWithoutPulledSections(html: string): string {
     .filter((part) => {
       const heading = part.match(/^<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1] ?? "";
       const text = heading.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-      return !/yêu cầu hệ thống|hướng dẫn|quy trình đăng ký|quy trình triển khai/i.test(text);
+      return !/yêu cầu hệ thống|hướng dẫn|quy trình đăng ký|quy trình triển khai|phạm vi gói/i.test(text);
     })
     .join("");
+}
+
+/** Hide internal pricing questions from the customer FAQ. */
+export function backupStorefrontFaqs<T extends { question: string }>(faqs: T[]): T[] {
+  return faqs.filter((faq) => !/giá vốn/i.test(faq.question));
 }
 
 export function backupDetailHtml(input: {

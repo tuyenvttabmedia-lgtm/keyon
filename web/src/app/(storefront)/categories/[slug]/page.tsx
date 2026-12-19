@@ -9,6 +9,7 @@ import {
   resolveCategorySlug,
 } from "@/storefront/lib/shop-catalog";
 import { PRODUCT_CATEGORY_KEYS } from "@/storefront/lib/product-cms";
+import { shopCategoryCopy } from "@/storefront/lib/shop-copy";
 import {
   resolveWithGlobalFallback,
   toNextMetadata,
@@ -65,7 +66,7 @@ export async function generateMetadata({
   const seo = resolveWithGlobalFallback(settings, {
     path,
     title: `${label} chính hãng | KEYON`,
-    description: `Mua ${label} chính hãng tại KEYON — xem giá, nhận license trong Tài khoản, hỗ trợ kích hoạt tiếng Việt.`,
+    description: shopCategoryCopy(cat).seoDescription,
   });
   return toNextMetadata(seo, {
     faviconUrl: settings.faviconUrl,

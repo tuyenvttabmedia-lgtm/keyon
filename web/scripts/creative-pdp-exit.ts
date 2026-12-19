@@ -266,3 +266,14 @@ if (
 } else {
   fail("17", "existing PDP views missing");
 }
+
+if (
+  !view.includes("OVERLINE_CLASS") &&
+  !view.includes("Email nhận license") &&
+  view.includes("receiveEmailLabel(variant.receiveKind)") &&
+  !view.includes("Nhận license")
+) {
+  pass("18", "creative email and handoff copy follow account activation");
+} else {
+  fail("18", "creative receive copy");
+}

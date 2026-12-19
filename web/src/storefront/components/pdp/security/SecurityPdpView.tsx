@@ -18,6 +18,7 @@ import { StaticPageHtml } from "@/storefront/components/StaticPageHtml";
 import { trackViewItem } from "@/storefront/lib/analytics";
 import { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import { hasHtmlContent } from "@/storefront/lib/pdp-info";
+import { receiveEmailLabel, receiveHandoffTitle } from "@/storefront/lib/customer-labels";
 import {
   demoteSecurityCmsHeadings,
   extractSecurityHeadingSection,
@@ -307,7 +308,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
   async function checkout() {
     if (!variant.canBuy) return;
     if (!emailReady) {
-      setError("Vui lòng nhập email nhận license.");
+      setError(`Vui lòng nhập ${receiveEmailLabel(variant.receiveKind).toLowerCase()}.`);
       emailRef.current?.focus();
       return;
     }
@@ -467,7 +468,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
               </div>
               {cta.primaryKind === "BUY" && !data.loggedIn ? (
                 <label className="block">
-                  <span className={FORM_LABEL_CLASS}>Email nhận license</span>
+                  <span className={FORM_LABEL_CLASS}>{receiveEmailLabel(variant.receiveKind)}</span>
                   <input
                     ref={emailRef}
                     type="email"
@@ -512,14 +513,18 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
             </div>
             <p className={`mt-3 text-center ${CARD_META_CLASS}`}>
               {cta.primaryKind === "BUY"
-                ? "Thanh toán an toàn · Đơn hàng được ghi nhận ngay · License giao theo hình thức nhận của gói"
+                ? "Thanh toán an toàn · Đơn hàng được ghi nhận ngay · Thông tin nhận theo hình thức của gói"
                 : "Tư vấn thương mại · Phản hồi trong giờ làm việc"}
             </p>
           </div>
         </section>
       </div>
 
-      <SecurityTrustBar receiveLabel={variant.receiveLabel} deliveryLabel={variant.deliveryLabel} />
+      <SecurityTrustBar
+        receiveLabel={variant.receiveLabel}
+        receiveKind={variant.receiveKind}
+        deliveryLabel={variant.deliveryLabel}
+      />
 
       <div className="home-container">
         {sections.length ? (
@@ -1030,17 +1035,19 @@ function SecurityGallery({
 
 function SecurityTrustBar({
   receiveLabel,
+  receiveKind,
   deliveryLabel,
 }: {
   receiveLabel: string;
+  receiveKind: "key" | "account" | "activation";
   deliveryLabel: string;
 }) {
   const items = [
-    { icon: ShieldCheck, title: "Bản quyền chính hãng", body: "Gói license được ghi rõ trước khi thanh toán." },
+    { icon: ShieldCheck, title: "Bản quyền chính hãng", body: "Gói được ghi rõ trước khi thanh toán." },
     { icon: CreditCard, title: "Thanh toán an toàn", body: "Mỗi lần mua là một giao dịch riêng." },
     {
       icon: PackageCheck,
-      title: "Giao license rõ ràng",
+      title: receiveHandoffTitle(receiveKind),
       body: `${receiveLabel} · ${deliveryLabel} sau khi xác nhận thanh toán`,
     },
     { icon: Headphones, title: "Hỗ trợ tiếng Việt", body: "Tư vấn chọn gói và kích hoạt." },

@@ -142,7 +142,7 @@ export function officeDetailHtml(input: {
 <ul>
 <li>Chuẩn bị tài khoản Microsoft dùng để nhận hoặc kích hoạt sản phẩm.</li>
 <li>Đối chiếu ứng dụng, số thiết bị và nền tảng của đúng gói đã chọn.</li>
-<li>Làm theo hướng dẫn nhận license và kiểm tra trạng thái kích hoạt sau khi đăng nhập.</li>
+<li>Làm theo hướng dẫn nhận ${input.receiveLabel} và kiểm tra trạng thái kích hoạt sau khi đăng nhập.</li>
 </ul>
 `.trim();
 }

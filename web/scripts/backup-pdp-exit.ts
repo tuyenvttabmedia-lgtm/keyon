@@ -11,7 +11,9 @@ import { usesCreativePdpTemplate } from "../src/storefront/lib/creative-pdp";
 import {
   backupAffirmativePlanFeatures,
   backupDetailHtml,
+  backupDetailWithoutPulledSections,
   backupFallbackGuideHtml,
+  backupStorefrontFaqs,
   backupPlanName,
   backupPriceCycle,
   backupStorage,
@@ -331,4 +333,20 @@ if (
   pass("18", "existing PdpView, security, Windows, Office, and creative templates remain");
 } else {
   fail("18", "existing PDP views missing");
+}
+
+const strippedScope = backupDetailWithoutPulledSections(
+  "<h3>Phạm vi gói đang chọn</h3><p>Bỏ.</p><h3>Điều kiện</h3><p>Giữ lại.</p>",
+);
+if (
+  !view.includes("OVERLINE_CLASS") &&
+  !view.includes("backupDetailHtml") &&
+  page.includes("backupStorefrontFaqs") &&
+  !strippedScope.includes("Phạm vi gói đang chọn") &&
+  strippedScope.includes("Giữ lại.") &&
+  backupStorefrontFaqs([{ question: "Giá trên trang là giá vốn nhà cung cấp?" }, { question: "Sau khi thanh toán thì nhận gì?" }]).length === 1
+) {
+  pass("19", "backup description drops repeated scope and internal cost FAQ stays off the storefront");
+} else {
+  fail("19", "backup scope or FAQ filter");
 }

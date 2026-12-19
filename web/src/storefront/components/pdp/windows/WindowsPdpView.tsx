@@ -58,7 +58,6 @@ import {
   LINK_ACCENT_CLASS,
   NAV_ITEM_ACTIVE_CLASS,
   NAV_ITEM_CLASS,
-  OVERLINE_CLASS,
   PDP_PRICE_CLASS,
   PDP_TITLE_CLASS,
   SECTION_LEAD_CLASS,
@@ -613,7 +612,7 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
               ) : null}
             </div>
             <aside className="flex h-full flex-col rounded-2xl border border-accent/25 bg-accent-soft p-5 md:p-6">
-              <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
+              <p className={CARD_META_CLASS}>Gói đang chọn</p>
               <h3 className={`mt-1 ${CARD_TITLE_CLASS}`}>{variantTitle(variant, license)}</h3>
               <p className={`mt-1 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
               <dl className="mt-4 grid gap-3">
@@ -946,12 +945,11 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
   );
 }
 
-function WindowsSectionHeading({ kicker, title }: { kicker: string; title: string }) {
+function WindowsSectionHeading({ title }: { kicker?: string; title: string }) {
   return (
     <div className="flex items-start gap-3 border-b border-border pb-3">
       <span className="mt-1 h-6 w-1 shrink-0 rounded-full bg-accent" aria-hidden />
       <div>
-        <p className={`${OVERLINE_CLASS} text-accent`}>{kicker}</p>
         <h2 className={SUBSECTION_TITLE_CLASS}>{title}</h2>
       </div>
     </div>
@@ -960,19 +958,18 @@ function WindowsSectionHeading({ kicker, title }: { kicker: string; title: strin
 
 function WindowsSection({
   id,
-  kicker,
   title,
   children,
 }: {
   id: string;
-  kicker: string;
+  kicker?: string;
   title: string;
   children: ReactNode;
 }) {
   return (
     <section id={id} className="scroll-mt-[9.25rem] py-4">
       <div className="rounded-2xl border border-border bg-white p-5 md:p-6">
-        <WindowsSectionHeading kicker={kicker} title={title} />
+        <WindowsSectionHeading title={title} />
         <div className="mt-5">{children}</div>
       </div>
     </section>

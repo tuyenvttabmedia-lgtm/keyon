@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ShopSidebar } from "./ShopSidebar";
 import { ShopProductCard } from "./ShopProductCard";
 import {
@@ -35,23 +35,32 @@ export function ShopCatalog({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const prices = products.map((p) => p.priceVnd).filter((n) => n > 0);
-  const boundMin = prices.length ? Math.min(...prices) : 0;
-  const boundMax = Math.max(
-    10_000_000,
-    ...prices,
-    1_000_000,
-  );
-
   const [category, setCategory] = useState<ShopCategoryId | "all">(
     isCategory(initialCategory) ? initialCategory : "all",
   );
+  const scopedProducts = useMemo(
+    () => (category === "all" ? products : products.filter((p) => p.categoryId === category)),
+    [products, category],
+  );
+  const prices = scopedProducts.map((p) => p.priceVnd).filter((n) => n > 0);
+  const boundMin = prices.length ? Math.min(...prices) : 0;
+  const boundMax = prices.length ? Math.max(...prices) : 0;
+
   const [brands, setBrands] = useState<string[]>([]);
   const [licenses, setLicenses] = useState<ShopLicenseType[]>([]);
   const [platforms, setPlatforms] = useState<ShopPlatform[]>([]);
-  /** Default: full catalog range — do not hide SKUs under an arbitrary floor. */
+  /** Default: full range of the visible category — do not hide SKUs under an arbitrary floor. */
   const [priceMin, setPriceMin] = useState(boundMin);
   const [priceMax, setPriceMax] = useState(boundMax);
+
+  useEffect(() => {
+    setPriceMin(boundMin);
+    setPriceMax(boundMax);
+  }, [boundMin, boundMax, category]);
+
+  useEffect(() => {
+    if (category === "cloud") setLicenses([]);
+  }, [category]);
   const [sort, setSort] = useState<ShopSort>("newest");
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -211,10 +220,11 @@ export function ShopCatalog({
       }}
       licenseCounts={licenseCounts}
       platformCounts={platformCounts}
+      showLicenseFilter={category !== "cloud"}
       priceMin={priceMin}
       priceMax={priceMax}
       boundMin={boundMin}
-      boundMax={Math.min(boundMax, 10_000_000)}
+      boundMax={boundMax}
       onPriceMin={(n) => {
         setPriceMin(n);
         setPage(1);

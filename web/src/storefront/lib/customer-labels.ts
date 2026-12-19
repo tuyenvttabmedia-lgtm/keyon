@@ -21,6 +21,33 @@ export function receiveFromDeliverable(type: DeliverableType): {
   }
 }
 
+/**
+ * Storefront receive label. Microsoft 365 retail keys are redeemed
+ * on the customer's Microsoft account; the delivered secret stays a key.
+ */
+export function customerReceiveForProduct(
+  type: DeliverableType,
+  productName: string,
+): { kind: ReceiveKind; label: string } {
+  const base = receiveFromDeliverable(type);
+  if (base.kind === "key" && /microsoft\s*365/i.test(productName)) {
+    return { kind: "key", label: "Key · tài khoản Microsoft" };
+  }
+  return base;
+}
+
+export function receiveEmailLabel(kind: ReceiveKind): string {
+  if (kind === "account") return "Email nhận tài khoản";
+  if (kind === "activation") return "Email nhận kích hoạt";
+  return "Email nhận license";
+}
+
+export function receiveHandoffTitle(kind: ReceiveKind): string {
+  if (kind === "account") return "Nhận tài khoản rõ ràng";
+  if (kind === "activation") return "Nhận kích hoạt rõ ràng";
+  return "Nhận key rõ ràng";
+}
+
 export function deliveryPromiseLabel(strategy: FulfillmentStrategy): string {
   switch (strategy) {
     case "INSTANT":

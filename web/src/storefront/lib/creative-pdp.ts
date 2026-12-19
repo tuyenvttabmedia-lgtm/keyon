@@ -122,7 +122,7 @@ export function creativeDetailHtml(input: {
     .join("");
   const useNote = input.managed
     ? `${input.name} được KEYON tiếp nhận theo hình thức tư vấn. Trang này không tạo đơn thanh toán tự phục vụ và không tự động trừ tiền khi hết hạn.`
-    : `${input.name} được thanh toán trên KEYON. License được giao theo hình thức nhận của gói đã chọn.`;
+    : `${input.name} được thanh toán trên KEYON. Thông tin nhận gói được giao theo hình thức ${input.receiveLabel}.`;
   const termNote =
     input.formLabel === "Thuê bao"
       ? "Đây là gói thuê bao. Quyền sử dụng theo thời hạn đã chọn, không phải license mua một lần."
@@ -139,7 +139,7 @@ export function creativeDetailHtml(input: {
 <ul>
 <li>Chuẩn bị ${input.accountLabel} dùng để nhận hoặc kích hoạt sản phẩm.</li>
 <li>Đối chiếu thời hạn, phạm vi sử dụng và nền tảng của đúng gói đã chọn.</li>
-<li>Làm theo hướng dẫn nhận license và kiểm tra trạng thái kích hoạt sau khi đăng nhập.</li>
+<li>Làm theo hướng dẫn nhận ${input.receiveLabel} trên ${input.accountLabel} và kiểm tra trạng thái kích hoạt sau khi đăng nhập.</li>
 </ul>
 `.trim();
 }

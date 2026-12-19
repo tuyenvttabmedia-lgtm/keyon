@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { readSession } from "@/lib/auth";
 import {
+  customerReceiveForProduct,
   deliveryPromiseLabel,
-  receiveFromDeliverable,
 } from "@/storefront/lib/customer-labels";
 import { PdpView } from "@/storefront/components/pdp/PdpView";
 import { SecurityPdpView } from "@/storefront/components/pdp/security/SecurityPdpView";
@@ -32,6 +32,7 @@ import {
   usesCreativePdpTemplate,
 } from "@/storefront/lib/creative-pdp";
 import {
+  backupStorefrontFaqs,
   backupTermLabel,
   buildBackupEditionCompare,
   usesBackupPdpTemplate,
@@ -230,11 +231,13 @@ export default async function ProductPage({
   const cmsSpecsAll = parseSpecRows(product.specs);
   const { general: cmsSpecs, system: cmsSystemSpecs } =
     splitSpecsByGroup(cmsSpecsAll);
-  const cmsFaqs = parseFaqRows(product.faqs);
+  const cmsFaqs = usesBackupPdpTemplate(categoryId)
+    ? backupStorefrontFaqs(parseFaqRows(product.faqs))
+    : parseFaqRows(product.faqs);
   const cmsUsageGuideHtml = product.usageGuideHtml?.trim() ?? "";
 
   const variants: PdpVariantOption[] = variantsRaw.map((v) => {
-    const receive = receiveFromDeliverable(v.deliverableType);
+    const receive = customerReceiveForProduct(v.deliverableType, product.name);
     const compareAtPriceVnd =
       v.compareAtPriceVnd && v.compareAtPriceVnd > v.priceVnd
         ? v.compareAtPriceVnd
@@ -270,8 +273,9 @@ export default async function ProductPage({
   });
 
   const activeVariant = variants.find((v) => v.id === initial.id) ?? variants[0]!;
-  const receive = receiveFromDeliverable(
+  const receive = customerReceiveForProduct(
     variantsRaw.find((v) => v.id === activeVariant.id)!.deliverableType,
+    product.name,
   );
 
   const soldCount = computeSocialSold(product.slug);
@@ -414,9 +418,7 @@ export default async function ProductPage({
         const brandRank = Number(b.brandId === product.brandId) - Number(a.brandId === product.brandId);
         return brandRank || a.name.localeCompare(b.name, "vi");
       });
-    const securityCards = mapProductsToShopCards(securityRelated);
-    const seen = new Set(securityCards.map((item) => item.id));
-    related = [...securityCards, ...related.filter((item) => !seen.has(item.id))].slice(0, 4);
+    related = mapProductsToShopCards(securityRelated).slice(0, 4);
   }
 
   if (usesWindowsPdpTemplate(categoryId)) {

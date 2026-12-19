@@ -1,7 +1,7 @@
 import type { DeliverableType, FulfillmentStrategy, Prisma } from "@prisma/client";
 import {
+  customerReceiveForProduct,
   deliveryPromiseLabel,
-  receiveFromDeliverable,
 } from "@/storefront/lib/customer-labels";
 import {
   discountPercent,
@@ -43,7 +43,7 @@ export function mapProductsToShopCards(
   for (const p of products) {
     const v = p.variants[0];
     if (!v) continue;
-    const r = receiveFromDeliverable(v.deliverableType);
+    const r = customerReceiveForProduct(v.deliverableType, p.name);
     const cat =
       p.categoryKey &&
       (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(p.categoryKey)
