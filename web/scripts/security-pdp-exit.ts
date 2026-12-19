@@ -6,7 +6,6 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   buildSecurityEditionCompare,
-  shortenSecurityOverview,
   splitSecurityDescription,
   usesSecurityPdpTemplate,
 } from "../src/storefront/lib/security-pdp";
@@ -147,11 +146,16 @@ if (
   pass("13", "overview and feature headings are not repeated");
 }
 
-const overview = shortenSecurityOverview("<p>Mở đầu</p><p>Đoạn sau</p>");
-if (overview.previewHtml === "<p>Mở đầu</p>" && overview.restHtml.includes("Đoạn sau")) {
-  pass("15", "overview preview keeps the opening paragraph");
+if (
+  view.includes("aspect-square") &&
+  !view.includes("items-stretch") &&
+  !view.includes("lg:flex-1") &&
+  view.includes("data.faqs.slice(0, 10)") &&
+  !view.includes("shortenSecurityOverview")
+) {
+  pass("15", "hero image stays square, columns are not stretched, FAQ shows 10 items");
 } else {
-  fail("15", "overview preview");
+  fail("15", "hero, overview, or FAQ layout drifted");
 }
 
 const split = splitSecurityDescription(

@@ -27,7 +27,6 @@ import {
   parseSecurityGuideSteps,
   securityLicenseDisplay,
   securitySeatSortValue,
-  shortenSecurityOverview,
   splitSecurityDescription,
 } from "@/storefront/lib/security-pdp";
 import {
@@ -53,7 +52,6 @@ import {
   LINK_ACCENT_CLASS,
   NAV_ITEM_ACTIVE_CLASS,
   NAV_ITEM_CLASS,
-  OVERLINE_CLASS,
   PDP_TITLE_CLASS,
   SECTION_LEAD_CLASS,
   SUBSECTION_TITLE_CLASS,
@@ -198,14 +196,8 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
     () => (hasHtmlContent(data.usageGuideHtml) ? parseSecurityGuideSteps(data.usageGuideHtml) : []),
     [data.usageGuideHtml],
   );
-  const descriptionParts = useMemo(() => {
-    const split = splitSecurityDescription(data.description);
-    const overview = shortenSecurityOverview(split.leadHtml);
-    return {
-      leadHtml: overview.previewHtml,
-      detailHtml: `${overview.restHtml}${split.detailHtml}`,
-    };
-  }, [data.description]);
+  const descriptionParts = useMemo(() => splitSecurityDescription(data.description), [data.description]);
+  const faqItems = data.faqs.slice(0, 10);
   const systemRows = data.systemSpecs;
   const systemFromCms = useMemo(
     () =>
@@ -247,7 +239,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
     },
     { id: "kich-hoat", label: "Hướng dẫn", show: true },
     { id: "mo-ta", label: "Mô tả", show: Boolean(descriptionParts.detailHtml) },
-    { id: "faq", label: "FAQ", show: data.faqs.length > 0 },
+    { id: "faq", label: "FAQ", show: faqItems.length > 0 },
   ].filter((item) => item.show);
 
   useEffect(() => {
@@ -344,7 +336,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
           <span className={BREADCRUMB_CURRENT_CLASS}>{data.name}</span>
         </nav>
 
-        <section className="grid items-stretch gap-8 pb-8 lg:grid-cols-2 lg:gap-10">
+        <section className="grid items-start gap-8 pb-8 lg:grid-cols-2 lg:gap-10">
           <SecurityGallery
             name={data.name}
             brandName={data.brandName}
@@ -357,13 +349,23 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
           />
 
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <p className={`${OVERLINE_CLASS} text-accent`}>{data.categoryLabel}</p>
-              <span className={`rounded-full bg-accent-soft px-2.5 py-1 ${BADGE_CLASS} text-accent`}>
-                Bản quyền chính hãng
-              </span>
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+              <h1 className={`min-w-0 flex-1 ${PDP_TITLE_CLASS}`}>{data.name}</h1>
+              <div className="shrink-0 text-right">
+                <div className="flex flex-wrap items-baseline justify-end gap-2">
+                  <p className={SUMMARY_TOTAL_CLASS}>{formatVnd(variant.priceVnd * qty)}</p>
+                  {compare && compare > variant.priceVnd ? (
+                    <p className={COMPARE_PRICE_CLASS}>{formatVnd(compare * qty)}</p>
+                  ) : null}
+                </div>
+                <p className={`mt-0.5 ${CARD_META_CLASS}`}>Đã bao gồm VAT</p>
+                {discount ? (
+                  <span className={`mt-1 inline-flex rounded-md bg-accent-soft px-2 py-0.5 ${BADGE_CLASS} text-accent`}>
+                    Tiết kiệm {discount}%
+                  </span>
+                ) : null}
+              </div>
             </div>
-            <h1 className={`mt-3 ${PDP_TITLE_CLASS}`}>{data.name}</h1>
             {data.shortDescription ? (
               <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>{data.shortDescription}</p>
             ) : null}
@@ -379,19 +381,6 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 ))}
               </ul>
             ) : null}
-
-            <div className="mt-5 flex flex-wrap items-end gap-3">
-              <p className={SUMMARY_TOTAL_CLASS}>{formatVnd(variant.priceVnd * qty)}</p>
-              {compare && compare > variant.priceVnd ? (
-                <p className={`pb-1 ${COMPARE_PRICE_CLASS}`}>{formatVnd(compare * qty)}</p>
-              ) : null}
-              {discount ? (
-                <span className={`mb-1 rounded-md bg-accent-soft px-2 py-0.5 ${BADGE_CLASS} text-accent`}>
-                  Tiết kiệm {discount}%
-                </span>
-              ) : null}
-            </div>
-            <p className={`mt-1 ${CARD_META_CLASS}`}>Đã bao gồm VAT</p>
 
             <fieldset className="mt-5">
               <legend className={FORM_LABEL_CLASS}>Chọn gói license</legend>
@@ -545,9 +534,9 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
         {descriptionParts.leadHtml || data.shortDescription ? (
           <section
             id="tong-quan"
-            className="scroll-mt-[9.25rem] grid items-stretch gap-6 py-8 lg:grid-cols-2"
+            className="scroll-mt-[9.25rem] grid items-start gap-6 py-8 lg:grid-cols-2"
           >
-            <div className="flex flex-col">
+            <div>
               <h2 className={SUBSECTION_TITLE_CLASS}>Tổng quan sản phẩm</h2>
               {descriptionParts.leadHtml ? (
                 <StaticPageHtml
@@ -563,7 +552,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 </a>
               ) : null}
             </div>
-            <aside className="flex h-full flex-col rounded-2xl border border-accent/25 bg-accent-soft p-5">
+            <aside className="rounded-2xl border border-accent/25 bg-accent-soft p-5">
               <h3 className={CARD_TITLE_CLASS}>Gói đang chọn</h3>
               <p className={`mt-2 ${BODY_CLASS}`}>{planTitle(variant, license)}</p>
               <p className={`mt-1 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
@@ -810,12 +799,17 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
           </section>
         ) : null}
 
-        {data.faqs.length ? (
+        {faqItems.length ? (
           <section id="faq" className="scroll-mt-[9.25rem] py-8">
             <h2 className={SUBSECTION_TITLE_CLASS}>Câu hỏi thường gặp</h2>
             <div className="mt-4">
-              <FaqAccordion items={data.faqs} />
+              <FaqAccordion items={faqItems} />
             </div>
+            {data.faqs.length > faqItems.length ? (
+              <Link href="/faq" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+                Xem tất cả câu hỏi
+              </Link>
+            ) : null}
           </section>
         ) : null}
 
@@ -972,8 +966,8 @@ function SecurityGallery({
   discount?: number;
 }) {
   return (
-    <div className="flex h-full flex-col">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-[radial-gradient(ellipse_at_center,#e7f8f7_0%,#f7fbfc_62%,#ffffff_100%)] lg:aspect-auto lg:min-h-[360px] lg:flex-1">
+    <div className="flex flex-col">
+      <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-[radial-gradient(ellipse_at_center,#e7f8f7_0%,#f7fbfc_62%,#ffffff_100%)]">
         {activeImage ? (
           <Image
             src={activeImage}
