@@ -10,6 +10,7 @@ import {
   isWindowsSystemSpecLabel,
   usesWindowsPdpTemplate,
   windowsEditionFamily,
+  windowsFeatureFitsChannel,
 } from "../src/storefront/lib/windows-pdp";
 
 const root = path.join(__dirname, "..");
@@ -192,7 +193,9 @@ if (
   isWindowsSystemSpecLabel("CPU tối thiểu") &&
   isWindowsSystemSpecLabel("TPM") &&
   !isWindowsSystemSpecLabel("Khu vực") &&
-  view.includes("license.channelLabel, license.termLabel, license.seats")
+  view.includes("license.channelLabel, license.termLabel, license.seats") &&
+  !windowsFeatureFitsChannel("License Retail – thời hạn vĩnh viễn", "OEM") &&
+  windowsFeatureFitsChannel("License Retail – thời hạn vĩnh viễn", "Retail")
 ) {
   pass("15", "system requirement rows stay out of the license table and buy-box chips follow the selected license");
 } else {

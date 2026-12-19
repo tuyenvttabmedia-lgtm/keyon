@@ -26,7 +26,7 @@ import {
   parseSecurityGuideSteps,
   splitSecurityDescription,
 } from "@/storefront/lib/security-pdp";
-import { isWindowsSystemSpecLabel, windowsSeatLabel } from "@/storefront/lib/windows-pdp";
+import { isWindowsSystemSpecLabel, windowsFeatureFitsChannel, windowsSeatLabel } from "@/storefront/lib/windows-pdp";
 import { buildPdpQuoteHref, resolvePdpCta } from "@/storefront/lib/pdp-cta";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
 import {
@@ -208,7 +208,10 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
   );
   const related = data.related.slice(0, 4);
   const relatedAllWindows = related.length > 0 && related.every((item) => item.categoryId === "windows");
-  const overviewPoints = data.features.slice(0, 6);
+  const visibleFeatures = data.features.filter((feature) =>
+    windowsFeatureFitsChannel(feature, license.channelLabel),
+  );
+  const overviewPoints = visibleFeatures.slice(0, 6);
 
   const sections = [
     {
@@ -216,7 +219,7 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
       label: "Tổng quan",
       show: Boolean(descriptionParts.leadHtml) || Boolean(data.shortDescription),
     },
-    { id: "tinh-nang", label: "Tính năng", show: data.features.length > 0 },
+    { id: "tinh-nang", label: "Tính năng", show: visibleFeatures.length > 0 },
     { id: "so-sanh", label: "So sánh phiên bản", show: Boolean(data.windowsCompare) },
     { id: "thong-so", label: "Thông số", show: specRows.length > 0 },
     {
@@ -574,11 +577,11 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
           </section>
         ) : null}
 
-        {data.features.length ? (
+        {visibleFeatures.length ? (
           <section id="tinh-nang" className="scroll-mt-[9.25rem] py-8">
             <h2 className={SUBSECTION_TITLE_CLASS}>Tính năng nổi bật</h2>
             <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {data.features.map((feature) => (
+              {visibleFeatures.map((feature) => (
                 <li key={feature} className={`rounded-2xl border border-border bg-white p-4 ${ELEVATION_HAIRLINE}`}>
                   <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
                     <Check className="h-4 w-4" aria-hidden />

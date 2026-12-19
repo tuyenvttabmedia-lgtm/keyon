@@ -56,6 +56,16 @@ export function windowsEditionRank(name: string): number {
   return 9;
 }
 
+/** Hide a product feature that names the other license channel of the selected plan. */
+export function windowsFeatureFitsChannel(feature: string, channelLabel: string | null | undefined): boolean {
+  const channel = (channelLabel ?? "").trim().toLowerCase();
+  if (!channel) return true;
+  const text = feature.toLowerCase();
+  if (channel === "oem" && /\bretail\b/.test(text)) return false;
+  if (channel === "retail" && /\boem\b/.test(text)) return false;
+  return true;
+}
+
 export function isWindowsSystemSpecLabel(label: string): boolean {
   return /^(kiến trúc|cpu|ram|dung lượng|firmware|tpm|gpu|màn hình|internet|ổ đĩa|bộ xử lý|bộ nhớ|card đồ họa)\b/i.test(
     label.trim(),
