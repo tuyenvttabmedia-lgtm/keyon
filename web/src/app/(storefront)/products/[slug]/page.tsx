@@ -8,11 +8,17 @@ import {
 } from "@/storefront/lib/customer-labels";
 import { PdpView } from "@/storefront/components/pdp/PdpView";
 import { SecurityPdpView } from "@/storefront/components/pdp/security/SecurityPdpView";
+import { WindowsPdpView } from "@/storefront/components/pdp/windows/WindowsPdpView";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
 import {
   buildSecurityEditionCompare,
   usesSecurityPdpTemplate,
 } from "@/storefront/lib/security-pdp";
+import {
+  buildWindowsEditionCompare,
+  usesWindowsPdpTemplate,
+  windowsEditionFamily,
+} from "@/storefront/lib/windows-pdp";
 import { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import {
   computeSocialRating,
@@ -391,6 +397,36 @@ export default async function ProductPage({
     related = [...securityCards, ...related.filter((item) => !seen.has(item.id))].slice(0, 4);
   }
 
+  if (usesWindowsPdpTemplate(categoryId)) {
+    const windowsPool = await prisma.product.findMany({
+      where: {
+        active: true,
+        id: { not: product.id },
+        OR: [{ categoryKey: "windows" }, { categoryKey: null }],
+      },
+      include: {
+        brand: true,
+        variants: {
+          where: { active: true },
+          orderBy: { priceVnd: "asc" },
+          take: 1,
+        },
+      },
+    });
+    const windowsRelated = windowsPool
+      .filter((item) => {
+        const cat =
+          item.categoryKey &&
+          (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
+            ? item.categoryKey
+            : inferCategory(item.brand.name, item.name);
+        return cat === "windows";
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+    const windowsCards = mapProductsToShopCards(windowsRelated);
+    if (windowsCards.length) related = windowsCards.slice(0, 4);
+  }
+
   const offeringProfile = parseOfferingProfile(product.offeringProfile);
   const initialDbVariant = variantsRaw.find((v) => v.id === activeVariant.id)!;
   const pdpMode = resolvePdpMode({
@@ -517,6 +553,78 @@ export default async function ProductPage({
     data.securityCompare = buildSecurityEditionCompare(product.slug, editions);
   }
 
+  if (usesWindowsPdpTemplate(categoryId)) {
+    const editionPool = await prisma.product.findMany({
+      where: {
+        active: true,
+        OR: [{ categoryKey: "windows" }, { categoryKey: null }],
+      },
+      include: {
+        brand: true,
+        variants: {
+          where: { active: true },
+          orderBy: { priceVnd: "asc" },
+          take: 1,
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+    const family = windowsEditionFamily(product.name);
+    const editions = editionPool
+      .filter((item) => {
+        const cat =
+          item.categoryKey &&
+          (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
+            ? item.categoryKey
+            : inferCategory(item.brand.name, item.name);
+        return (
+          cat === "windows" &&
+          item.variants[0] &&
+          windowsEditionFamily(item.name) === family
+        );
+      })
+      .map((item) => {
+        const cheapest = item.variants[0]!;
+        const presented = resolveLicensePresentation({
+          product: {
+            licenseChannelDefault: item.licenseChannelDefault,
+            licenseTermDefault: item.licenseTermDefault,
+            seatsDefault: item.seatsDefault,
+            activationMethodDefault: item.activationMethodDefault,
+            platforms: item.platforms,
+            language: item.language,
+            transferPolicy: item.transferPolicy,
+            upgradePolicy: item.upgradePolicy,
+            accountRequired: item.accountRequired,
+          },
+          variant: {
+            licenseChannel: cheapest.licenseChannel,
+            licenseTerm: cheapest.licenseTerm,
+            seatsLabel: cheapest.seatsLabel,
+            regionCode: cheapest.regionCode,
+            activationMethod: cheapest.activationMethod,
+          },
+        });
+        const specs = splitSpecsByGroup(parseSpecRows(item.specs)).general.map((row) => ({
+          label: row.label,
+          value: row.value,
+        }));
+        return {
+          slug: item.slug,
+          name: item.name,
+          features: parseStringList(item.features),
+          specs,
+          priceFromVnd: cheapest.priceVnd,
+          termLabel: presented.termLabel,
+          seatsLabel: presented.seats,
+          platformsLabel: presented.platformLabels.length
+            ? presented.platformLabels.join(", ")
+            : null,
+        };
+      });
+    data.windowsCompare = buildWindowsEditionCompare(product.slug, editions);
+  }
+
   // E4 / OD9: availability from dedicated resolver — not canBuy alone.
   // Multi-variant: server Offer = initial/default selected variant only
   // (URL ?variant= or catalog default). Client plan switches do not rewrite JSON-LD.
@@ -593,6 +701,8 @@ export default async function ProductPage({
       ) : null}
       {usesSecurityPdpTemplate(categoryId) ? (
         <SecurityPdpView data={data} />
+      ) : usesWindowsPdpTemplate(categoryId) ? (
+        <WindowsPdpView data={data} />
       ) : (
         <PdpView data={data} />
       )}

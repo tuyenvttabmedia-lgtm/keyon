@@ -82,6 +82,8 @@ export type PdpProductData = {
   loggedIn: boolean;
   /** Same-brand security editions for the comparison table. Omitted outside the security template. */
   securityCompare?: SecurityEditionCompare | null;
+  /** Windows desktop or Server editions for the OS comparison table. */
+  windowsCompare?: SecurityEditionCompare | null;
 };
 
 export type SecurityEditionCompare = {
