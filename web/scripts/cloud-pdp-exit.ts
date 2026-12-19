@@ -296,6 +296,16 @@ if (
   view.includes("lg:items-stretch") &&
   view.includes("heroFacts") &&
   view.includes("cloudPlanScope") &&
+  !view.includes("OVERLINE_CLASS") &&
+  !view.includes('id="workload"') &&
+  !view.includes("Phù hợp với nhiều nhu cầu triển khai") &&
+  !view.includes("lg:grid-cols-[1.15fr_0.85fr]") &&
+  view.indexOf('id="goi"') < view.indexOf('id="so-sanh"') &&
+  view.indexOf('id="so-sanh"') < view.indexOf('id="pham-vi"') &&
+  view.indexOf('id="pham-vi"') < view.indexOf('id="ha-tang"') &&
+  view.indexOf('id="ha-tang"') < view.indexOf('id="mo-ta"') &&
+  view.indexOf('id="mo-ta"') < view.indexOf('id="kich-hoat"') &&
+  view.indexOf('id="kich-hoat"') < view.indexOf('id="faq"') &&
   !view.includes("minmax(220px,0.82fr)") &&
   view.includes("HERO_TITLE_CLASS") &&
   view.includes("const faqItems = data.faqs") &&

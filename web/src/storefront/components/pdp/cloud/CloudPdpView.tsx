@@ -70,7 +70,6 @@ import {
   HERO_TITLE_CLASS,
   INPUT_TEXT_CLASS,
   LINK_ACCENT_CLASS,
-  OVERLINE_CLASS,
   PAGE_LEAD_CLASS,
   PDP_PRICE_CLASS,
   SECTION_LEAD_CLASS,
@@ -419,7 +418,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
           <div className="grid items-start gap-6 pb-6 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] lg:items-stretch">
             <div className="flex min-w-0 flex-col">
-              <p className={`inline-flex w-fit rounded-full bg-accent/20 px-3 py-1 ${OVERLINE_CLASS} text-accent`}>
+              <p className={`inline-flex w-fit rounded-full bg-accent/20 px-3 py-1 ${BADGE_CLASS} text-accent`}>
                 {data.categoryLabel}
               </p>
               <h1 className={`mt-3 ${HERO_TITLE_CLASS} !text-white`}>{data.name}</h1>
@@ -443,7 +442,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
               ) : null}
               {heroFacts.length ? (
                 <div className="mt-5 hidden rounded-2xl border border-white/10 bg-white/5 p-4 lg:block">
-                  <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
+                  <p className={`${CARD_META_CLASS} !text-white/60`}>Gói đang chọn</p>
                   <p className={`mt-1 ${CARD_TITLE_CLASS} !text-white`}>
                     {planName}
                     {termLabel ? ` · ${termLabel}` : ""}
@@ -507,8 +506,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
               <div className="p-4">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
-                    <p className={`${OVERLINE_CLASS} text-accent`}>Cấu hình gói</p>
-                    <h2 className={`mt-0.5 ${SUBSECTION_TITLE_CLASS}`}>Chọn gói {data.name}</h2>
+                    <h2 className={SUBSECTION_TITLE_CLASS}>Chọn gói {data.name}</h2>
                   </div>
                   <p className={CARD_META_CLASS}>{planName}{termLabel ? ` · ${termLabel}` : ""}</p>
                 </div>
@@ -726,58 +724,12 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
       <div className="home-container py-8 md:py-10">
         {groups.length ? (
-          <section id="workload" className="scroll-mt-28">
+          <section id="goi" className="scroll-mt-28">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className={`${OVERLINE_CLASS} text-accent`}>Nhu cầu triển khai</p>
-                <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>Phù hợp với nhiều nhu cầu triển khai</h2>
+                <h2 className={SECTION_TITLE_CLASS}>Chọn gói {data.name}</h2>
                 <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
-                  Mỗi gói ghi workload phù hợp trên catalog. Chọn gói để xem cấu hình tương ứng.
-                </p>
-              </div>
-              <Link href={quoteHref} className={LINK_ACCENT_CLASS}>
-                Liên hệ tư vấn →
-              </Link>
-            </div>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {groups.map((group) => {
-                const shown = group.items.find((item) => item.licenseTerm === variant.licenseTerm) ?? group.monthly;
-                const selected = group.items.some((item) => item.id === variant.id);
-                return (
-                  <button
-                    key={group.key}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      choosePlan(group.key);
-                      document.getElementById("cau-hinh")?.scrollIntoView({ block: "start" });
-                    }}
-                    className={`rounded-2xl border p-4 text-left ${TRANSITION_PANEL} ${HOVER_LIFT_CARD} ${
-                      selected ? "border-accent bg-accent-soft" : `border-border bg-white ${ELEVATION_HAIRLINE}`
-                    }`}
-                  >
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                      <Server className="h-4 w-4" aria-hidden />
-                    </span>
-                    <span className={`mt-3 block ${CARD_TITLE_CLASS}`}>{group.key}</span>
-                    <span className={`mt-1 block ${BODY_MUTED_CLASS}`}>
-                      {shown.planFit?.trim() || cloudPlanScope(shown.planSpecs)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        {groups.length ? (
-          <section id="goi" className="mt-10 scroll-mt-28">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang bán</p>
-                <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>Chọn gói {data.name}</h2>
-                <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
-                  Giá và cấu hình theo thời hạn đang chọn. Thông số lấy từ catalog của từng gói.
+                  Giá, cấu hình và nhu cầu phù hợp theo thời hạn đang chọn. Thông số lấy từ catalog của từng gói.
                 </p>
               </div>
               <a href="#so-sanh" className={LINK_ACCENT_CLASS}>
@@ -810,7 +762,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   >
                     <span className={SUBSECTION_TITLE_CLASS}>{group.key}</span>
                     {shown.planFit ? (
-                      <span className={`mt-1 line-clamp-2 ${BODY_MUTED_CLASS}`}>{shown.planFit}</span>
+                      <span className={`mt-1 ${BODY_MUTED_CLASS}`}>{shown.planFit}</span>
                     ) : null}
                     <span className="mt-3 block">
                       {rows.map((row) => (
@@ -820,7 +772,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                         </span>
                       ))}
                     </span>
-                    <span className={`mt-3 ${CARD_PRICE_CLASS}`}>
+                    <span className={`mt-auto pt-3 ${CARD_PRICE_CLASS}`}>
                       {formatVnd(shown.priceVnd)}
                       <span className={`ml-1 ${CARD_META_CLASS}`}>
                         {cloudPriceCycle(shown.licenseTerm) || cloudTermLabel(shown.licenseTerm)}
@@ -836,12 +788,44 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
           </section>
         ) : null}
 
+        {planCompare ? (
+          <section id="so-sanh" className="mt-10 scroll-mt-28">
+            <h2 className={SECTION_TITLE_CLASS}>So sánh gói {data.name}</h2>
+            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
+              Giá, CPU, RAM, storage, băng thông và thông tin dịch vụ theo catalog của từng gói.
+            </p>
+            <CompareTable compare={planCompare} priceLabels={["Giá"]} />
+          </section>
+        ) : (
+          <div id="so-sanh" />
+        )}
+
+        {specRows.length ? (
+          <section id="pham-vi" className="mt-10 scroll-mt-28">
+            <h2 className={SECTION_TITLE_CLASS}>
+              Phạm vi {planName}
+              {termLabel ? ` · ${termLabel}` : ""}
+            </h2>
+            <div className="mt-5 overflow-hidden rounded-2xl border border-border">
+              <table className="w-full border-collapse">
+                <tbody>
+                  {specRows.map((row, index) => (
+                    <tr key={row.label} className={index % 2 === 0 ? "bg-white" : "bg-surface"}>
+                      <th className={`w-[38%] px-4 py-3 text-left ${TABLE_CELL_CLASS} font-semibold`}>{row.label}</th>
+                      <td className={`px-4 py-3 ${TABLE_CELL_CLASS}`}>{row.value}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
+
         {data.cloudCompare ? (
           <section id="dong-san-pham" className="mt-10 scroll-mt-28">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className={`${OVERLINE_CLASS} text-accent`}>Dòng sản phẩm</p>
-                <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>So sánh các dòng {data.categoryLabel}</h2>
+                <h2 className={SECTION_TITLE_CLASS}>So sánh các dòng {data.categoryLabel}</h2>
                 <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
                   Cấu hình và giá lấy từ gói thấp nhất đang bán của từng sản phẩm.
                 </p>
@@ -884,8 +868,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
         <section id="ha-tang" className="mt-10 grid scroll-mt-28 gap-8 border-t border-border pt-8 lg:grid-cols-2">
           <div>
-            <p className={`${OVERLINE_CLASS} text-accent`}>Hạ tầng</p>
-            <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>Những gì gói này cung cấp</h2>
+            <h2 className={SECTION_TITLE_CLASS}>Những gì gói này cung cấp</h2>
             <ul className="mt-5 grid gap-4">
               {(visibleFeatures.length ? visibleFeatures.slice(0, 4) : heroPoints).map((feature) => (
                 <li key={feature.title} className="flex items-start gap-3">
@@ -901,8 +884,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             </ul>
           </div>
           <div>
-            <p className={`${OVERLINE_CLASS} text-accent`}>Triển khai</p>
-            <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>Mô hình nhận máy</h2>
+            <h2 className={SECTION_TITLE_CLASS}>Mô hình nhận máy</h2>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
               Đơn đi từ thanh toán trên KEYON đến lúc KEYON xử lý và gửi thông tin truy cập.
             </p>
@@ -951,37 +933,83 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
       </section>
 
       <div className="home-container py-8 md:py-10">
-        <section className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-          <div id="kich-hoat" className="scroll-mt-28">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Bắt đầu</p>
-            <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>Quy trình triển khai</h2>
-            <ol className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {stepCards.map((step) => (
-                <li key={step.n} className={`rounded-2xl border border-border bg-white p-3 ${ELEVATION_HAIRLINE}`}>
-                  <p className={`${OVERLINE_CLASS} text-accent`}>{step.n}</p>
-                  <p className={`mt-1 ${CARD_TITLE_CLASS}`}>{step.title}</p>
-                  <p className={`mt-1 ${BODY_MUTED_CLASS}`}>{step.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-          {faqItems.length ? (
-            <div id="faq" className="scroll-mt-28">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <p className={`${OVERLINE_CLASS} text-accent`}>Hỏi đáp</p>
-                  <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>Câu hỏi thường gặp</h2>
-                </div>
-                <Link href="/faq" className={LINK_ACCENT_CLASS}>
-                  Xem tất cả FAQ →
-                </Link>
+        {descriptionParts.leadHtml || detailHtml || hasHtmlContent(guideHtml) ? (
+          <section id="mo-ta" className="scroll-mt-28">
+            <h2 className={SECTION_TITLE_CLASS}>Mô tả chi tiết</h2>
+            {descriptionParts.leadHtml ? (
+              <div className="mt-4">
+                <StaticPageHtml
+                  body={demoteSecurityCmsHeadings(descriptionParts.leadHtml)}
+                  className="security-pdp-prose blog-prose pdp-prose max-w-none"
+                />
               </div>
-              <div className="mt-5">
-                <FaqAccordion items={faqItems} />
+            ) : null}
+            {detailHtml ? (
+              <div className="mt-4">
+                <StaticPageHtml
+                  body={demoteSecurityCmsHeadings(detailHtml)}
+                  className="security-pdp-prose blog-prose pdp-prose max-w-none"
+                />
               </div>
-            </div>
-          ) : null}
+            ) : null}
+            {hasHtmlContent(guideHtml) ? (
+              <div className="mt-4">
+                <StaticPageHtml
+                  body={demoteSecurityCmsHeadings(guideHtml)}
+                  className="security-pdp-prose blog-prose pdp-prose max-w-none"
+                />
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
+        {systemRows.length || systemFromCms ? (
+          <section id="yeu-cau" className="mt-10 scroll-mt-28">
+            <h2 className={SECTION_TITLE_CLASS}>Yêu cầu hệ thống</h2>
+            {systemRows.length ? (
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {systemRows.map((row) => (
+                  <li key={row.label} className="rounded-2xl border border-border bg-surface px-4 py-3">
+                    <p className={CARD_TITLE_CLASS}>{row.label}</p>
+                    <p className={`mt-1 ${BODY_MUTED_CLASS}`}>{row.value}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {systemFromCms ? (
+              <div className="mt-4">
+                <StaticPageHtml body={systemFromCms} className="security-pdp-prose blog-prose pdp-prose max-w-none" />
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
+        <section id="kich-hoat" className="mt-10 scroll-mt-28">
+          <h2 className={SECTION_TITLE_CLASS}>Quy trình triển khai</h2>
+          <ol className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {stepCards.map((step) => (
+              <li key={step.n} className={`rounded-2xl border border-border bg-white p-4 ${ELEVATION_HAIRLINE}`}>
+                <p className={`${BADGE_CLASS} text-accent`}>{step.n}</p>
+                <p className={`mt-1 ${CARD_TITLE_CLASS}`}>{step.title}</p>
+                <p className={`mt-1 ${BODY_MUTED_CLASS}`}>{step.body}</p>
+              </li>
+            ))}
+          </ol>
         </section>
+
+        {faqItems.length ? (
+          <section id="faq" className="mt-10 scroll-mt-28">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h2 className={SECTION_TITLE_CLASS}>Câu hỏi thường gặp</h2>
+              <Link href="/faq" className={LINK_ACCENT_CLASS}>
+                Xem tất cả FAQ →
+              </Link>
+            </div>
+            <div className="mt-5">
+              <FaqAccordion items={faqItems} />
+            </div>
+          </section>
+        ) : null}
 
         {related.length ? (
           <section className="mt-10">
@@ -1015,100 +1043,12 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             </div>
           </section>
         ) : null}
-
-        {planCompare ? (
-          <section id="so-sanh" className="mt-10 scroll-mt-28">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Chi tiết gói</p>
-            <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>So sánh gói {data.name}</h2>
-            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-              Giá, CPU, RAM, storage, băng thông và thông tin dịch vụ theo catalog của từng gói.
-            </p>
-            <CompareTable compare={planCompare} priceLabels={["Giá"]} />
-          </section>
-        ) : (
-          <div id="so-sanh" />
-        )}
-
-        {specRows.length ? (
-          <section id="pham-vi" className="mt-10 scroll-mt-28">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
-            <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>
-              Phạm vi {planName}
-              {termLabel ? ` · ${termLabel}` : ""}
-            </h2>
-            <div className="mt-5 overflow-hidden rounded-2xl border border-border">
-              <table className="w-full border-collapse">
-                <tbody>
-                  {specRows.map((row, index) => (
-                    <tr key={row.label} className={index % 2 === 0 ? "bg-white" : "bg-surface"}>
-                      <th className={`w-[38%] px-4 py-3 text-left ${TABLE_CELL_CLASS} font-semibold`}>{row.label}</th>
-                      <td className={`px-4 py-3 ${TABLE_CELL_CLASS}`}>{row.value}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ) : null}
-
-        {systemRows.length || systemFromCms ? (
-          <section id="yeu-cau" className="mt-10 scroll-mt-28">
-            <h2 className={SECTION_TITLE_CLASS}>Yêu cầu hệ thống</h2>
-            {systemRows.length ? (
-              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-                {systemRows.map((row) => (
-                  <li key={row.label} className="rounded-2xl border border-border bg-surface px-4 py-3">
-                    <p className={CARD_TITLE_CLASS}>{row.label}</p>
-                    <p className={`mt-1 ${BODY_MUTED_CLASS}`}>{row.value}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {systemFromCms ? (
-              <div className="mt-4">
-                <StaticPageHtml body={systemFromCms} className="security-pdp-prose blog-prose pdp-prose max-w-none" />
-              </div>
-            ) : null}
-          </section>
-        ) : null}
-
-        {descriptionParts.leadHtml || detailHtml || hasHtmlContent(guideHtml) ? (
-          <section id="mo-ta" className="mt-10 scroll-mt-28">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Nội dung</p>
-            <h2 className={`mt-1 ${SECTION_TITLE_CLASS}`}>Mô tả chi tiết</h2>
-            {descriptionParts.leadHtml ? (
-              <div className="mt-4">
-                <StaticPageHtml
-                  body={demoteSecurityCmsHeadings(descriptionParts.leadHtml)}
-                  className="security-pdp-prose blog-prose pdp-prose max-w-none"
-                />
-              </div>
-            ) : null}
-            {detailHtml ? (
-              <div className="mt-4">
-                <StaticPageHtml
-                  body={demoteSecurityCmsHeadings(detailHtml)}
-                  className="security-pdp-prose blog-prose pdp-prose max-w-none"
-                />
-              </div>
-            ) : null}
-            {hasHtmlContent(guideHtml) ? (
-              <div className="mt-4">
-                <StaticPageHtml
-                  body={demoteSecurityCmsHeadings(guideHtml)}
-                  className="security-pdp-prose blog-prose pdp-prose max-w-none"
-                />
-              </div>
-            ) : null}
-          </section>
-        ) : null}
       </div>
 
       <section className="bg-navy text-white">
         <div className="home-container flex flex-col gap-4 py-8 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className={`${OVERLINE_CLASS} text-accent`}>Tư vấn cấu hình</p>
-            <h2 className={`mt-1 ${SUBSECTION_TITLE_CLASS} !text-white`}>Cần chọn gói {data.categoryLabel} phù hợp?</h2>
+            <h2 className={`${SUBSECTION_TITLE_CLASS} !text-white`}>Cần chọn gói {data.categoryLabel} phù hợp?</h2>
             <p className={`mt-2 ${BODY_CLASS} !text-white/80`}>
               KEYON hỗ trợ đối chiếu CPU, RAM, storage và thời hạn trước khi bạn đăng ký.
             </p>
