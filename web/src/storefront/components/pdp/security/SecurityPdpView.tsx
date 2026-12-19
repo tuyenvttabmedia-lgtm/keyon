@@ -329,7 +329,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
 
   return (
     <div
-      className="bg-white pb-28 md:pb-12"
+      className="bg-white"
       data-pdp-template="security"
       data-pdp-cta={cta.primaryKind}
     >
