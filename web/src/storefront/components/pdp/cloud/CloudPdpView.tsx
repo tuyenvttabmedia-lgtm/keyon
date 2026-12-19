@@ -402,8 +402,8 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
               </div>
             </div>
 
-            <div className="min-w-0">
-              <div className="relative mx-auto aspect-square w-full max-w-[420px] overflow-hidden rounded-2xl border border-white/10 bg-white/5 xl:max-w-none">
+            <div className="flex min-w-0 flex-col justify-center xl:min-h-[520px]">
+              <div className="relative mx-auto aspect-square w-full max-w-[460px] overflow-hidden rounded-2xl border border-white/10 bg-white xl:max-w-none">
                 {activeImage ? (
                   <Image
                     src={activeImage}
@@ -451,7 +451,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                       key={tab.slug}
                       href={tab.href}
                       aria-current={tab.featured ? "page" : undefined}
-                      className={`rounded-xl px-2 py-2.5 text-center ${tab.featured ? `${TAB_ACTIVE_CLASS} bg-accent !text-white` : `${TAB_CLASS} hover:bg-white hover:text-navy`}`}
+                      className={`flex min-h-12 items-center justify-center rounded-xl px-2 py-2 text-center leading-tight ${tab.featured ? `${TAB_ACTIVE_CLASS} bg-accent !text-white` : `${TAB_CLASS} hover:bg-white hover:text-navy`}`}
                     >
                       {tab.name}
                     </Link>
@@ -461,11 +461,9 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
               <div className="p-4 sm:p-5">
                 <p className={`${OVERLINE_CLASS} text-accent`}>Cấu hình gói</p>
                 <h2 className={`mt-1 ${SUBSECTION_TITLE_CLASS}`}>Tùy chọn {data.name}</h2>
-                <p className={`mt-2 ${BODY_MUTED_CLASS}`}>
-                  CPU, RAM, storage và hệ điều hành đi theo gói đã chọn. Trang này chỉ hiện các gói đang bán.
-                </p>
+                <p className={`mt-1 ${BODY_MUTED_CLASS}`}>Thông số đi theo gói đang bán.</p>
 
-                <label className={`mt-4 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-plan">
+                <label className={`mt-3 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-plan">
                   Gói
                 </label>
                 <select
@@ -482,17 +480,17 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   ))}
                 </select>
 
-                <dl className="mt-4 grid grid-cols-2 gap-2">
+                <dl className="mt-3 grid grid-cols-2 gap-2">
                   {specFields.map((row) => (
-                    <div key={row.label} className="rounded-xl border border-border bg-surface px-3 py-2.5">
+                    <div key={row.label} className="rounded-xl border border-border bg-surface px-3 py-2">
                       <dt className={FORM_LABEL_CLASS}>{row.label}</dt>
                       <dd className={`mt-0.5 ${FIELD_VALUE_CLASS}`}>{row.value}</dd>
                     </div>
                   ))}
                 </dl>
-                {planFit ? <p className={`mt-3 ${BODY_MUTED_CLASS}`}>Phù hợp với {planFit}.</p> : null}
+                {planFit ? <p className={`mt-2 ${BODY_MUTED_CLASS}`}>Phù hợp với {planFit}.</p> : null}
 
-                <fieldset className="mt-4 min-w-0">
+                <fieldset className="mt-3 min-w-0">
                   <legend className={FORM_LABEL_CLASS}>Thời hạn</legend>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {termChoices.map((item) => {
@@ -503,7 +501,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                           type="button"
                           aria-pressed={pressed}
                           onClick={() => selectVariant(item.id)}
-                          className={`rounded-xl border px-3 py-2.5 text-left ${TRANSITION_UI} ${
+                          className={`rounded-xl border px-3 py-2 text-left ${TRANSITION_UI} ${
                             pressed ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/50"
                           }`}
                         >
@@ -516,7 +514,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 </fieldset>
 
                 {cta.primaryKind === "BUY" ? (
-                  <div className="mt-4 grid gap-3 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
+                  <div className="mt-3 grid gap-3 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
                     <div>
                       <p className={FORM_LABEL_CLASS}>Số lượng</p>
                       <div className="mt-1 flex h-11 items-center rounded-xl border border-border">
@@ -558,7 +556,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   </div>
                 ) : null}
 
-                <div className="mt-4 flex items-end justify-between gap-3 border-t border-border pt-4">
+                <div className="mt-3 flex items-end justify-between gap-3 border-t border-border pt-3">
                   <div>
                     <p className={FORM_LABEL_CLASS}>{qty > 1 ? "Tổng tạm tính" : "Giá gói"}</p>
                     <p className={PDP_PRICE_CLASS}>
@@ -571,7 +569,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
                 {error ? <p className={`mt-3 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
 
-                <div className={`mt-4 grid gap-2 ${cta.showSecondaryQuote && consultLabel ? "sm:grid-cols-2" : ""}`}>
+                <div className={`mt-3 grid gap-2 ${cta.showSecondaryQuote && consultLabel ? "sm:grid-cols-2" : ""}`}>
                   {cta.primaryKind === "BUY" ? (
                     <button
                       type="button"
@@ -599,23 +597,22 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   ) : null}
                 </div>
                 {cta.showSubscriptionsLink ? (
-                  <p className={`mt-3 ${BODY_MUTED_CLASS}`}>
+                  <p className={`mt-2 ${BODY_MUTED_CLASS}`}>
                     {data.name} được tiếp nhận theo hình thức tư vấn. Trang này không tạo đơn thanh toán tự phục vụ.{" "}
                     <Link href={BUSINESS_SUBSCRIPTIONS_HREF} className={LINK_ACCENT_CLASS}>
                       {BUSINESS_SUBSCRIPTIONS_LABEL}
                     </Link>
                   </p>
                 ) : (
-                  <p className={`mt-3 ${BODY_MUTED_CLASS}`}>
+                  <p className={`mt-2 ${BODY_MUTED_CLASS}`}>
                     {variant.deliveryLabel}. Thông tin truy cập gửi sau khi thanh toán được xác nhận.
                   </p>
                 )}
-                <p className={`mt-2 ${BODY_MUTED_CLASS}`}>
-                  Nếu cần KEYON khảo sát và triển khai thay, xem{" "}
+                <p className={`mt-1 ${BODY_MUTED_CLASS}`}>
+                  Cần KEYON triển khai thay?{" "}
                   <Link href={CLOUD_SERVICE_HREF} className={LINK_ACCENT_CLASS}>
                     {CLOUD_SERVICE_LABEL}
                   </Link>
-                  .
                 </p>
               </div>
             </aside>
@@ -659,6 +656,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 return (
                   <button
                     key={group.key}
+                    id={`goi-${shown.id}`}
                     type="button"
                     aria-pressed={selected}
                     onClick={() => {
