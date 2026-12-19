@@ -333,6 +333,9 @@ if (
   !view.includes("minmax(220px,0.82fr)") &&
   view.includes("HERO_TITLE_CLASS") &&
   view.includes("const faqItems = data.faqs") &&
+  view.includes("lg:grid-cols-2 lg:gap-5") &&
+  view.includes("faqItems.slice(0, Math.ceil(faqItems.length / 2))") &&
+  view.includes("faqItems.slice(Math.ceil(faqItems.length / 2))") &&
   view.includes("limitSecurityOverview") &&
   view.includes("PDP_PRICE_CLASS") &&
   view.includes("buyLabel") &&

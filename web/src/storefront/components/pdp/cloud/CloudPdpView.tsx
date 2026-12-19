@@ -978,8 +978,11 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 Xem tất cả FAQ →
               </Link>
             </div>
-            <div className="mt-5">
-              <FaqAccordion items={faqItems} />
+            <div className="mt-5 grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
+              <FaqAccordion items={faqItems.slice(0, Math.ceil(faqItems.length / 2))} />
+              {faqItems.length > 1 ? (
+                <FaqAccordion items={faqItems.slice(Math.ceil(faqItems.length / 2))} />
+              ) : null}
             </div>
           </section>
         ) : null}
