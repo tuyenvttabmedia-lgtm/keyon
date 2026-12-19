@@ -416,7 +416,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             <span className="font-semibold text-white">{data.name}</span>
           </nav>
 
-          <div className="grid items-start gap-6 pb-8 xl:grid-cols-[minmax(0,1fr)_minmax(220px,0.82fr)_minmax(320px,1.05fr)] xl:items-center">
+          <div className="grid items-start gap-6 pb-8 xl:grid-cols-[minmax(0,1fr)_minmax(220px,0.82fr)_minmax(320px,1.05fr)]">
             <div className="min-w-0">
               <p className={`inline-flex rounded-full bg-accent/20 px-3 py-1 ${OVERLINE_CLASS} text-accent`}>
                 {data.categoryLabel}
@@ -521,11 +521,11 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   })}
                 </div>
               ) : null}
-              <div className="p-4">
+              <div className="p-3.5">
                 <p className={`${OVERLINE_CLASS} text-accent`}>Cấu hình gói</p>
                 <h2 className={`mt-0.5 ${SUBSECTION_TITLE_CLASS}`}>Tùy chọn {data.name}</h2>
 
-                <label className={`mt-3 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-plan">
+                <label className={`mt-2 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-plan">
                   Gói
                 </label>
                 <select
@@ -561,7 +561,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   </div>
                 ) : null}
 
-                <fieldset className="mt-3 min-w-0">
+                <fieldset className="mt-2 min-w-0">
                   <legend className={FORM_LABEL_CLASS}>Thời hạn</legend>
                   <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                     {termChoices.map((item) => {
@@ -585,7 +585,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 </fieldset>
 
                 {cta.primaryKind === "BUY" ? (
-                  <div className="mt-3 grid gap-2 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+                  <div className="mt-2 grid gap-2 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
                     <div>
                       <p className={FORM_LABEL_CLASS}>Số lượng</p>
                       <div className="mt-1 flex h-10 items-center rounded-lg border border-border">
@@ -627,7 +627,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   </div>
                 ) : null}
 
-                <div className="mt-3 flex items-end justify-between gap-3">
+                <div className="mt-2 flex items-end justify-between gap-3">
                   <p className={FORM_LABEL_CLASS}>{qty > 1 ? "Tổng tạm tính" : "Giá tạm tính"}</p>
                   <p className={`text-right ${PDP_PRICE_CLASS}`}>
                     {formatVnd(lineTotal)}
@@ -638,7 +638,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
                 {error ? <p className={`mt-2 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
 
-                <div className="mt-3">
+                <div className="mt-2">
                   {cta.primaryKind === "BUY" ? (
                     <button
                       type="button"
@@ -672,14 +672,13 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                     </Link>
                   </p>
                 ) : (
-                  <p className={`mt-2 ${CARD_META_CLASS}`}>{provisioningFact}</p>
+                  <p className={`mt-2 ${CARD_META_CLASS}`}>
+                    {provisioningFact}.{" "}
+                    <Link href={CLOUD_SERVICE_HREF} className={LINK_ACCENT_CLASS}>
+                      {CLOUD_SERVICE_LABEL}
+                    </Link>
+                  </p>
                 )}
-                <p className={`mt-1 ${CARD_META_CLASS}`}>
-                  Cần KEYON triển khai thay?{" "}
-                  <Link href={CLOUD_SERVICE_HREF} className={LINK_ACCENT_CLASS}>
-                    {CLOUD_SERVICE_LABEL}
-                  </Link>
-                </p>
               </div>
             </aside>
           </div>
