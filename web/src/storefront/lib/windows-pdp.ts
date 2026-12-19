@@ -33,6 +33,8 @@ const SKIP_SPEC_LABELS = new Set([
   "hệ điều hành",
   "kiểu nhận",
   "ngôn ngữ",
+  "thiết bị",
+  "phương thức kích hoạt",
 ]);
 
 function norm(value: string): string {
@@ -52,6 +54,12 @@ export function windowsEditionRank(name: string): number {
   if (/\bpro\b/.test(value) && !/workstation/.test(value)) return 2;
   if (/workstation/.test(value)) return 3;
   return 9;
+}
+
+export function isWindowsSystemSpecLabel(label: string): boolean {
+  return /^(kiến trúc|cpu|ram|dung lượng|firmware|tpm|gpu|màn hình|internet|ổ đĩa|bộ xử lý|bộ nhớ|card đồ họa)\b/i.test(
+    label.trim(),
+  );
 }
 
 export function windowsSeatLabel(seats: string | null | undefined): string {

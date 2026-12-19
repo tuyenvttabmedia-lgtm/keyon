@@ -26,7 +26,7 @@ import {
   parseSecurityGuideSteps,
   splitSecurityDescription,
 } from "@/storefront/lib/security-pdp";
-import { windowsSeatLabel } from "@/storefront/lib/windows-pdp";
+import { isWindowsSystemSpecLabel, windowsSeatLabel } from "@/storefront/lib/windows-pdp";
 import { buildPdpQuoteHref, resolvePdpCta } from "@/storefront/lib/pdp-cta";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
 import {
@@ -90,7 +90,10 @@ function licenseRows(
       label === "loại" ||
       label === "hệ điều hành" ||
       label === "gói" ||
-      label === "loại nhận"
+      label === "loại nhận" ||
+      label === "kiểu nhận" ||
+      label === "phương thức kích hoạt" ||
+      isWindowsSystemSpecLabel(row.label)
     ) {
       continue;
     }
@@ -117,6 +120,7 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [descOpen, setDescOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("tong-quan");
 
   const variant = useMemo(
@@ -175,7 +179,11 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
     };
   }, [data.description]);
   const faqItems = data.faqs.slice(0, 10);
-  const systemRows = data.systemSpecs.filter((row) => row.label.trim() && row.value.trim());
+  const systemRows = (
+    data.systemSpecs.some((row) => row.label.trim() && row.value.trim())
+      ? data.systemSpecs
+      : data.specs.filter((row) => isWindowsSystemSpecLabel(row.label))
+  ).filter((row) => row.label.trim() && row.value.trim());
   const systemFromCms = useMemo(
     () =>
       systemRows.length
@@ -188,12 +196,15 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
   const highlightLabels = ["Loại bản quyền", "Thời hạn", seatLabel, "Nền tảng"];
   const highlightRows = specRows.filter((row) => highlightLabels.includes(row.label));
   const detailRows = specRows.filter((row) => !highlightLabels.includes(row.label));
-  const chips = data.features.length
-    ? data.features.slice(0, 3)
-    : [license.channelLabel, license.termLabel, license.seats].filter((item): item is string => Boolean(item));
+  const chips = [license.channelLabel, license.termLabel, license.seats].filter(
+    (item): item is string => Boolean(item),
+  );
   const guideSteps = useMemo(
     () => (hasHtmlContent(data.usageGuideHtml) ? parseSecurityGuideSteps(data.usageGuideHtml) : []),
     [data.usageGuideHtml],
+  );
+  const purchaseGuideSteps = guideSteps.filter((step) =>
+    /đặt hàng|thanh toán|nhận license|nhận thông tin|kích hoạt/i.test(step.title),
   );
   const related = data.related.slice(0, 4);
   const relatedAllWindows = related.length > 0 && related.every((item) => item.categoryId === "windows");
@@ -685,9 +696,9 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
 
         <section id="kich-hoat" className="scroll-mt-[9.25rem] rounded-2xl bg-surface px-5 py-8 md:px-7">
           <h2 className={SUBSECTION_TITLE_CLASS}>Quy trình mua và kích hoạt</h2>
-          {guideSteps.length ? (
+          {purchaseGuideSteps.length >= 2 ? (
             <ol className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {guideSteps.slice(0, 6).map((step, index) => (
+              {purchaseGuideSteps.slice(0, 6).map((step, index) => (
                 <li key={step.title} className="rounded-xl border border-border bg-white p-4">
                   <p className={`${BADGE_CLASS} text-accent`}>{String(index + 1).padStart(2, "0")}</p>
                   <h3 className={`mt-2 ${CARD_TITLE_CLASS}`}>{step.title}</h3>
@@ -697,13 +708,6 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
                 </li>
               ))}
             </ol>
-          ) : hasHtmlContent(data.usageGuideHtml) ? (
-            <div className="relative mt-5 max-h-80 overflow-hidden">
-              <StaticPageHtml
-                body={demoteSecurityCmsHeadings(data.usageGuideHtml)}
-                className="security-pdp-prose blog-prose pdp-prose max-w-none"
-              />
-            </div>
           ) : (
             <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
@@ -730,8 +734,24 @@ export function WindowsPdpView({ data }: { data: PdpProductData }) {
               ))}
             </ol>
           )}
-          {hasHtmlContent(data.usageGuideHtml) && !guideSteps.length ? (
-            <p className={`mt-4 ${BODY_MUTED_CLASS}`}>Hướng dẫn đầy đủ nằm trong phần mô tả và email giao license.</p>
+          {hasHtmlContent(data.usageGuideHtml) ? (
+            <div className="mt-5 rounded-2xl border border-border bg-white p-5">
+              <h3 className={CARD_TITLE_CLASS}>Hướng dẫn cài đặt và kích hoạt</h3>
+              <div className={`relative mt-3 overflow-hidden ${guideOpen ? "" : "max-h-80"}`}>
+                <StaticPageHtml
+                  body={demoteSecurityCmsHeadings(data.usageGuideHtml)}
+                  className="security-pdp-prose blog-prose pdp-prose max-w-none"
+                />
+              </div>
+              <button
+                type="button"
+                className={`mt-4 ${LINK_ACCENT_CLASS}`}
+                aria-expanded={guideOpen}
+                onClick={() => setGuideOpen((open) => !open)}
+              >
+                {guideOpen ? "Thu gọn hướng dẫn" : "Xem toàn bộ hướng dẫn"}
+              </button>
+            </div>
           ) : null}
         </section>
 

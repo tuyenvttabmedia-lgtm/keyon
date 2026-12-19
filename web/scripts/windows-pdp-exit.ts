@@ -7,6 +7,7 @@ import path from "node:path";
 import { usesSecurityPdpTemplate } from "../src/storefront/lib/security-pdp";
 import {
   buildWindowsEditionCompare,
+  isWindowsSystemSpecLabel,
   usesWindowsPdpTemplate,
   windowsEditionFamily,
 } from "../src/storefront/lib/windows-pdp";
@@ -185,4 +186,15 @@ if (pdp.includes("export function PdpView") && security.includes("export functio
   pass("14", "existing PdpView and security template remain");
 } else {
   fail("14", "existing PDP views missing");
+}
+
+if (
+  isWindowsSystemSpecLabel("CPU tối thiểu") &&
+  isWindowsSystemSpecLabel("TPM") &&
+  !isWindowsSystemSpecLabel("Khu vực") &&
+  view.includes("license.channelLabel, license.termLabel, license.seats")
+) {
+  pass("15", "system requirement rows stay out of the license table and buy-box chips follow the selected license");
+} else {
+  fail("15", "system spec split or license chips");
 }
