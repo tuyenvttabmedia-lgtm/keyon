@@ -1452,3 +1452,37 @@ html {
   text-align: justify;
 }
 
+.security-pdp-prose h3,
+.security-pdp-prose h4 {
+  color: #0f172a;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 1.1em 0 0.4em;
+}
+
+.security-pdp-prose h3 {
+  font-size: 1.05rem;
+}
+
+.security-pdp-prose h4 {
+  font-size: 0.95rem;
+}
+
+.security-pdp-prose table {
+  overflow: hidden;
+  border: 1px solid #99d5d4;
+  border-radius: 0.9rem;
+}
+
+.security-pdp-prose th {
+  background: #e7f8f7;
+  color: #0f3f3e;
+  font-weight: 700;
+}
+
+.security-pdp-prose td,
+.security-pdp-prose th {
+  border-color: #d5eceb;
+  padding: 0.7rem 0.85rem;
+}
+

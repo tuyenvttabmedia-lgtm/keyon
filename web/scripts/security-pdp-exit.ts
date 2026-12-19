@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   buildSecurityEditionCompare,
+  splitSecurityDescription,
   usesSecurityPdpTemplate,
 } from "../src/storefront/lib/security-pdp";
 
@@ -76,7 +77,10 @@ const compare = buildSecurityEditionCompare("kaspersky-premium", [
     slug: "kaspersky-standard",
     name: "Kaspersky Standard",
     features: ["Antivirus"],
-    specs: [{ label: "Loại bản quyền", value: "Subscription" }],
+    specs: [
+      { label: "Loại bản quyền", value: "Subscription" },
+      { label: "Tài khoản yêu cầu", value: "My Kaspersky account" },
+    ],
     priceFromVnd: 249000,
     termLabel: "1 năm",
     seatsLabel: "1 thiết bị",
@@ -88,6 +92,7 @@ const compare = buildSecurityEditionCompare("kaspersky-premium", [
     features: ["Antivirus", "VPN"],
     specs: [
       { label: "Loại bản quyền", value: "Subscription" },
+      { label: "Tài khoản yêu cầu", value: "My Kaspersky" },
       { label: "VPN", value: "Unlimited" },
     ],
     priceFromVnd: 499000,
@@ -99,11 +104,14 @@ const compare = buildSecurityEditionCompare("kaspersky-premium", [
 if (
   compare &&
   compare.columns[0]?.slug === "kaspersky-premium" &&
-  compare.rows.some((row) => row.label === "Loại bản quyền") &&
+  !compare.rows.some((row) => row.label === "Loại bản quyền") &&
   !compare.rows.some((row) => row.label === "VPN") &&
+  !compare.rows.some((row) => row.label === "Tài khoản yêu cầu") &&
+  compare.columns[0]?.features.includes("VPN") &&
+  compare.rows.some((row) => row.label === "Giá từ") &&
   !compare.rows.some((row) => row.values.includes(true) || row.values.includes(false))
 ) {
-  pass("10", "comparison uses shared catalog specs and skips unmatched feature claims");
+  pass("10", "comparison keeps differing catalog facts and hides identical rows");
 } else {
   fail("10", "comparison mapping");
 }
@@ -125,6 +133,21 @@ if (
   pass("11", "comparison hidden when only one edition exists");
 } else {
   fail("11", "single edition should not render comparison");
+}
+
+if (view.includes("Các lớp bảo vệ được nêu trên trang này") || view.includes("Tổng quan {data.name}")) {
+  fail("13", "duplicate overview or protection headings remain");
+} else {
+  pass("13", "overview and feature headings are not repeated");
+}
+
+const split = splitSecurityDescription(
+  "<h2>Mở đầu</h2><p>Lead</p><h2>Hướng dẫn kích hoạt Kaspersky</h2><p>Bước</p><h2>Kết luận</h2><p>Done</p>",
+);
+if (split.leadHtml.includes("Lead") && split.detailHtml.includes("Kết luận") && !split.detailHtml.includes("Hướng dẫn kích hoạt")) {
+  pass("14", "description lead stays short and drops the repeated activation guide");
+} else {
+  fail("14", "description split");
 }
 
 const pdp = read("src/storefront/components/pdp/PdpView.tsx");

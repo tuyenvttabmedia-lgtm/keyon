@@ -20,7 +20,14 @@ import { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import { hasHtmlContent } from "@/storefront/lib/pdp-info";
 import {
   demoteSecurityCmsHeadings,
+  extractSecurityHeadingSection,
+  isSecurityAffirmative,
+  isSecurityCapabilitySpec,
+  isSecurityPlatformSpec,
+  parseSecurityGuideSteps,
+  securityLicenseDisplay,
   securitySeatSortValue,
+  splitSecurityDescription,
 } from "@/storefront/lib/security-pdp";
 import {
   buildPdpQuoteHref,
@@ -39,7 +46,6 @@ import {
   COMPARE_PRICE_CLASS,
   CTA_COMPACT_CLASS,
   CTA_LABEL_CLASS,
-  FIELD_VALUE_CLASS,
   FIELD_VALUE_NUM_CLASS,
   FORM_ERROR_CLASS,
   FORM_LABEL_CLASS,
@@ -65,6 +71,26 @@ import {
 
 type LicensePresentation = ReturnType<typeof resolveLicensePresentation>;
 
+function sectionsIds(
+  data: PdpProductData,
+  descriptionParts: { leadHtml: string; detailHtml: string },
+  specCount: number,
+  systemCount: number,
+  systemFromCms: boolean,
+): string {
+  return [
+    descriptionParts.leadHtml || data.shortDescription ? "tong-quan" : "",
+    data.features.length ? "tinh-nang" : "",
+    data.securityCompare ? "so-sanh" : "",
+    specCount || systemCount || systemFromCms ? "thong-so" : "",
+    "kich-hoat",
+    descriptionParts.detailHtml ? "mo-ta" : "",
+    data.faqs.length ? "faq" : "",
+  ]
+    .filter(Boolean)
+    .join(",");
+}
+
 function planTitle(variant: PdpVariantOption, license: LicensePresentation): string {
   if (license.seats && license.termLabel) return `${license.seats} / ${license.termLabel}`;
   if (license.seats) return license.seats;
@@ -77,19 +103,27 @@ function licenseRows(
   license: LicensePresentation,
 ): Array<{ label: string; value: string }> {
   const rows: Array<{ label: string; value: string }> = [];
-  if (license.channelLabel) rows.push({ label: "Loại bản quyền", value: license.channelLabel });
+  if (license.channelLabel) {
+    rows.push({ label: "Loại bản quyền", value: securityLicenseDisplay(license.channelLabel) });
+  }
   if (license.termLabel) rows.push({ label: "Thời hạn", value: license.termLabel });
   if (license.seats) rows.push({ label: "Số thiết bị", value: license.seats });
   if (license.platformLabels.length) {
     rows.push({ label: "Nền tảng", value: license.platformLabels.join(", ") });
   }
   if (license.languageLabel) rows.push({ label: "Ngôn ngữ", value: license.languageLabel });
-  if (license.activationLabel) rows.push({ label: "Kích hoạt", value: license.activationLabel });
+  const cmsActivation = data.specs.find((row) => row.label.toLowerCase() === "kích hoạt")?.value;
+  if (cmsActivation) rows.push({ label: "Kích hoạt", value: cmsActivation });
+  else if (license.activationLabel && license.activationLabel !== "Subscription") {
+    rows.push({ label: "Kích hoạt", value: license.activationLabel });
+  }
   rows.push({ label: "Hình thức nhận", value: variant.receiveLabel });
   if (license.regionLabel) rows.push({ label: "Khu vực", value: license.regionLabel });
   for (const row of data.specs) {
-    if (rows.some((item) => item.label.toLowerCase() === row.label.toLowerCase())) continue;
-    rows.push(row);
+    const label = row.label.toLowerCase();
+    if (label === "thương hiệu" || label === "sản phẩm" || label === "loại" || label === "mô hình") continue;
+    if (rows.some((item) => item.label.toLowerCase() === label)) continue;
+    rows.push({ label: row.label, value: securityLicenseDisplay(row.value) });
   }
   return rows;
 }
@@ -104,6 +138,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [descOpen, setDescOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState("tong-quan");
 
   const variant = useMemo(
     () => data.variants.find((item) => item.id === variantId) ?? data.variants[0]!,
@@ -159,20 +194,54 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
   const activeImage = gallery[Math.min(thumb, Math.max(gallery.length - 1, 0))] ?? null;
   const imageAlt = `${data.name}${variant.name ? ` — ${variant.name}` : ""}`;
   const chips = data.features.slice(0, 3);
-  const overviewImage = gallery[1] ?? gallery[0] ?? null;
+  const guideSteps = useMemo(
+    () => (hasHtmlContent(data.usageGuideHtml) ? parseSecurityGuideSteps(data.usageGuideHtml) : []),
+    [data.usageGuideHtml],
+  );
+  const descriptionParts = useMemo(
+    () => splitSecurityDescription(data.description),
+    [data.description],
+  );
+  const systemRows = data.systemSpecs;
+  const systemFromCms = useMemo(
+    () =>
+      systemRows.length
+        ? ""
+        : extractSecurityHeadingSection(data.description, /yêu cầu hệ thống/i),
+    [data.description, systemRows.length],
+  );
   const compare = variant.compareAtPriceVnd;
   const discount = variant.discountPercent;
   const emailReady = data.loggedIn || Boolean(email.trim());
   const specRows = licenseRows(data, variant, license);
-  const systemRows = data.systemSpecs;
+  const highlightLabels = ["Loại bản quyền", "Thời hạn", "Số thiết bị", "Nền tảng"];
+  const highlightRows = specRows.filter((row) => highlightLabels.includes(row.label));
+  const platformRows = specRows.filter((row) => isSecurityPlatformSpec(row.label));
+  const capabilityRows = specRows.filter((row) => isSecurityCapabilitySpec(row.label, row.value));
+  const detailRows = specRows.filter(
+    (row) =>
+      !highlightLabels.includes(row.label) &&
+      !isSecurityPlatformSpec(row.label) &&
+      !isSecurityCapabilitySpec(row.label, row.value),
+  );
   const related = data.related.filter((item) => item.categoryId === "security").slice(0, 4);
+  const sectionKey = sectionsIds(data, descriptionParts, specRows.length, systemRows.length, Boolean(systemFromCms));
 
   const sections = [
-    { id: "tong-quan", label: "Tổng quan", show: hasHtmlContent(data.description) || Boolean(data.shortDescription) },
+    {
+      id: "tong-quan",
+      label: "Tổng quan",
+      show: Boolean(descriptionParts.leadHtml) || Boolean(data.shortDescription),
+    },
     { id: "tinh-nang", label: "Tính năng", show: data.features.length > 0 },
     { id: "so-sanh", label: "So sánh phiên bản", show: Boolean(data.securityCompare) },
-    { id: "thong-so", label: "Thông số", show: specRows.length > 0 || systemRows.length > 0 },
+    {
+      id: "thong-so",
+      label: "Thông số",
+      show: specRows.length > 0 || systemRows.length > 0 || Boolean(systemFromCms),
+    },
     { id: "kich-hoat", label: "Hướng dẫn", show: true },
+    { id: "mo-ta", label: "Mô tả", show: Boolean(descriptionParts.detailHtml) },
     { id: "faq", label: "FAQ", show: data.faqs.length > 0 },
   ].filter((item) => item.show);
 
@@ -206,6 +275,23 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [data.variants]);
+
+  useEffect(() => {
+    const ids = sectionKey.split(",").filter(Boolean);
+    function syncActive() {
+      const marker = 160;
+      let current = ids[0] ?? "tong-quan";
+      for (const id of ids) {
+        const node = document.getElementById(id);
+        if (!node) continue;
+        if (node.getBoundingClientRect().top <= marker) current = id;
+      }
+      setActiveSection(current);
+    }
+    syncActive();
+    window.addEventListener("scroll", syncActive, { passive: true });
+    return () => window.removeEventListener("scroll", syncActive);
+  }, [sectionKey]);
 
   async function checkout() {
     if (!variant.canBuy) return;
@@ -431,204 +517,248 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
         {sections.length ? (
           <nav
             aria-label="Mục nội dung sản phẩm"
-            className={`sticky top-[64px] z-20 -mx-4 flex gap-6 overflow-x-auto border-b border-border bg-white/95 px-4 backdrop-blur sm:top-[72px] lg:top-[82px] ${Z_STICKY}`}
+            className={`sticky top-[65px] z-20 -mx-4 flex gap-6 overflow-x-auto border-b border-border bg-white px-4 md:top-[73px] lg:top-[83px] ${Z_STICKY}`}
           >
-            {sections.map((section) => (
-              <a
-                key={section.id}
-                href={`#${section.id}`}
-                className={`whitespace-nowrap border-b-2 border-transparent py-3.5 ${CTA_COMPACT_CLASS} text-muted hover:border-accent hover:text-accent`}
-              >
-                {section.label}
-              </a>
-            ))}
+            {sections.map((section) => {
+              const active = activeSection === section.id;
+              return (
+                <a
+                  key={section.id}
+                  href={`#${section.id}`}
+                  aria-current={active ? "location" : undefined}
+                  className={`whitespace-nowrap border-b-2 py-3.5 ${CTA_COMPACT_CLASS} ${
+                    active ? "border-accent text-accent" : "border-transparent text-muted hover:border-accent hover:text-accent"
+                  }`}
+                >
+                  {section.label}
+                </a>
+              );
+            })}
           </nav>
         ) : null}
 
-        {hasHtmlContent(data.description) || data.shortDescription ? (
+        {descriptionParts.leadHtml || data.shortDescription ? (
           <section
             id="tong-quan"
-            className={`scroll-mt-36 grid items-start gap-8 py-10 ${descOpen ? "" : "lg:grid-cols-2"}`}
+            className="scroll-mt-[9.25rem] grid items-start gap-8 py-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]"
           >
             <div>
-              <p className={`${OVERLINE_CLASS} text-accent`}>Tổng quan sản phẩm</p>
-              <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Tổng quan {data.name}</h2>
-              {data.shortDescription ? (
+              <h2 className={SECTION_TITLE_CLASS}>Tổng quan sản phẩm</h2>
+              {descriptionParts.leadHtml ? (
+                <StaticPageHtml
+                  body={descriptionParts.leadHtml}
+                  className="security-pdp-prose blog-prose pdp-prose mt-4 max-w-none"
+                />
+              ) : (
                 <p className={`mt-3 ${BODY_MUTED_CLASS}`}>{data.shortDescription}</p>
-              ) : null}
-              {data.features.length ? (
-                <ul className="mt-5 space-y-3">
-                  {data.features.slice(0, 3).map((feature) => (
-                    <li key={feature} className="flex gap-3">
-                      <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-                        <Check className="h-3.5 w-3.5" aria-hidden />
-                      </span>
-                      <span className={BODY_CLASS}>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {hasHtmlContent(data.description) ? (
-                <div className="mt-5">
-                  <div className={descOpen ? undefined : "max-h-48 overflow-hidden"}>
-                    <StaticPageHtml
-                      body={demoteSecurityCmsHeadings(data.description)}
-                      className="blog-prose pdp-prose max-w-none"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className={`mt-4 ${LINK_ACCENT_CLASS}`}
-                    aria-expanded={descOpen}
-                    onClick={() => setDescOpen((open) => !open)}
-                  >
-                    {descOpen ? "Thu gọn nội dung" : "Xem thêm nội dung"}
-                  </button>
-                </div>
+              )}
+              {descriptionParts.detailHtml ? (
+                <a href="#mo-ta" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+                  Đọc mô tả chi tiết
+                </a>
               ) : null}
             </div>
-            {overviewImage && !descOpen ? (
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-surface">
-                <Image
-                  src={overviewImage}
-                  alt={`${data.name} — hình sản phẩm`}
-                  fill
-                  className="object-contain p-6"
-                  sizes="(min-width: 1024px) 520px, 100vw"
-                />
-              </div>
-            ) : null}
+            <aside className="rounded-2xl border border-accent/25 bg-accent-soft p-5">
+              <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
+              <p className={`mt-2 ${CARD_TITLE_CLASS}`}>{planTitle(variant, license)}</p>
+              <p className={`mt-2 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
+              <dl className="mt-4 grid gap-3">
+                {highlightRows.map((row) => (
+                  <div key={row.label} className="flex items-start justify-between gap-3 border-t border-accent/15 pt-3">
+                    <dt className={CARD_META_CLASS}>{row.label}</dt>
+                    <dd className={`text-right ${CARD_TITLE_CLASS}`}>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </aside>
           </section>
         ) : null}
 
         {data.features.length ? (
-          <section id="tinh-nang" className="scroll-mt-36 py-8">
+          <section id="tinh-nang" className="scroll-mt-[9.25rem] py-8">
             <p className={`${OVERLINE_CLASS} text-accent`}>Tính năng sản phẩm</p>
-            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Tính năng nổi bật của {data.name}</h2>
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
-              {data.features.map((feature, index) => (
-                <article
-                  key={feature}
-                  className={`rounded-2xl border border-border bg-white p-5 ${ELEVATION_HAIRLINE} ${index === data.features.length - 1 && data.features.length % 2 === 1 ? "md:col-span-2" : ""}`}
-                >
-                  <div className="flex gap-3">
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-                      <ShieldCheck className="h-5 w-5" aria-hidden />
-                    </span>
-                    <h3 className={CARD_TITLE_CLASS}>{feature}</h3>
-                  </div>
-                </article>
+            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Tính năng nổi bật</h2>
+            <ul className="mt-5 grid gap-x-6 gap-y-3 rounded-2xl border border-border bg-white p-5 md:grid-cols-2">
+              {data.features.map((feature) => (
+                <li key={feature} className="flex gap-3">
+                  <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+                    <Check className="h-3.5 w-3.5" aria-hidden />
+                  </span>
+                  <span className={BODY_CLASS}>{feature}</span>
+                </li>
               ))}
-            </div>
+            </ul>
             <p className={`mt-4 rounded-r-xl border-l-4 border-accent/40 bg-surface px-4 py-3 ${CARD_META_CLASS}`}>
               Phạm vi tính năng phụ thuộc phiên bản, hệ điều hành, khu vực và điều kiện license. Đối chiếu thông tin chính thức của nhà sản xuất trước khi mua.
             </p>
           </section>
         ) : null}
 
-        {data.features.length >= 3 ? (
-          <section className="my-4 rounded-2xl bg-surface px-5 py-8 md:px-7">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Theo thông tin sản phẩm</p>
-            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Các lớp bảo vệ được nêu trên trang này</h2>
-            <div className="mt-5 grid gap-3 md:grid-cols-3">
-              {data.features.slice(0, 3).map((feature, index) => (
-                <article key={feature} className="rounded-xl border border-border bg-white p-4">
-                  <p className={`${BADGE_CLASS} text-accent`}>0{index + 1}</p>
-                  <h3 className={`mt-3 ${CARD_TITLE_CLASS}`}>{feature}</h3>
+        {data.securityCompare ? (
+          <section id="so-sanh" className="scroll-mt-[9.25rem] py-8">
+            <p className={`${OVERLINE_CLASS} text-accent`}>Chọn đúng phiên bản</p>
+            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>So sánh phiên bản {data.brandName}</h2>
+            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
+              Giá khởi điểm và các thông số khác nhau giữa những phiên bản đang bán.
+            </p>
+            {data.securityCompare.sharedFacts?.length ? (
+              <p className={`mt-2 ${CARD_META_CLASS}`}>
+                Các phiên bản trong bảng dùng chung: {data.securityCompare.sharedFacts.join(" · ")}.
+              </p>
+            ) : null}
+            <div className={`mt-5 overflow-hidden rounded-2xl border border-accent/30 bg-white ${ELEVATION_HAIRLINE}`}>
+              <div className="overflow-x-auto">
+                <table className="min-w-[720px] w-full border-collapse">
+                  <thead>
+                    <tr className="bg-navy text-white">
+                      <th className={`px-4 py-3.5 text-left ${TABLE_HEADER_CLASS} !text-white/80`}>Hạng mục</th>
+                      {data.securityCompare.columns.map((column) => (
+                        <th
+                          key={column.slug}
+                          className={`px-4 py-3.5 text-center ${TABLE_HEADER_CLASS} ${column.featured ? "bg-accent !text-white" : "!text-white/80"}`}
+                        >
+                          <Link href={column.href} className="hover:underline">{column.name}</Link>
+                          {column.featured ? <span className={`mt-1 block ${BADGE_CLASS} text-white`}>Đang xem</span> : null}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.securityCompare.rows.map((row, rowIndex) => (
+                      <tr key={row.label} className={rowIndex % 2 === 0 ? "bg-white" : "bg-surface"}>
+                        <th className={`px-4 py-3.5 text-left ${TABLE_CELL_CLASS} font-semibold`}>{row.label}</th>
+                        {row.values.map((value, index) => {
+                          const featured = Boolean(data.securityCompare!.columns[index]?.featured);
+                          const text = value === true ? "Có" : value === false ? "—" : value || "—";
+                          return (
+                            <td
+                              key={`${row.label}-${data.securityCompare!.columns[index]?.slug ?? index}`}
+                              className={`px-4 py-3.5 text-center ${row.label === "Giá từ" ? CARD_PRICE_CLASS : TABLE_CELL_CLASS} ${featured ? "bg-accent-soft font-semibold text-navy" : ""}`}
+                            >
+                              {text === "Có" || text === "Có*" ? (
+                                <span className="inline-flex items-center justify-center gap-1">
+                                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white">
+                                    <Check className="h-3.5 w-3.5" aria-label={text} />
+                                  </span>
+                                  {text === "Có*" ? <span className={CARD_META_CLASS}>*</span> : null}
+                                </span>
+                              ) : text === "—" ? (
+                                <span className="text-muted">—</span>
+                              ) : (
+                                text
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {data.securityCompare.columns.map((column) => (
+                <article
+                  key={column.slug}
+                  className={`rounded-2xl border p-4 ${
+                    column.featured ? "border-accent bg-accent-soft" : "border-border bg-white"
+                  }`}
+                >
+                  <h3 className={CARD_TITLE_CLASS}>
+                    <Link href={column.href} className="hover:text-accent">{column.name}</Link>
+                  </h3>
+                  <ul className="mt-3 grid gap-2">
+                    {column.features.map((feature) => (
+                      <li key={feature} className="flex gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+                        <span className={BODY_CLASS}>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </article>
               ))}
             </div>
           </section>
         ) : null}
 
-        {data.securityCompare ? (
-          <section id="so-sanh" className="scroll-mt-36 py-8">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Chọn đúng phiên bản</p>
-            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>So sánh các phiên bản {data.brandName}</h2>
-            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-              Bảng chỉ hiện giá, thời hạn, số thiết bị và các thông số mà mọi phiên bản đang so sánh đều có trên catalog KEYON.
-            </p>
-            <div className="mt-5 overflow-x-auto rounded-2xl border border-border">
-              <table className="min-w-full border-collapse">
-                <thead className="bg-surface">
-                  <tr>
-                    <th className={`px-4 py-3 text-left ${TABLE_HEADER_CLASS}`}>Hạng mục</th>
-                    {data.securityCompare.columns.map((column) => (
-                      <th
-                        key={column.slug}
-                        className={`px-4 py-3 text-center ${TABLE_HEADER_CLASS} ${column.featured ? "bg-accent-soft text-accent" : ""}`}
-                      >
-                        <Link href={column.href} className="hover:underline">{column.name}</Link>
-                        {column.featured ? <span className="mt-1 block">Đang xem</span> : null}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.securityCompare.rows.map((row) => (
-                    <tr key={row.label} className="border-t border-border">
-                      <th className={`px-4 py-3 text-left font-medium ${TABLE_CELL_CLASS}`}>{row.label}</th>
-                      {row.values.map((value, index) => (
-                        <td
-                          key={`${row.label}-${data.securityCompare!.columns[index]?.slug ?? index}`}
-                          className={`px-4 py-3 text-center ${TABLE_CELL_CLASS} ${data.securityCompare!.columns[index]?.featured ? "bg-accent-soft/60" : ""}`}
-                        >
-                          {value === true ? "Có" : value === false ? "—" : value || "—"}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ) : null}
-
-        {specRows.length || systemRows.length ? (
-          <section id="thong-so" className="scroll-mt-36 py-8">
+        {specRows.length || systemRows.length || systemFromCms ? (
+          <section id="thong-so" className="scroll-mt-[9.25rem] py-8">
             <p className={`${OVERLINE_CLASS} text-accent`}>Thông tin license</p>
-            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>
-              {systemRows.length ? "Thông tin bản quyền và yêu cầu hệ thống" : "Thông tin bản quyền"}
-            </h2>
-            <div className={`mt-5 grid gap-4 ${specRows.length && systemRows.length ? "lg:grid-cols-2" : ""}`}>
-              {specRows.length ? (
-                <article className="rounded-2xl border border-border bg-white p-5">
-                  <h3 className={SUBSECTION_TITLE_CLASS}>Thông tin bản quyền</h3>
-                  <dl className="mt-3 divide-y divide-border">
-                    {specRows.map((row) => (
-                      <div key={row.label} className="grid grid-cols-2 gap-3 py-2.5">
-                        <dt className={CARD_META_CLASS}>{row.label}</dt>
-                        <dd className={`text-right ${FIELD_VALUE_CLASS}`}>{row.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </article>
+            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Thông số gói đang chọn</h2>
+            {highlightRows.length ? (
+              <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {highlightRows.map((row) => (
+                  <div key={row.label} className="rounded-2xl border border-accent/20 bg-accent-soft px-4 py-4">
+                    <dt className={`${CARD_META_CLASS} text-accent`}>{row.label}</dt>
+                    <dd className={`mt-1 ${CARD_TITLE_CLASS}`}>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+            {platformRows.length ? (
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {platformRows.map((row) => (
+                  <li
+                    key={row.label}
+                    className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-white px-3 py-1.5"
+                  >
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white">
+                      <Check className="h-3 w-3" aria-hidden />
+                    </span>
+                    <span className={CARD_TITLE_CLASS}>{row.label}</span>
+                    {row.value !== "Có" ? <span className={CARD_META_CLASS}>{row.value}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className={`mt-4 grid gap-4 ${detailRows.length && (systemRows.length || systemFromCms) ? "lg:grid-cols-2" : ""}`}>
+              {detailRows.length ? (
+                <SpecTable title="Chi tiết bản quyền" rows={detailRows} />
               ) : null}
               {systemRows.length ? (
-                <article className="rounded-2xl border border-border bg-white p-5">
-                  <h3 className={SUBSECTION_TITLE_CLASS}>Yêu cầu hệ thống</h3>
-                  <dl className="mt-3 divide-y divide-border">
-                    {systemRows.map((row) => (
-                      <div key={row.label} className="grid grid-cols-2 gap-3 py-2.5">
-                        <dt className={CARD_META_CLASS}>{row.label}</dt>
-                        <dd className={`text-right ${FIELD_VALUE_CLASS}`}>{row.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                <SpecTable title="Yêu cầu hệ thống" rows={systemRows} />
+              ) : systemFromCms ? (
+                <article className={`overflow-hidden rounded-2xl border border-border bg-white ${ELEVATION_HAIRLINE}`}>
+                  <h3 className={`border-b border-border bg-navy px-4 py-3 ${SUBSECTION_TITLE_CLASS} !text-white`}>
+                    Yêu cầu hệ thống
+                  </h3>
+                  <div className="px-4 py-4">
+                    <StaticPageHtml
+                      body={systemFromCms}
+                      className="security-pdp-prose blog-prose pdp-prose max-w-none"
+                    />
+                  </div>
                 </article>
               ) : null}
             </div>
+            {capabilityRows.length ? (
+              <div className="mt-4">
+                <SpecTable title="Tính năng trong thông số" rows={capabilityRows} columns={2} />
+              </div>
+            ) : null}
           </section>
         ) : null}
 
-        <section id="kich-hoat" className="scroll-mt-36 rounded-2xl bg-surface px-5 py-8 md:px-7">
+        <section id="kich-hoat" className="scroll-mt-[9.25rem] rounded-2xl bg-surface px-5 py-8 md:px-7">
           <p className={`${OVERLINE_CLASS} text-accent`}>Bắt đầu sử dụng</p>
-          <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Hướng dẫn mua và kích hoạt license</h2>
-          {hasHtmlContent(data.usageGuideHtml) ? (
+          <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Hướng dẫn mua và kích hoạt</h2>
+          {guideSteps.length ? (
+            <ol className="mt-5 grid gap-3 md:grid-cols-2">
+              {guideSteps.map((step, index) => (
+                <li key={step.title} className="rounded-xl border border-border bg-white p-4">
+                  <p className={`${BADGE_CLASS} text-accent`}>{String(index + 1).padStart(2, "0")}</p>
+                  <h3 className={`mt-2 ${CARD_TITLE_CLASS}`}>{step.title}</h3>
+                  {step.bodyHtml ? (
+                    <StaticPageHtml body={step.bodyHtml} className="security-pdp-prose blog-prose pdp-prose mt-2 max-w-none" />
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          ) : hasHtmlContent(data.usageGuideHtml) ? (
             <div className="mt-5">
               <StaticPageHtml
                 body={demoteSecurityCmsHeadings(data.usageGuideHtml)}
-                className="blog-prose pdp-prose max-w-none"
+                className="security-pdp-prose blog-prose pdp-prose max-w-none"
               />
             </div>
           ) : (
@@ -659,11 +789,32 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
           )}
         </section>
 
+        {descriptionParts.detailHtml ? (
+          <section id="mo-ta" className="scroll-mt-[9.25rem] py-8">
+            <p className={`${OVERLINE_CLASS} text-accent`}>Thông tin sản phẩm</p>
+            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Mô tả chi tiết</h2>
+            <div className={`relative mt-5 overflow-hidden rounded-2xl border border-border bg-white p-5 ${descOpen ? "" : "max-h-80"}`}>
+              <StaticPageHtml
+                body={descriptionParts.detailHtml}
+                className="security-pdp-prose blog-prose pdp-prose max-w-none"
+              />
+            </div>
+            <button
+              type="button"
+              className={`mt-4 ${LINK_ACCENT_CLASS}`}
+              aria-expanded={descOpen}
+              onClick={() => setDescOpen((open) => !open)}
+            >
+              {descOpen ? "Thu gọn mô tả" : "Xem toàn bộ mô tả"}
+            </button>
+          </section>
+        ) : null}
+
         {data.faqs.length ? (
-          <section id="faq" className="scroll-mt-36 grid gap-6 py-10 lg:grid-cols-[minmax(0,280px)_1fr] lg:items-start">
+          <section id="faq" className="scroll-mt-[9.25rem] grid gap-6 py-10 lg:grid-cols-[minmax(0,280px)_1fr] lg:items-start">
             <div>
               <p className={`${OVERLINE_CLASS} text-accent`}>Hỗ trợ khách hàng</p>
-              <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Câu hỏi thường gặp về {data.name}</h2>
+              <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Câu hỏi thường gặp</h2>
             </div>
             <FaqAccordion items={data.faqs} />
           </section>
@@ -680,7 +831,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 Xem tất cả sản phẩm bảo mật →
               </Link>
             </div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className={`grid grid-cols-2 gap-3 ${related.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
               {related.map((item) => (
                 <ShopProductCard key={item.id} item={item} />
               ))}
@@ -737,6 +888,70 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function SpecValue({ value }: { value: string }) {
+  if (isSecurityAffirmative(value)) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white">
+          <Check className="h-3.5 w-3.5" aria-label={value} />
+        </span>
+        {value === "Có*" ? <span className={CARD_META_CLASS}>*</span> : null}
+      </span>
+    );
+  }
+  return <span className={value === "Unlimited" || value === "24/7" ? CARD_PRICE_CLASS : undefined}>{value}</span>;
+}
+
+function SpecTable({
+  title,
+  rows,
+  columns = 1,
+}: {
+  title: string;
+  rows: Array<{ label: string; value: string }>;
+  columns?: 1 | 2;
+}) {
+  return (
+    <article className={`overflow-hidden rounded-2xl border border-accent/25 bg-white ${ELEVATION_HAIRLINE}`}>
+      <h3 className={`bg-navy px-4 py-3 ${SUBSECTION_TITLE_CLASS} !text-white`}>{title}</h3>
+      {columns === 2 ? (
+        <ul className="grid md:grid-cols-2">
+          {rows.map((row, index) => (
+            <li
+              key={row.label}
+              className={`flex items-center justify-between gap-3 border-b border-border px-4 py-3 ${
+                Math.floor(index / 2) % 2 === 0 ? "bg-white" : "bg-surface"
+              }`}
+            >
+              <span className={`${TABLE_CELL_CLASS} font-medium`}>{row.label}</span>
+              <SpecValue value={row.value} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <table className="min-w-full border-collapse">
+          <thead>
+            <tr className="bg-accent-soft">
+              <th className={`px-4 py-2.5 text-left ${TABLE_HEADER_CLASS} text-accent`}>Hạng mục</th>
+              <th className={`px-4 py-2.5 text-left ${TABLE_HEADER_CLASS} text-accent`}>Thông tin</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={row.label} className={index % 2 === 0 ? "bg-white" : "bg-surface"}>
+                <th className={`w-[42%] px-4 py-3 text-left ${TABLE_CELL_CLASS} font-semibold`}>{row.label}</th>
+                <td className={`px-4 py-3 ${TABLE_CELL_CLASS}`}>
+                  <SpecValue value={row.value} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </article>
   );
 }
 

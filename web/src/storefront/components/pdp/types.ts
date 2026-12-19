@@ -90,11 +90,13 @@ export type SecurityEditionCompare = {
     name: string;
     featured: boolean;
     href: string;
+    features: string[];
   }>;
   rows: Array<{
     label: string;
     values: Array<string | boolean | null>;
   }>;
+  sharedFacts?: string[];
 };
 
 export type PdpTabId =
