@@ -24,6 +24,7 @@ import {
   isSecurityAffirmative,
   isSecurityCapabilitySpec,
   isSecurityPlatformSpec,
+  limitSecurityOverview,
   parseSecurityGuideSteps,
   securityLicenseDisplay,
   securitySeatSortValue,
@@ -196,7 +197,14 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
     () => (hasHtmlContent(data.usageGuideHtml) ? parseSecurityGuideSteps(data.usageGuideHtml) : []),
     [data.usageGuideHtml],
   );
-  const descriptionParts = useMemo(() => splitSecurityDescription(data.description), [data.description]);
+  const descriptionParts = useMemo(() => {
+    const split = splitSecurityDescription(data.description);
+    const overview = limitSecurityOverview(split.leadHtml);
+    return {
+      leadHtml: overview.previewHtml,
+      detailHtml: `${overview.restHtml}${split.detailHtml}`,
+    };
+  }, [data.description]);
   const faqItems = data.faqs.slice(0, 10);
   const systemRows = data.systemSpecs;
   const systemFromCms = useMemo(
@@ -544,7 +552,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                   className="security-pdp-prose mt-3 max-w-none"
                 />
               ) : (
-                <p className={`mt-3 ${BODY_MUTED_CLASS}`}>{data.shortDescription}</p>
+                <p className={`mt-3 ${BODY_MUTED_CLASS}`}>{data.shortDescription?.slice(0, 800)}</p>
               )}
               {descriptionParts.detailHtml ? (
                 <a href="#mo-ta" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>

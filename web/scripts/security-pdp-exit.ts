@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   buildSecurityEditionCompare,
+  limitSecurityOverview,
+  securityOverviewTextLength,
   splitSecurityDescription,
   usesSecurityPdpTemplate,
 } from "../src/storefront/lib/security-pdp";
@@ -151,11 +153,25 @@ if (
   !view.includes("items-stretch") &&
   !view.includes("lg:flex-1") &&
   view.includes("data.faqs.slice(0, 10)") &&
-  !view.includes("shortenSecurityOverview")
+  view.includes("limitSecurityOverview")
 ) {
   pass("15", "hero image stays square, columns are not stretched, FAQ shows 10 items");
 } else {
   fail("15", "hero, overview, or FAQ layout drifted");
+}
+
+const longOverview = limitSecurityOverview(
+  `<p>${"A".repeat(272)}</p><p>${"B".repeat(519)}</p><p>${"C".repeat(271)}</p>`,
+);
+if (
+  securityOverviewTextLength(longOverview.previewHtml) <= 800 &&
+  securityOverviewTextLength(longOverview.previewHtml) >= 700 &&
+  longOverview.restHtml.includes("C".repeat(20)) &&
+  !longOverview.previewHtml.includes("C".repeat(20))
+) {
+  pass("16", "overview preview stays within 800 characters and keeps the overflow");
+} else {
+  fail("16", `overview limit ${securityOverviewTextLength(longOverview.previewHtml)}`);
 }
 
 const split = splitSecurityDescription(

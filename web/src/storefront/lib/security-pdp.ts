@@ -237,6 +237,123 @@ export function splitSecurityDescription(html: string): { leadHtml: string; deta
   return { leadHtml, detailHtml };
 }
 
+const OVERVIEW_MAX_CHARS = 800;
+
+function decodeOverviewText(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">");
+}
+
+/** Visible overview length, with one space between block texts. */
+export function securityOverviewTextLength(html: string): number {
+  return decodeOverviewText(
+    html
+      .replace(/<br\s*\/?>/gi, " ")
+      .replace(/<\/(p|div|li|h[1-6]|blockquote)>/gi, " ")
+      .replace(/<[^>]+>/g, ""),
+  )
+    .replace(/\s+/g, " ")
+    .trim().length;
+}
+
+function snapOverviewCut(text: string): number {
+  if (!text) return 0;
+  const sentence = Math.max(text.lastIndexOf(". "), text.lastIndexOf("! "), text.lastIndexOf("? "));
+  if (sentence >= Math.floor(text.length * 0.6)) return sentence + 1;
+  if (/[.!?]$/.test(text.trimEnd())) return text.trimEnd().length;
+  const space = text.lastIndexOf(" ");
+  return space > 0 ? space : text.length;
+}
+
+function truncateOverviewHtml(html: string, maxChars: number): { previewHtml: string; restHtml: string } {
+  const tokens = html.match(/<[^>]+>|[^<]+/g) ?? [];
+  const open: string[] = [];
+  let preview = "";
+  let rest = "";
+  let cutting = false;
+
+  for (const token of tokens) {
+    if (cutting) {
+      rest += token;
+      continue;
+    }
+    if (token.startsWith("<")) {
+      preview += token;
+      const closing = token.match(/^<\/([a-z0-9]+)/i);
+      const opening = token.match(/^<([a-z0-9]+)\b/i);
+      if (closing) {
+        const index = open.lastIndexOf(closing[1]!.toLowerCase());
+        if (index >= 0) open.splice(index, 1);
+      } else if (opening && !/\/>$/.test(token) && !/^<(br|img|hr|input|meta|link)\b/i.test(token)) {
+        open.push(opening[1]!.toLowerCase());
+      }
+      continue;
+    }
+
+    if (securityOverviewTextLength(preview + token) <= maxChars) {
+      preview += token;
+      continue;
+    }
+
+    let low = 0;
+    let high = token.length;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (securityOverviewTextLength(`${preview}${token.slice(0, mid)}`) <= maxChars) low = mid;
+      else high = mid - 1;
+    }
+    const windowText = token.slice(0, low);
+    const snapped = snapOverviewCut(windowText);
+    const kept = token.slice(0, snapped > 0 ? snapped : low).trimEnd();
+    const leftover = token.slice(kept.length).trimStart();
+    if (kept) preview += kept;
+    cutting = true;
+    rest = `${leftover}${rest}`;
+  }
+
+  if (open.length) {
+    preview += [...open].reverse().map((tag) => `</${tag}>`).join("");
+    if (rest) rest = `${open.map((tag) => `<${tag}>`).join("")}${rest}`;
+  }
+
+  return { previewHtml: preview.trim(), restHtml: rest.trim() };
+}
+
+/** Keep the overview column at most 800 visible characters; overflow stays in the detail section. */
+export function limitSecurityOverview(
+  html: string,
+  maxChars = OVERVIEW_MAX_CHARS,
+): { previewHtml: string; restHtml: string } {
+  const source = html.trim();
+  if (!source || securityOverviewTextLength(source) <= maxChars) {
+    return { previewHtml: source, restHtml: "" };
+  }
+
+  const blockRe = /<(p|ul|ol|h[1-4]|blockquote|div)\b[^>]*>[\s\S]*?<\/\1>/gi;
+  const ends: number[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = blockRe.exec(source))) ends.push(match.index + match[0].length);
+
+  if (!ends.length) return truncateOverviewHtml(source, maxChars);
+
+  let previewEnd = 0;
+  for (const end of ends) {
+    if (securityOverviewTextLength(source.slice(0, end)) <= maxChars) previewEnd = end;
+    else break;
+  }
+
+  if (previewEnd === 0) return truncateOverviewHtml(source, maxChars);
+  return {
+    previewHtml: source.slice(0, previewEnd).trim(),
+    restHtml: source.slice(previewEnd).trim(),
+  };
+}
+
 /** Pull a CMS section such as system requirements out for the specs block. */
 export function extractSecurityHeadingSection(html: string, heading: RegExp): string {
   const hit = splitCmsSections(html).find((part) => heading.test(sectionHeading(part)));
