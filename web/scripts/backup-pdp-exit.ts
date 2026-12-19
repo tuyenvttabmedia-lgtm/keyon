@@ -276,6 +276,8 @@ if (
   view.includes("lg:grid-cols-2") &&
   view.includes("items-start gap-8 pb-8 lg:grid-cols-2") &&
   view.includes("fieldset className=\"mt-5 min-w-0\"") &&
+  view.includes("hidden rounded-2xl border border-border bg-surface p-4 lg:block") &&
+  view.includes("lg:hidden") &&
   view.includes("overflow-x-auto overflow-y-hidden") &&
   view.includes("flex-nowrap") &&
   !view.includes("Sẵn sàng đăng ký") &&

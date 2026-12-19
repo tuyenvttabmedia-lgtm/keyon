@@ -404,6 +404,37 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
               onThumb={setThumb}
               discount={discount}
             />
+            <aside className="mt-4 hidden rounded-2xl border border-border bg-surface p-4 lg:block">
+              <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
+              <div className="mt-1 flex items-baseline justify-between gap-3">
+                <p className={CARD_TITLE_CLASS}>{planName}</p>
+                <p className={CARD_PRICE_CLASS}>
+                  {formatVnd(variant.priceVnd)}
+                  {cycle ? <span className={`ml-1 ${CARD_META_CLASS}`}>{cycle}</span> : null}
+                </p>
+              </div>
+              <dl className="mt-3 grid gap-2">
+                {highlightRows.map((row) => (
+                  <div key={row.label} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3">
+                    <dt className={CARD_META_CLASS}>{row.label}</dt>
+                    <dd className={BODY_CLASS}>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {selectedPlanFeatures.length ? (
+                <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                  {selectedPlanFeatures.map((note) => (
+                    <li key={note} className={`flex items-start gap-1.5 ${BODY_CLASS}`}>
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <a href="#pham-vi" className={`mt-3 inline-flex ${LINK_ACCENT_CLASS}`}>
+                Xem phạm vi gói
+              </a>
+            </aside>
           </div>
 
           <div className="min-w-0">
@@ -483,10 +514,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
                             <span className={CARD_META_CLASS}>{backupPriceCycle(shown.licenseTerm)}</span>
                           ) : null}
                         </span>
-                        {scope ? <span className={`col-span-2 pl-6 ${BODY_CLASS}`}>{scope}</span> : null}
-                        {shown.planFit?.trim() ? (
-                          <span className={`col-span-2 pl-6 ${CARD_META_CLASS}`}>{shown.planFit.trim()}</span>
-                        ) : null}
+                        {scope ? <span className={`col-span-2 pl-6 ${CARD_META_CLASS}`}>{scope}</span> : null}
                       </button>
                     );
                   })}
@@ -495,7 +523,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
             ) : null}
 
             {selectedPlanFeatures.length ? (
-              <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+              <ul className="mt-3 grid gap-1.5 sm:grid-cols-2 lg:hidden">
                 {selectedPlanFeatures.map((note) => (
                   <li key={note} className={`flex items-start gap-1.5 ${BODY_CLASS}`}>
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
