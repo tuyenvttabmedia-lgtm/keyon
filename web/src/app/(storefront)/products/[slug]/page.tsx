@@ -386,7 +386,9 @@ export default async function ProductPage({
         const brandRank = Number(b.brandId === product.brandId) - Number(a.brandId === product.brandId);
         return brandRank || a.name.localeCompare(b.name, "vi");
       });
-    related = mapProductsToShopCards(securityRelated).slice(0, 4);
+    const securityCards = mapProductsToShopCards(securityRelated);
+    const seen = new Set(securityCards.map((item) => item.id));
+    related = [...securityCards, ...related.filter((item) => !seen.has(item.id))].slice(0, 4);
   }
 
   const offeringProfile = parseOfferingProfile(product.offeringProfile);

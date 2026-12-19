@@ -27,6 +27,7 @@ import {
   parseSecurityGuideSteps,
   securityLicenseDisplay,
   securitySeatSortValue,
+  shortenSecurityOverview,
   splitSecurityDescription,
 } from "@/storefront/lib/security-pdp";
 import {
@@ -44,21 +45,20 @@ import {
   CARD_PRICE_CLASS,
   CARD_TITLE_CLASS,
   COMPARE_PRICE_CLASS,
-  CTA_COMPACT_CLASS,
   CTA_LABEL_CLASS,
   FIELD_VALUE_NUM_CLASS,
   FORM_ERROR_CLASS,
   FORM_LABEL_CLASS,
   INPUT_TEXT_CLASS,
   LINK_ACCENT_CLASS,
+  NAV_ITEM_ACTIVE_CLASS,
+  NAV_ITEM_CLASS,
   OVERLINE_CLASS,
-  PDP_PRICE_CLASS,
   PDP_TITLE_CLASS,
   SECTION_LEAD_CLASS,
-  SECTION_TITLE_CLASS,
   SUBSECTION_TITLE_CLASS,
+  SUMMARY_TOTAL_CLASS,
   TABLE_CELL_CLASS,
-  TABLE_HEADER_CLASS,
 } from "@/storefront/typography";
 import {
   ELEVATION_CTA_HOVER,
@@ -198,10 +198,14 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
     () => (hasHtmlContent(data.usageGuideHtml) ? parseSecurityGuideSteps(data.usageGuideHtml) : []),
     [data.usageGuideHtml],
   );
-  const descriptionParts = useMemo(
-    () => splitSecurityDescription(data.description),
-    [data.description],
-  );
+  const descriptionParts = useMemo(() => {
+    const split = splitSecurityDescription(data.description);
+    const overview = shortenSecurityOverview(split.leadHtml);
+    return {
+      leadHtml: overview.previewHtml,
+      detailHtml: `${overview.restHtml}${split.detailHtml}`,
+    };
+  }, [data.description]);
   const systemRows = data.systemSpecs;
   const systemFromCms = useMemo(
     () =>
@@ -224,7 +228,8 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
       !isSecurityPlatformSpec(row.label) &&
       !isSecurityCapabilitySpec(row.label, row.value),
   );
-  const related = data.related.filter((item) => item.categoryId === "security").slice(0, 4);
+  const related = data.related.slice(0, 4);
+  const relatedAllSecurity = related.length > 0 && related.every((item) => item.categoryId === "security");
   const sectionKey = sectionsIds(data, descriptionParts, specRows.length, systemRows.length, Boolean(systemFromCms));
 
   const sections = [
@@ -339,7 +344,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
           <span className={BREADCRUMB_CURRENT_CLASS}>{data.name}</span>
         </nav>
 
-        <section className="grid items-start gap-8 pb-8 lg:grid-cols-2 lg:gap-12">
+        <section className="grid items-stretch gap-8 pb-8 lg:grid-cols-2 lg:gap-10">
           <SecurityGallery
             name={data.name}
             brandName={data.brandName}
@@ -367,7 +372,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 {chips.map((chip) => (
                   <li
                     key={chip}
-                    className={`rounded-full border border-border bg-white px-3 py-1 ${CARD_META_CLASS} text-navy`}
+                    className={`rounded-full border border-border bg-white px-3 py-1 ${BODY_CLASS}`}
                   >
                     {chip}
                   </li>
@@ -376,7 +381,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
             ) : null}
 
             <div className="mt-5 flex flex-wrap items-end gap-3">
-              <p className={PDP_PRICE_CLASS}>{formatVnd(variant.priceVnd * qty)}</p>
+              <p className={SUMMARY_TOTAL_CLASS}>{formatVnd(variant.priceVnd * qty)}</p>
               {compare && compare > variant.priceVnd ? (
                 <p className={`pb-1 ${COMPARE_PRICE_CLASS}`}>{formatVnd(compare * qty)}</p>
               ) : null}
@@ -526,8 +531,8 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                   key={section.id}
                   href={`#${section.id}`}
                   aria-current={active ? "location" : undefined}
-                  className={`whitespace-nowrap border-b-2 py-3.5 ${CTA_COMPACT_CLASS} ${
-                    active ? "border-accent text-accent" : "border-transparent text-muted hover:border-accent hover:text-accent"
+                  className={`whitespace-nowrap border-b-2 py-3.5 ${
+                    active ? `border-accent ${NAV_ITEM_ACTIVE_CLASS}` : `border-transparent ${NAV_ITEM_CLASS} text-muted hover:border-accent hover:text-accent`
                   }`}
                 >
                   {section.label}
@@ -540,14 +545,14 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
         {descriptionParts.leadHtml || data.shortDescription ? (
           <section
             id="tong-quan"
-            className="scroll-mt-[9.25rem] grid items-start gap-8 py-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]"
+            className="scroll-mt-[9.25rem] grid items-stretch gap-6 py-8 lg:grid-cols-2"
           >
-            <div>
-              <h2 className={SECTION_TITLE_CLASS}>Tổng quan sản phẩm</h2>
+            <div className="flex flex-col">
+              <h2 className={SUBSECTION_TITLE_CLASS}>Tổng quan sản phẩm</h2>
               {descriptionParts.leadHtml ? (
                 <StaticPageHtml
                   body={descriptionParts.leadHtml}
-                  className="security-pdp-prose blog-prose pdp-prose mt-4 max-w-none"
+                  className="security-pdp-prose mt-3 max-w-none"
                 />
               ) : (
                 <p className={`mt-3 ${BODY_MUTED_CLASS}`}>{data.shortDescription}</p>
@@ -558,14 +563,14 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 </a>
               ) : null}
             </div>
-            <aside className="rounded-2xl border border-accent/25 bg-accent-soft p-5">
-              <p className={`${OVERLINE_CLASS} text-accent`}>Gói đang chọn</p>
-              <p className={`mt-2 ${CARD_TITLE_CLASS}`}>{planTitle(variant, license)}</p>
-              <p className={`mt-2 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
+            <aside className="flex h-full flex-col rounded-2xl border border-accent/25 bg-accent-soft p-5">
+              <h3 className={CARD_TITLE_CLASS}>Gói đang chọn</h3>
+              <p className={`mt-2 ${BODY_CLASS}`}>{planTitle(variant, license)}</p>
+              <p className={`mt-1 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
               <dl className="mt-4 grid gap-3">
                 {highlightRows.map((row) => (
                   <div key={row.label} className="flex items-start justify-between gap-3 border-t border-accent/15 pt-3">
-                    <dt className={CARD_META_CLASS}>{row.label}</dt>
+                    <dt className={FORM_LABEL_CLASS}>{row.label}</dt>
                     <dd className={`text-right ${CARD_TITLE_CLASS}`}>{row.value}</dd>
                   </div>
                 ))}
@@ -576,8 +581,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
 
         {data.features.length ? (
           <section id="tinh-nang" className="scroll-mt-[9.25rem] py-8">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Tính năng sản phẩm</p>
-            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Tính năng nổi bật</h2>
+            <h2 className={SUBSECTION_TITLE_CLASS}>Tính năng nổi bật</h2>
             <ul className="mt-5 grid gap-x-6 gap-y-3 rounded-2xl border border-border bg-white p-5 md:grid-cols-2">
               {data.features.map((feature) => (
                 <li key={feature} className="flex gap-3">
@@ -588,7 +592,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 </li>
               ))}
             </ul>
-            <p className={`mt-4 rounded-r-xl border-l-4 border-accent/40 bg-surface px-4 py-3 ${CARD_META_CLASS}`}>
+            <p className={`mt-4 rounded-r-xl border-l-4 border-accent/40 bg-surface px-4 py-3 ${BODY_MUTED_CLASS}`}>
               Phạm vi tính năng phụ thuộc phiên bản, hệ điều hành, khu vực và điều kiện license. Đối chiếu thông tin chính thức của nhà sản xuất trước khi mua.
             </p>
           </section>
@@ -596,13 +600,12 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
 
         {data.securityCompare ? (
           <section id="so-sanh" className="scroll-mt-[9.25rem] py-8">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Chọn đúng phiên bản</p>
-            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>So sánh phiên bản {data.brandName}</h2>
+            <h2 className={SUBSECTION_TITLE_CLASS}>So sánh phiên bản {data.brandName}</h2>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
               Giá khởi điểm và các thông số khác nhau giữa những phiên bản đang bán.
             </p>
             {data.securityCompare.sharedFacts?.length ? (
-              <p className={`mt-2 ${CARD_META_CLASS}`}>
+              <p className={`mt-2 ${BODY_MUTED_CLASS}`}>
                 Các phiên bản trong bảng dùng chung: {data.securityCompare.sharedFacts.join(" · ")}.
               </p>
             ) : null}
@@ -611,11 +614,11 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 <table className="min-w-[720px] w-full border-collapse">
                   <thead>
                     <tr className="bg-navy text-white">
-                      <th className={`px-4 py-3.5 text-left ${TABLE_HEADER_CLASS} !text-white/80`}>Hạng mục</th>
+                      <th className={`px-4 py-3.5 text-left ${TABLE_CELL_CLASS} font-semibold !text-white`}>Hạng mục</th>
                       {data.securityCompare.columns.map((column) => (
                         <th
                           key={column.slug}
-                          className={`px-4 py-3.5 text-center ${TABLE_HEADER_CLASS} ${column.featured ? "bg-accent !text-white" : "!text-white/80"}`}
+                          className={`px-4 py-3.5 text-center ${TABLE_CELL_CLASS} font-semibold ${column.featured ? "bg-accent !text-white" : "!text-white"}`}
                         >
                           <Link href={column.href} className="hover:underline">{column.name}</Link>
                           {column.featured ? <span className={`mt-1 block ${BADGE_CLASS} text-white`}>Đang xem</span> : null}
@@ -683,14 +686,13 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
 
         {specRows.length || systemRows.length || systemFromCms ? (
           <section id="thong-so" className="scroll-mt-[9.25rem] py-8">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Thông tin license</p>
-            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Thông số gói đang chọn</h2>
+            <h2 className={SUBSECTION_TITLE_CLASS}>Thông số gói đang chọn</h2>
             {highlightRows.length ? (
               <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {highlightRows.map((row) => (
                   <div key={row.label} className="rounded-2xl border border-accent/20 bg-accent-soft px-4 py-4">
-                    <dt className={`${CARD_META_CLASS} text-accent`}>{row.label}</dt>
-                    <dd className={`mt-1 ${CARD_TITLE_CLASS}`}>{row.value}</dd>
+                    <dt className={FORM_LABEL_CLASS}>{row.label}</dt>
+                    <dd className={`mt-1 ${BODY_CLASS} font-semibold`}>{row.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -719,7 +721,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 <SpecTable title="Yêu cầu hệ thống" rows={systemRows} />
               ) : systemFromCms ? (
                 <article className={`overflow-hidden rounded-2xl border border-border bg-white ${ELEVATION_HAIRLINE}`}>
-                  <h3 className={`border-b border-border bg-navy px-4 py-3 ${SUBSECTION_TITLE_CLASS} !text-white`}>
+                  <h3 className={`border-b border-border bg-navy px-4 py-3 ${CARD_TITLE_CLASS} !text-white`}>
                     Yêu cầu hệ thống
                   </h3>
                   <div className="px-4 py-4">
@@ -740,8 +742,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
         ) : null}
 
         <section id="kich-hoat" className="scroll-mt-[9.25rem] rounded-2xl bg-surface px-5 py-8 md:px-7">
-          <p className={`${OVERLINE_CLASS} text-accent`}>Bắt đầu sử dụng</p>
-          <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Hướng dẫn mua và kích hoạt</h2>
+          <h2 className={SUBSECTION_TITLE_CLASS}>Hướng dẫn mua và kích hoạt</h2>
           {guideSteps.length ? (
             <ol className="mt-5 grid gap-3 md:grid-cols-2">
               {guideSteps.map((step, index) => (
@@ -782,7 +783,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 <li key={step.title} className="rounded-xl border border-border bg-white p-4">
                   <p className={`${BADGE_CLASS} text-accent`}>0{index + 1}</p>
                   <h3 className={`mt-2 ${CARD_TITLE_CLASS}`}>{step.title}</h3>
-                  <p className={`mt-1 ${CARD_META_CLASS}`}>{step.body}</p>
+                  <p className={`mt-1 ${BODY_MUTED_CLASS}`}>{step.body}</p>
                 </li>
               ))}
             </ol>
@@ -791,8 +792,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
 
         {descriptionParts.detailHtml ? (
           <section id="mo-ta" className="scroll-mt-[9.25rem] py-8">
-            <p className={`${OVERLINE_CLASS} text-accent`}>Thông tin sản phẩm</p>
-            <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Mô tả chi tiết</h2>
+            <h2 className={SUBSECTION_TITLE_CLASS}>Mô tả chi tiết</h2>
             <div className={`relative mt-5 overflow-hidden rounded-2xl border border-border bg-white p-5 ${descOpen ? "" : "max-h-80"}`}>
               <StaticPageHtml
                 body={descriptionParts.detailHtml}
@@ -811,27 +811,25 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
         ) : null}
 
         {data.faqs.length ? (
-          <section id="faq" className="scroll-mt-[9.25rem] grid gap-6 py-10 lg:grid-cols-[minmax(0,280px)_1fr] lg:items-start">
-            <div>
-              <p className={`${OVERLINE_CLASS} text-accent`}>Hỗ trợ khách hàng</p>
-              <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Câu hỏi thường gặp</h2>
+          <section id="faq" className="scroll-mt-[9.25rem] py-8">
+            <h2 className={SUBSECTION_TITLE_CLASS}>Câu hỏi thường gặp</h2>
+            <div className="mt-4">
+              <FaqAccordion items={data.faqs} />
             </div>
-            <FaqAccordion items={data.faqs} />
           </section>
         ) : null}
 
         {related.length ? (
           <section className="py-8">
             <div className="mb-4 flex items-end justify-between gap-3">
-              <div>
-                <p className={`${OVERLINE_CLASS} text-accent`}>Cùng danh mục</p>
-                <h2 className={`mt-2 ${SECTION_TITLE_CLASS}`}>Sản phẩm bảo mật liên quan</h2>
-              </div>
-              <Link href="/categories/security" className={LINK_ACCENT_CLASS}>
-                Xem tất cả sản phẩm bảo mật →
+              <h2 className={SUBSECTION_TITLE_CLASS}>
+                {relatedAllSecurity ? "Sản phẩm bảo mật liên quan" : "Sản phẩm liên quan"}
+              </h2>
+              <Link href={relatedAllSecurity ? "/categories/security" : "/products"} className={LINK_ACCENT_CLASS}>
+                {relatedAllSecurity ? "Xem tất cả sản phẩm bảo mật →" : "Xem tất cả →"}
               </Link>
             </div>
-            <div className={`grid grid-cols-2 gap-3 ${related.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 lg:gap-3.5">
               {related.map((item) => (
                 <ShopProductCard key={item.id} item={item} />
               ))}
@@ -843,8 +841,7 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
       <section className="mt-6 bg-navy text-white">
         <div className="home-container flex flex-col gap-4 py-8 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className={`${OVERLINE_CLASS} text-accent`}>KEYON đồng hành cùng bạn</p>
-            <h2 className={`mt-2 ${SECTION_TITLE_CLASS} !text-white`}>Cần tư vấn giải pháp bảo mật phù hợp?</h2>
+            <h2 className={`${SUBSECTION_TITLE_CLASS} !text-white`}>Cần tư vấn giải pháp bảo mật phù hợp?</h2>
             <p className={`mt-2 ${BODY_CLASS} !text-white/80`}>
               KEYON hỗ trợ chọn đúng license theo số thiết bị, thời hạn và nền tảng đang dùng.
             </p>
@@ -916,7 +913,7 @@ function SpecTable({
 }) {
   return (
     <article className={`overflow-hidden rounded-2xl border border-accent/25 bg-white ${ELEVATION_HAIRLINE}`}>
-      <h3 className={`bg-navy px-4 py-3 ${SUBSECTION_TITLE_CLASS} !text-white`}>{title}</h3>
+      <h3 className={`bg-navy px-4 py-3 ${CARD_TITLE_CLASS} !text-white`}>{title}</h3>
       {columns === 2 ? (
         <ul className="grid md:grid-cols-2">
           {rows.map((row, index) => (
@@ -935,8 +932,8 @@ function SpecTable({
         <table className="min-w-full border-collapse">
           <thead>
             <tr className="bg-accent-soft">
-              <th className={`px-4 py-2.5 text-left ${TABLE_HEADER_CLASS} text-accent`}>Hạng mục</th>
-              <th className={`px-4 py-2.5 text-left ${TABLE_HEADER_CLASS} text-accent`}>Thông tin</th>
+              <th className={`px-4 py-2.5 text-left ${TABLE_CELL_CLASS} font-semibold text-accent`}>Hạng mục</th>
+              <th className={`px-4 py-2.5 text-left ${TABLE_CELL_CLASS} font-semibold text-accent`}>Thông tin</th>
             </tr>
           </thead>
           <tbody>
@@ -975,8 +972,8 @@ function SecurityGallery({
   discount?: number;
 }) {
   return (
-    <div>
-      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-[radial-gradient(ellipse_at_center,#e7f8f7_0%,#f7fbfc_62%,#ffffff_100%)]">
+    <div className="flex h-full flex-col">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border bg-[radial-gradient(ellipse_at_center,#e7f8f7_0%,#f7fbfc_62%,#ffffff_100%)] lg:aspect-auto lg:min-h-[360px] lg:flex-1">
         {activeImage ? (
           <Image
             src={activeImage}
@@ -1047,7 +1044,7 @@ function SecurityTrustBar({
             </span>
             <div>
               <p className={CARD_TITLE_CLASS}>{item.title}</p>
-              <p className={`mt-1 ${CARD_META_CLASS}`}>{item.body}</p>
+              <p className={`mt-1 ${BODY_MUTED_CLASS}`}>{item.body}</p>
             </div>
           </div>
         ))}

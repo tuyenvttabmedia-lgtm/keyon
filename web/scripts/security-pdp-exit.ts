@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   buildSecurityEditionCompare,
+  shortenSecurityOverview,
   splitSecurityDescription,
   usesSecurityPdpTemplate,
 } from "../src/storefront/lib/security-pdp";
@@ -135,10 +136,22 @@ if (
   fail("11", "single edition should not render comparison");
 }
 
-if (view.includes("Các lớp bảo vệ được nêu trên trang này") || view.includes("Tổng quan {data.name}")) {
-  fail("13", "duplicate overview or protection headings remain");
+if (
+  view.includes("Các lớp bảo vệ được nêu trên trang này") ||
+  view.includes("Tổng quan {data.name}") ||
+  view.includes("Tính năng sản phẩm") ||
+  view.includes("lg:grid-cols-[minmax(0,280px)_1fr]")
+) {
+  fail("13", "duplicate overview headings or unbalanced FAQ layout remain");
 } else {
   pass("13", "overview and feature headings are not repeated");
+}
+
+const overview = shortenSecurityOverview("<p>Mở đầu</p><p>Đoạn sau</p>");
+if (overview.previewHtml === "<p>Mở đầu</p>" && overview.restHtml.includes("Đoạn sau")) {
+  pass("15", "overview preview keeps the opening paragraph");
+} else {
+  fail("15", "overview preview");
 }
 
 const split = splitSecurityDescription(

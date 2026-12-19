@@ -1452,6 +1452,16 @@ html {
   text-align: justify;
 }
 
+.security-pdp-prose {
+  color: #334155;
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.security-pdp-prose p {
+  margin: 0.55em 0;
+}
+
 .security-pdp-prose h3,
 .security-pdp-prose h4 {
   color: #0f172a;

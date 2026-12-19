@@ -237,6 +237,16 @@ export function splitSecurityDescription(html: string): { leadHtml: string; deta
   return { leadHtml, detailHtml };
 }
 
+/** Keep the overview to the opening paragraph so it can sit beside the plan card. */
+export function shortenSecurityOverview(html: string): { previewHtml: string; restHtml: string } {
+  const paragraphs = [...html.matchAll(/<p\b[^>]*>[\s\S]*?<\/p>/gi)].map((match) => match[0]);
+  if (paragraphs.length <= 1) return { previewHtml: html.trim(), restHtml: "" };
+  return {
+    previewHtml: paragraphs[0] ?? html.trim(),
+    restHtml: paragraphs.slice(1).join(""),
+  };
+}
+
 /** Pull a CMS section such as system requirements out for the specs block. */
 export function extractSecurityHeadingSection(html: string, heading: RegExp): string {
   const hit = splitCmsSections(html).find((part) => heading.test(sectionHeading(part)));
