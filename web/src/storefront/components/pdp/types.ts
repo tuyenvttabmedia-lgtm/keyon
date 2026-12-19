@@ -80,6 +80,21 @@ export type PdpProductData = {
   related: ShopProduct[];
   defaultEmail: string;
   loggedIn: boolean;
+  /** Same-brand security editions for the comparison table. Omitted outside the security template. */
+  securityCompare?: SecurityEditionCompare | null;
+};
+
+export type SecurityEditionCompare = {
+  columns: Array<{
+    slug: string;
+    name: string;
+    featured: boolean;
+    href: string;
+  }>;
+  rows: Array<{
+    label: string;
+    values: Array<string | boolean | null>;
+  }>;
 };
 
 export type PdpTabId =

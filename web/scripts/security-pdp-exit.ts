@@ -1,0 +1,132 @@
+/**
+ * Security PDP template exit — category gate, checkout contract, no invented proof.
+ * Run: npx tsx scripts/security-pdp-exit.ts
+ */
+import fs from "node:fs";
+import path from "node:path";
+import {
+  buildSecurityEditionCompare,
+  usesSecurityPdpTemplate,
+} from "../src/storefront/lib/security-pdp";
+
+const root = path.join(__dirname, "..");
+const fail = (id: string, msg: string) => {
+  console.error(`FAIL ${id}: ${msg}`);
+  process.exitCode = 1;
+};
+const pass = (id: string, msg: string) => console.log(`PASS ${id}: ${msg}`);
+
+function read(rel: string) {
+  return fs.readFileSync(path.join(root, rel), "utf8");
+}
+
+if (usesSecurityPdpTemplate("security")) pass("1", "security category uses security template");
+else fail("1", "security category gate");
+
+for (const cat of ["windows", "office", "adobe", "cloud", "backup", "other"]) {
+  if (usesSecurityPdpTemplate(cat)) fail("2", `${cat} must keep current PDP`);
+}
+if (!process.exitCode) pass("2", "non-security categories stay on current PDP");
+
+const page = read("src/app/(storefront)/products/[slug]/page.tsx");
+if (
+  page.includes("usesSecurityPdpTemplate(categoryId)") &&
+  page.includes("<SecurityPdpView data={data} />") &&
+  page.includes("<PdpView data={data} />")
+) {
+  pass("3", "product page branches security template without removing PdpView");
+} else {
+  fail("3", "product page branch missing");
+}
+
+if (page.includes("buildProductJsonLd") && page.includes("buildBreadcrumbJsonLd") && page.includes("buildFaqPageJsonLd")) {
+  pass("4", "existing Product, Breadcrumb, FAQ JSON-LD stay on the product page");
+} else {
+  fail("4", "SEO JSON-LD wiring missing");
+}
+
+const view = read("src/storefront/components/pdp/security/SecurityPdpView.tsx");
+const h1 = view.match(/<h1[\s>]/g) ?? [];
+if (h1.length === 1) pass("5", "security template has one H1");
+else fail("5", `H1 count ${h1.length}`);
+
+if (view.includes('fetch("/api/checkout"') && view.includes("variantId: variant.id") && view.includes("quantity: qty")) {
+  pass("6", "CTA posts the current checkout payload");
+} else {
+  fail("6", "checkout payload drifted");
+}
+
+if (/Norton|4\.8\/5|120 đánh giá|Kaspersky Premium/.test(view)) {
+  fail("7", "template hardcodes mockup product, rating, or review claims");
+} else {
+  pass("7", "template does not hardcode mockup claims");
+}
+
+if (/giỏ hàng|shopping cart|wallet/i.test(view)) fail("8", "cart or wallet copy present");
+else pass("8", "no cart or wallet");
+
+if (view.includes("data.rating") || view.includes("reviewCount")) {
+  fail("9", "security template renders rating fields");
+} else {
+  pass("9", "no rating row");
+}
+
+const compare = buildSecurityEditionCompare("kaspersky-premium", [
+  {
+    slug: "kaspersky-standard",
+    name: "Kaspersky Standard",
+    features: ["Antivirus"],
+    specs: [{ label: "Loại bản quyền", value: "Subscription" }],
+    priceFromVnd: 249000,
+    termLabel: "1 năm",
+    seatsLabel: "1 thiết bị",
+    platformsLabel: "Windows",
+  },
+  {
+    slug: "kaspersky-premium",
+    name: "Kaspersky Premium",
+    features: ["Antivirus", "VPN"],
+    specs: [
+      { label: "Loại bản quyền", value: "Subscription" },
+      { label: "VPN", value: "Unlimited" },
+    ],
+    priceFromVnd: 499000,
+    termLabel: "1 năm",
+    seatsLabel: "1 thiết bị",
+    platformsLabel: "Windows",
+  },
+]);
+if (
+  compare &&
+  compare.columns[0]?.slug === "kaspersky-premium" &&
+  compare.rows.some((row) => row.label === "Loại bản quyền") &&
+  !compare.rows.some((row) => row.label === "VPN") &&
+  !compare.rows.some((row) => row.values.includes(true) || row.values.includes(false))
+) {
+  pass("10", "comparison uses shared catalog specs and skips unmatched feature claims");
+} else {
+  fail("10", "comparison mapping");
+}
+
+if (
+  buildSecurityEditionCompare("solo", [
+    {
+      slug: "solo",
+      name: "Solo",
+      features: [],
+      specs: [],
+      priceFromVnd: 1,
+      termLabel: null,
+      seatsLabel: null,
+      platformsLabel: null,
+    },
+  ]) === null
+) {
+  pass("11", "comparison hidden when only one edition exists");
+} else {
+  fail("11", "single edition should not render comparison");
+}
+
+const pdp = read("src/storefront/components/pdp/PdpView.tsx");
+if (pdp.includes("export function PdpView")) pass("12", "existing PdpView remains");
+else fail("12", "PdpView missing");

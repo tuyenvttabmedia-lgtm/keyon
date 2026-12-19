@@ -7,7 +7,13 @@ import {
   receiveFromDeliverable,
 } from "@/storefront/lib/customer-labels";
 import { PdpView } from "@/storefront/components/pdp/PdpView";
+import { SecurityPdpView } from "@/storefront/components/pdp/security/SecurityPdpView";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
+import {
+  buildSecurityEditionCompare,
+  usesSecurityPdpTemplate,
+} from "@/storefront/lib/security-pdp";
+import { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import {
   computeSocialRating,
   computeSocialReviews,
@@ -351,6 +357,38 @@ export default async function ProductPage({
     ].slice(0, 4);
   }
 
+  if (usesSecurityPdpTemplate(categoryId)) {
+    const securityPool = await prisma.product.findMany({
+      where: {
+        active: true,
+        id: { not: product.id },
+        OR: [{ categoryKey: "security" }, { categoryKey: null }],
+      },
+      include: {
+        brand: true,
+        variants: {
+          where: { active: true },
+          orderBy: { priceVnd: "asc" },
+          take: 1,
+        },
+      },
+    });
+    const securityRelated = securityPool
+      .filter((item) => {
+        const cat =
+          item.categoryKey &&
+          (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
+            ? item.categoryKey
+            : inferCategory(item.brand.name, item.name);
+        return cat === "security";
+      })
+      .sort((a, b) => {
+        const brandRank = Number(b.brandId === product.brandId) - Number(a.brandId === product.brandId);
+        return brandRank || a.name.localeCompare(b.name, "vi");
+      });
+    related = mapProductsToShopCards(securityRelated).slice(0, 4);
+  }
+
   const offeringProfile = parseOfferingProfile(product.offeringProfile);
   const initialDbVariant = variantsRaw.find((v) => v.id === activeVariant.id)!;
   const pdpMode = resolvePdpMode({
@@ -408,6 +446,74 @@ export default async function ProductPage({
     defaultEmail: session?.email ?? "",
     loggedIn: Boolean(session),
   };
+
+  if (usesSecurityPdpTemplate(categoryId)) {
+    const editionPool = await prisma.product.findMany({
+      where: {
+        active: true,
+        brandId: product.brandId,
+        OR: [{ categoryKey: "security" }, { categoryKey: null }],
+      },
+      include: {
+        brand: true,
+        variants: {
+          where: { active: true },
+          orderBy: { priceVnd: "asc" },
+          take: 1,
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+    const editions = editionPool
+      .filter((item) => {
+        const cat =
+          item.categoryKey &&
+          (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
+            ? item.categoryKey
+            : inferCategory(item.brand.name, item.name);
+        return cat === "security" && item.variants[0];
+      })
+      .map((item) => {
+        const cheapest = item.variants[0]!;
+        const presented = resolveLicensePresentation({
+          product: {
+            licenseChannelDefault: item.licenseChannelDefault,
+            licenseTermDefault: item.licenseTermDefault,
+            seatsDefault: item.seatsDefault,
+            activationMethodDefault: item.activationMethodDefault,
+            platforms: item.platforms,
+            language: item.language,
+            transferPolicy: item.transferPolicy,
+            upgradePolicy: item.upgradePolicy,
+            accountRequired: item.accountRequired,
+          },
+          variant: {
+            licenseChannel: cheapest.licenseChannel,
+            licenseTerm: cheapest.licenseTerm,
+            seatsLabel: cheapest.seatsLabel,
+            regionCode: cheapest.regionCode,
+            activationMethod: cheapest.activationMethod,
+          },
+        });
+        const specs = splitSpecsByGroup(parseSpecRows(item.specs)).general.map((row) => ({
+          label: row.label,
+          value: row.value,
+        }));
+        return {
+          slug: item.slug,
+          name: item.name,
+          features: parseStringList(item.features),
+          specs,
+          priceFromVnd: cheapest.priceVnd,
+          termLabel: presented.termLabel,
+          seatsLabel: presented.seats,
+          platformsLabel: presented.platformLabels.length
+            ? presented.platformLabels.join(", ")
+            : null,
+        };
+      });
+    data.securityCompare = buildSecurityEditionCompare(product.slug, editions);
+  }
 
   // E4 / OD9: availability from dedicated resolver — not canBuy alone.
   // Multi-variant: server Offer = initial/default selected variant only
@@ -483,7 +589,11 @@ export default async function ProductPage({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
         />
       ) : null}
-      <PdpView data={data} />
+      {usesSecurityPdpTemplate(categoryId) ? (
+        <SecurityPdpView data={data} />
+      ) : (
+        <PdpView data={data} />
+      )}
     </>
   );
 }
