@@ -24,52 +24,64 @@ type GalleryItem = {
   name: string;
   alt: string;
   crop?: { left: number; top: number; width: number; height: number };
-  maxWidth: number;
+  /** Background used to flatten transparency and pad non-square sources to 1:1. */
+  background: string;
+  /** Output edge length in px (all gallery images are 1:1). */
+  size: number;
 };
 
 const KL = "https://content.kaspersky-labs.com/fm/site-editor";
+const PANEL_BG = "#f4f8fa";
 
 const GALLERY: Record<string, GalleryItem[]> = {
   "kaspersky-next-edr-foundations": [
     {
-      url: `${KL}/3b/3b7c9054985dbe34273497bb93c5eaf0/processed/masthead-1024x674-q93.png`,
-      name: "kaspersky-next-edr-foundations-main.webp",
+      // Official Foundations masthead, square crop around the product mark.
+      url: `${KL}/3b/3b7c9054985dbe34273497bb93c5eaf0/source/masthead-1024x674.png`,
+      name: "kaspersky-next-edr-foundations-main-1x1.webp",
       alt: "Kaspersky Next EDR Foundations",
-      maxWidth: 1024,
+      crop: { left: 350, top: 0, width: 674, height: 674 },
+      background: "#0b1f1c",
+      size: 1024,
     },
     {
-      url: `${KL}/6e/6e145ac8ddc75ca4faf777be788caea5/processed/next-edr-foundations-q93.png`,
-      name: "kaspersky-next-edr-foundations-console-rca.webp",
-      alt: "Kaspersky Next EDR Foundations – Root Cause Analysis và Cloud security trên bảng điều khiển",
-      crop: { left: 0, top: 0, width: 1914, height: 1150 },
-      maxWidth: 1400,
+      url: `${KL}/6e/6e145ac8ddc75ca4faf777be788caea5/source/next-edr-foundations.png`,
+      name: "kaspersky-next-edr-foundations-console-overview-1x1.webp",
+      alt: "Kaspersky Next EDR Foundations ? Root Cause Analysis, Cloud security v? tr?ng th?i b?o v? tr?n b?ng ?i?u khi?n",
+      crop: { left: 0, top: 0, width: 1914, height: 1914 },
+      background: "#ffffff",
+      size: 1600,
     },
     {
-      url: `${KL}/6e/6e145ac8ddc75ca4faf777be788caea5/processed/next-edr-foundations-q93.png`,
-      name: "kaspersky-next-edr-foundations-console-protection.webp",
-      alt: "Kaspersky Next EDR Foundations – Trạng thái bảo vệ thiết bị và lỗ hổng",
-      crop: { left: 0, top: 1450, width: 1914, height: 1450 },
-      maxWidth: 1400,
+      url: `${KL}/6e/6e145ac8ddc75ca4faf777be788caea5/source/next-edr-foundations.png`,
+      name: "kaspersky-next-edr-foundations-console-threats-1x1.webp",
+      alt: "Kaspersky Next EDR Foundations ? M?i ?e d?a, l? h?ng, ng??i d?ng v? thi?t b?",
+      crop: { left: 0, top: 1428, width: 1914, height: 1914 },
+      background: "#ffffff",
+      size: 1600,
     },
   ],
   "kaspersky-next-edr-optimum": [
     {
       url: `${KL}/9d/9d3e0b723d1d26ec5c53c2100f407314/processed/kv-optimum-q93-r1920.png`,
-      name: "kaspersky-next-edr-optimum-main.webp",
+      name: "kaspersky-next-edr-optimum-main-1x1.webp",
       alt: "Kaspersky Next EDR Optimum",
-      maxWidth: 1200,
+      background: "#0b1f1c",
+      size: 1600,
     },
     {
-      url: `${KL}/b5/b593bda564381809918c785fe4c831b0/processed/next-edr-optimum-q93.png`,
-      name: "kaspersky-next-edr-optimum-console-edr.webp",
-      alt: "Kaspersky Next EDR Optimum – Endpoint Detection and Response trên bảng điều khiển",
-      maxWidth: 1400,
+      url: `${KL}/76/76f4956ce45421f0aba4022811ba6bbf/source/imggps-tracking-alerts.png`,
+      name: "kaspersky-next-edr-optimum-alert-details-1x1.webp",
+      alt: "Kaspersky Next EDR Optimum ? Chi ti?t c?nh b?o v? chu?i ho?t ??ng",
+      background: PANEL_BG,
+      size: 1400,
     },
     {
-      url: `${KL}/76/76f4956ce45421f0aba4022811ba6bbf/processed/imggps-tracking-alerts-q93-r1920.png`,
-      name: "kaspersky-next-edr-optimum-alert-details.webp",
-      alt: "Kaspersky Next EDR Optimum – Chi tiết cảnh báo và chuỗi hoạt động",
-      maxWidth: 1400,
+      url: `${KL}/22/227912b5e9ea7265532f2c5bfd7e3a98/source/imggps-tracking-alerts-2.png`,
+      name: "kaspersky-next-edr-optimum-ioc-scan-1x1.webp",
+      alt: "Kaspersky Next EDR Optimum ? Qu?t IOC v? h?nh ??ng ph?n h?i",
+      background: PANEL_BG,
+      size: 1400,
     },
   ],
 };
@@ -266,6 +278,33 @@ async function main() {
   const { uploadMedia } = await import("../src/server/media/service");
   const sharp = (await import("sharp")).default;
 
+  /** Kaspersky CDN sets a short-lived cookie via 302 before serving the file. */
+  async function fetchAsset(url: string): Promise<Buffer> {
+    const jar = new Map<string, string>();
+    let target = url;
+    for (let i = 0; i < 6; i++) {
+      const res = await fetch(target, {
+        redirect: "manual",
+        headers: {
+          "user-agent": "Mozilla/5.0",
+          cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "),
+        },
+      });
+      for (const c of res.headers.getSetCookie()) {
+        const [pair] = c.split(";");
+        const eq = pair.indexOf("=");
+        jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+      }
+      if (res.status >= 300 && res.status < 400) {
+        target = new URL(res.headers.get("location") ?? target, target).toString();
+        continue;
+      }
+      if (!res.ok) throw new Error(`Download failed ${res.status} ${url}`);
+      return Buffer.from(await res.arrayBuffer());
+    }
+    throw new Error(`Too many redirects ${url}`);
+  }
+
   async function ensureImage(item: GalleryItem): Promise<string> {
     const existing = await prisma.mediaAsset.findFirst({
       where: { originalName: item.name },
@@ -273,16 +312,26 @@ async function main() {
       select: { publicUrl: true },
     });
     if (existing?.publicUrl.startsWith("https://")) return existing.publicUrl;
-    const res = await fetch(item.url, { headers: { "user-agent": "Mozilla/5.0" } });
-    if (!res.ok) throw new Error(`Download failed ${res.status} ${item.url}`);
-    let pipeline = sharp(Buffer.from(await res.arrayBuffer()));
-    if (item.crop) pipeline = pipeline.extract(item.crop);
-    const out = await pipeline
-      .resize({ width: item.maxWidth, withoutEnlargement: true })
-      .webp({ quality: 86 })
+    let img = sharp(await fetchAsset(item.url)).flatten({ background: item.background });
+    if (item.crop) img = img.extract(item.crop);
+    const cropped = await img.png().toBuffer();
+    const meta = await sharp(cropped).metadata();
+    const edge = Math.max(meta.width ?? 0, meta.height ?? 0);
+    const padX = edge - (meta.width ?? 0);
+    const padY = edge - (meta.height ?? 0);
+    const square = await sharp(cropped)
+      .extend({
+        left: Math.floor(padX / 2),
+        right: Math.ceil(padX / 2),
+        top: Math.floor(padY / 2),
+        bottom: Math.ceil(padY / 2),
+        background: item.background,
+      })
+      .resize({ width: item.size, height: item.size, withoutEnlargement: false, kernel: "lanczos3" })
+      .webp({ quality: 88 })
       .toBuffer();
     const uploaded = await uploadMedia({
-      file: new File([new Uint8Array(out)], item.name, { type: "image/webp" }),
+      file: new File([new Uint8Array(square)], item.name, { type: "image/webp" }),
       purpose: "product",
       altText: item.alt,
       caption: item.alt,
