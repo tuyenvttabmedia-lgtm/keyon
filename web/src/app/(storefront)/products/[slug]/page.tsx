@@ -71,6 +71,7 @@ import {
   softwareCrossSellRank,
 } from "@/storefront/lib/related-products";
 import { variantAllowsCheckout, variantShowsQuoteCta } from "@/lib/variant-checkout";
+import { volumeTiers } from "@/lib/variant-quantity-rules";
 import {
   resolveWithGlobalFallback,
   toNextMetadata,
@@ -626,7 +627,8 @@ export default async function ProductPage({
     loggedIn: Boolean(session),
   };
 
-  if (usesSecurityPdpTemplate(categoryId)) {
+  // Volume-priced business products compare by quantity band, not by consumer edition.
+  if (usesSecurityPdpTemplate(categoryId) && volumeTiers(variants).length === 0) {
     const editionPool = await prisma.product.findMany({
       where: {
         active: true,

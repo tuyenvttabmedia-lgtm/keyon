@@ -666,7 +666,10 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
             <aside className="rounded-2xl border border-accent/25 bg-accent-soft p-5">
               <h3 className={CARD_TITLE_CLASS}>Gói đang chọn</h3>
               <p className={`mt-2 ${BODY_CLASS}`}>{planTitle(variant, license)}</p>
-              <p className={`mt-1 ${CARD_PRICE_CLASS}`}>{formatVnd(variant.priceVnd)}</p>
+              <p className={`mt-1 ${CARD_PRICE_CLASS}`}>
+                {formatVnd(variant.priceVnd)}
+                {tiered ? " / endpoint / năm" : ""}
+              </p>
               <dl className="mt-4 grid gap-3">
                 {highlightRows.map((row) => (
                   <div key={row.label} className="flex items-start justify-between gap-3 border-t border-accent/15 pt-3">
