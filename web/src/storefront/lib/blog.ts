@@ -25,7 +25,7 @@ export const BLOG_CATEGORIES: {
   { id: "m365", label: "Microsoft 365", icon: "office" },
   { id: "doanh-nghiep", label: "Doanh nghiệp", icon: "building" },
   { id: "bao-mat", label: "Bảo mật", icon: "shield" },
-  { id: "huong-dan", label: "How-to", icon: "guide" },
+  { id: "huong-dan", label: "Hướng dẫn", icon: "guide" },
   { id: "tin-keyon", label: "Tin KEYON", icon: "news" },
 ];
 
@@ -35,7 +35,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   m365: "Microsoft 365",
   "doanh-nghiep": "Doanh nghiệp",
   "bao-mat": "Bảo mật",
-  "huong-dan": "How-to",
+  "huong-dan": "Hướng dẫn",
   "tin-keyon": "Tin KEYON",
 };
 

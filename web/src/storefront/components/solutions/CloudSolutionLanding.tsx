@@ -79,7 +79,7 @@ const SERVICES: {
 }[] = [
   {
     title: "Cloud Infrastructure",
-    description: "VPS Linux, VPS Windows và Dedicated Server trên catalog KEYON. Khách tự quản trị.",
+    description: "VPS Linux, VPS Windows và Dedicated Server. Bạn tự quản trị hệ điều hành và ứng dụng.",
     href: "/categories/cloud",
     Icon: Cloud,
     tone: "bg-sky-100 text-sky-700",
@@ -87,21 +87,21 @@ const SERVICES: {
   {
     title: "Triển khai VPS & Máy chủ",
     description:
-      "Dịch vụ kỹ thuật triển khai trên hạ tầng đã mua — tách biệt với mua gói VPS trên catalog.",
+      "Dịch vụ kỹ thuật triển khai trên hạ tầng bạn đã mua, độc lập với việc mua gói VPS.",
     href: "/services/cloud-server",
     Icon: HardDrive,
     tone: "bg-indigo-100 text-indigo-700",
   },
   {
     title: "Sao lưu liên quan",
-    description: "License backup (Acronis) nằm ở giải pháp Sao lưu — không phải gói hạ tầng Cloud.",
+    description: "License sao lưu Acronis nằm ở giải pháp Sao lưu và khôi phục.",
     href: "/solutions/backup",
     Icon: ShieldCheck,
     tone: "bg-teal-100 text-teal-800",
   },
 ];
 
-/** Catalog infra lines only — no third-party cloud vendor claims. */
+/** Infra lines only — no third-party cloud vendor claims. */
 const PLATFORMS: { name: string }[] = [
   { name: "VPS Linux" },
   { name: "VPS Windows" },
@@ -119,9 +119,9 @@ const SEGMENTS: {
 }[] = [
   {
     title: "Doanh nghiệp vừa & nhỏ",
-    description: "Chọn gói catalog theo ngân sách — mua ngay hoặc gửi báo giá.",
+    description: "Chọn gói theo ngân sách — mua ngay hoặc gửi báo giá.",
     items: [
-      "VPS Linux, VPS Windows và Dedicated Server theo cấu hình trên catalog",
+      "VPS Linux, VPS Windows và Dedicated Server theo cấu hình ghi trên từng gói",
       "Thời hạn rõ trước khi đăng ký",
       "Hỗ trợ kỹ thuật từ KEYON",
     ],
@@ -132,10 +132,10 @@ const SEGMENTS: {
   },
   {
     title: "Doanh nghiệp phát triển",
-    description: "Tăng số lượng seat / gói theo giai đoạn — báo giá theo quy mô.",
+    description: "Mở rộng số lượng người dùng và gói theo từng giai đoạn — báo giá theo quy mô.",
     items: [
       "Báo giá theo số người dùng",
-      "Gói liên quan trên catalog",
+      "Gói VPS và máy chủ theo nhu cầu",
       "Theo dõi đơn trong Tài khoản",
     ],
     href: "/business",
@@ -145,12 +145,12 @@ const SEGMENTS: {
   },
   {
     title: "Doanh nghiệp lớn",
-    description: "Volume / báo giá dự án — bàn giao checklist; không vận hành tenant thuê ngoài.",
+    description: "Số lượng lớn và dự án — báo giá riêng, bàn giao kèm checklist kích hoạt.",
     items: [
-      "Báo giá theo dự án / số lượng",
-      "Bàn giao & checklist kích hoạt",
-      "Hỗ trợ tiếng Việt qua ticket / kinh doanh",
-      "Phối hợp khi cần MSP hạ tầng",
+      "Báo giá theo dự án và số lượng",
+      "Bàn giao kèm checklist kích hoạt",
+      "Hỗ trợ tiếng Việt qua yêu cầu hỗ trợ hoặc đội kinh doanh",
+      "Phối hợp dịch vụ vận hành hạ tầng khi cần",
     ],
     href: "/contact/quote",
     cta: "Gửi yêu cầu báo giá →",
@@ -162,14 +162,14 @@ const SEGMENTS: {
 const STEPS: { title: string; body: string; Icon: LucideIcon }[] = [
   { title: "Chọn gói", body: "Chọn sản phẩm Cloud hoặc hạ tầng phù hợp.", Icon: ShoppingCart },
   { title: "Thanh toán", body: "Thanh toán theo phương thức được hỗ trợ trên KEYON.", Icon: CreditCard },
-  { title: "Nhận bàn giao", body: "Nhận thông tin truy cập VPS sau khi KEYON xử lý provisioning.", Icon: CloudUpload },
+  { title: "Nhận bàn giao", body: "Nhận thông tin truy cập VPS sau khi KEYON khởi tạo máy chủ.", Icon: CloudUpload },
   { title: "Theo dõi", body: "Theo dõi thông tin sản phẩm và hỗ trợ trong Tài khoản KEYON.", Icon: Monitor },
 ];
 
 const HERO_VALUES: { title: string; body: string; Icon: LucideIcon }[] = [
   {
-    title: "Gói trên catalog",
-    body: "Đăng ký VPS hoặc thuê Dedicated Server đang được KEYON cung cấp.",
+    title: "Gói VPS và máy chủ",
+    body: "Đăng ký VPS hoặc thuê Dedicated Server với cấu hình ghi rõ trên từng gói.",
     Icon: Server,
   },
   {
@@ -235,7 +235,7 @@ export function CloudSolutionLanding({ featured, heroImageUrl }: Props) {
                 Cloud & Hạ tầng cho doanh nghiệp
               </h1>
               <p className={`mt-3 max-w-lg sm:mt-4 ${PAGE_LEAD_CLASS}`}>
-                VPS Linux, VPS Windows và Dedicated Server trên KEYON. Khách tự quản trị. Cấu hình và thời hạn rõ
+                VPS Linux, VPS Windows và Dedicated Server trên KEYON. Bạn tự quản trị. Cấu hình và thời hạn rõ
                 trước khi đăng ký.
               </p>
 
@@ -257,7 +257,7 @@ export function CloudSolutionLanding({ featured, heroImageUrl }: Props) {
               </ul>
 
               <p className={`order-4 mt-4 max-w-lg sm:order-none sm:mt-5 ${BODY_MUTED_CLASS}`}>
-                Lưu ý: VPS và Dedicated Server trên catalog là self-managed. KEYON không quản trị hệ điều hành, ứng dụng
+                Lưu ý: VPS và Dedicated Server do bạn tự quản trị. KEYON không quản trị hệ điều hành, ứng dụng
                 hay hạ tầng Cloud thuê ngoài của doanh nghiệp.
               </p>
 
@@ -329,7 +329,7 @@ export function CloudSolutionLanding({ featured, heroImageUrl }: Props) {
           <header className="mx-auto max-w-2xl text-center">
             <h2 className={SECTION_TITLE_CLASS}>Nền tảng & thương hiệu</h2>
             <p className={`mt-2.5 ${SECTION_LEAD_CLASS}`}>
-              Khám phá các nền tảng Cloud, Backup và hạ tầng đang có trên catalog KEYON.
+              Các dòng hạ tầng Cloud mà KEYON cung cấp.
             </p>
           </header>
 
@@ -345,7 +345,7 @@ export function CloudSolutionLanding({ featured, heroImageUrl }: Props) {
           </ul>
 
           <p className={`mx-auto mt-5 max-w-2xl text-center ${BODY_MUTED_CLASS}`}>
-            Ba dòng hạ tầng trên catalog KEYON. Khách tự quản trị hệ điều hành và ứng dụng.
+            Ba dòng hạ tầng của KEYON. Bạn tự quản trị hệ điều hành và ứng dụng.
             Triển khai kỹ thuật nằm ở mục Dịch vụ khi cần.
           </p>
         </div>
@@ -532,7 +532,7 @@ export function CloudSolutionLanding({ featured, heroImageUrl }: Props) {
       </section>
 
       <RelatedTechnicalServices
-        lead="Mua VPS/Dedicated trên catalog khác với thuê KEYON triển khai hoặc quản trị hệ thống."
+        lead="Mua VPS hoặc Dedicated Server khác với thuê KEYON triển khai hay quản trị hệ thống."
         services={[
           {
             label: "Triển khai VPS & Máy chủ",
@@ -544,7 +544,7 @@ export function CloudSolutionLanding({ featured, heroImageUrl }: Props) {
             label: "Managed IT / MSP",
             href: "/services/managed-it",
             blurb:
-              "Đồng hành vận hành IT theo hợp đồng dịch vụ — tách biệt với việc mua hạ tầng trên catalog.",
+              "Đồng hành vận hành IT theo hợp đồng dịch vụ, độc lập với việc mua hạ tầng.",
           },
         ]}
       />

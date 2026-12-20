@@ -29,7 +29,7 @@ export async function generateMetadata({
       path: "/products",
       title: `Tìm “${q}” | Sản phẩm KEYON`,
       description:
-        "Kết quả tìm kiếm trên catalog KEYON — bản quyền chính hãng, giao nhận rõ ràng.",
+        "Kết quả tìm kiếm sản phẩm trên KEYON — bản quyền chính hãng, giao nhận rõ ràng.",
     });
     return toNextMetadata(seo, {
       robotsIndex: false,

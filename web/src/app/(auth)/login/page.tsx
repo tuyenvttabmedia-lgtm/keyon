@@ -16,7 +16,7 @@ export default async function LoginPage() {
   return (
     <AuthSplitShell
       headline="Quản lý giấy phép trong Tài khoản KEYON"
-      subtext="Đăng nhập để xem đơn, license và hỗ trợ — thanh toán rõ, giao hàng tách biệt."
+      subtext="Đăng nhập để xem đơn, license và hỗ trợ — thanh toán rõ ràng, theo dõi bàn giao từng đơn."
     >
       <AuthCard
         title="Đăng nhập"

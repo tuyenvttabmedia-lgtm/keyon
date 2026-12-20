@@ -305,7 +305,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
       : [
           { n: "01", title: "Chọn gói", body: "Chọn gói theo CPU, RAM, storage và thời hạn cần dùng." },
           { n: "02", title: "Thanh toán", body: "Thanh toán đơn trên KEYON." },
-          { n: "03", title: "KEYON xử lý", body: "KEYON xử lý provisioning sau khi thanh toán được xác nhận." },
+          { n: "03", title: "KEYON xử lý", body: "KEYON khởi tạo máy sau khi thanh toán được xác nhận." },
           { n: "04", title: "Nhận máy", body: "Thông tin truy cập nằm trong email. Khách tự quản trị máy." },
         ]
   );
@@ -710,7 +710,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
               <div>
                 <h2 className={SECTION_TITLE_CLASS}>Các gói {data.name}</h2>
                 <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
-                  Giá, cấu hình và nhu cầu phù hợp theo thời hạn đang chọn. Thông số lấy từ catalog của từng gói.
+                  Giá, cấu hình và nhu cầu phù hợp theo thời hạn đang chọn. Thông số theo đúng cấu hình của từng gói.
                 </p>
               </div>
               <a href="#so-sanh" className={LINK_ACCENT_CLASS}>
@@ -773,7 +773,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
           <section id="so-sanh" className="mt-10 scroll-mt-28">
             <h2 className={SECTION_TITLE_CLASS}>So sánh gói {data.name}</h2>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-              Giá, CPU, RAM, storage, băng thông và thông tin dịch vụ theo catalog của từng gói.
+              Giá, CPU, RAM, storage, băng thông và thông tin dịch vụ theo đúng cấu hình của từng gói.
             </p>
             <CompareTable compare={planCompare} priceLabels={["Giá"]} />
           </section>

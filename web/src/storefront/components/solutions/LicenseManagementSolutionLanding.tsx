@@ -55,7 +55,7 @@ const HERO_POINTS: { title: string; body: string; Icon: LucideIcon }[] = [
   },
   {
     title: "Chủ động gia hạn",
-    body: "Mua lại trên catalog hoặc gửi báo giá khi cần số lượng lớn.",
+    body: "Mua lại trên KEYON hoặc gửi báo giá khi cần số lượng lớn.",
     Icon: Bell,
   },
   {
@@ -68,22 +68,22 @@ const HERO_POINTS: { title: string; body: string; Icon: LucideIcon }[] = [
 const FEATURES: { title: string; body: string; Icon: LucideIcon }[] = [
   {
     title: "Danh sách trong Tài sản",
-    body: "Lọc đang dùng / chờ / hết hạn — đối chiếu nhanh sau đăng nhập.",
+    body: "Lọc theo đang dùng, chờ kích hoạt hoặc hết hạn — đối chiếu nhanh sau khi đăng nhập.",
     Icon: LayoutGrid,
   },
   {
     title: "Trạng thái & hạn dùng",
-    body: "Mỗi license gắn ngày hết hạn khi có — không phải SAM phòng ban đầy đủ.",
+    body: "Mỗi license hiển thị trạng thái và ngày hết hạn (nếu có) để bạn chủ động gia hạn.",
     Icon: BarChart3,
   },
   {
     title: "Gia hạn qua mua lại / báo giá",
-    body: "Không tự trừ tiền renew. Tiếp tục trên shop hoặc form báo giá doanh nghiệp.",
+    body: "KEYON không tự trừ tiền khi gia hạn. Bạn mua lại trên website hoặc gửi yêu cầu báo giá doanh nghiệp.",
     Icon: Package,
   },
   {
     title: "Bảo vệ khi xem key",
-    body: "Cần xác minh email trước khi hiện payload — giảm rủi ro lộ license.",
+    body: "Cần xác minh email trước khi hiển thị key — giảm rủi ro lộ license.",
     Icon: ShieldCheck,
   },
 ];
@@ -92,7 +92,7 @@ const STEPS: { n: string; title: string; body: string; Icon: LucideIcon }[] = [
   {
     n: "1",
     title: "Mua & nhận license",
-    body: "Sau thanh toán, deliverable vào Tài khoản (Đơn hàng / Tài sản).",
+    body: "Sau thanh toán, license được bàn giao vào Tài khoản (Đơn hàng / Tài sản).",
     Icon: Package,
   },
   {
@@ -110,7 +110,7 @@ const STEPS: { n: string; title: string; body: string; Icon: LucideIcon }[] = [
   {
     n: "4",
     title: "Gia hạn hoặc báo giá",
-    body: "Mua lại đúng SKU trên catalog, hoặc gửi yêu cầu khi cần số lượng lớn.",
+    body: "Mua lại đúng gói trên KEYON, hoặc gửi yêu cầu khi cần số lượng lớn.",
     Icon: KeyRound,
   },
 ];
@@ -126,7 +126,7 @@ const BRANDS: {
   {
     id: "m365",
     name: "Microsoft 365",
-    body: "Mua gói trên catalog — theo dõi hạn trong Tài sản.",
+    body: "Mua gói trên KEYON — theo dõi hạn trong Tài sản.",
     href: "/categories/office",
   },
   {
@@ -311,9 +311,9 @@ export function LicenseManagementSolutionLanding({
       <section className="home-section">
         <div className="home-container">
           <header className="max-w-2xl">
-            <h2 className={SECTION_TITLE_CLASS}>Bản quyền phổ biến trên catalog</h2>
+            <h2 className={SECTION_TITLE_CLASS}>Bản quyền phổ biến</h2>
             <p className={`mt-2.5 ${SECTION_LEAD_CLASS}`}>
-              Mua trên KEYON rồi theo dõi trong Tài sản — không phải phân bổ seat nội bộ.
+              Mua trên KEYON rồi theo dõi thời hạn và thông tin bàn giao trong Tài sản.
             </p>
           </header>
 
@@ -348,7 +348,7 @@ export function LicenseManagementSolutionLanding({
                   </span>
                   <p className={`min-w-0 break-words ${CARD_TITLE_CLASS} text-accent`}>Xem tất cả</p>
                 </span>
-                <p className={`mt-2 break-words ${CARD_META_CLASS}`}>Toàn bộ catalog bản quyền</p>
+                <p className={`mt-2 break-words ${CARD_META_CLASS}`}>Toàn bộ sản phẩm bản quyền</p>
                 <span className={`mt-auto pt-3 ${LINK_ACCENT_CLASS}`}>Duyệt sản phẩm →</span>
               </Link>
             </li>

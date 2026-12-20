@@ -60,7 +60,7 @@ export const RESOURCE_SECTION_META: Record<
     label: "Hướng dẫn",
     title: "Hướng dẫn",
     subtitle:
-      "How-to: kích hoạt, nhận license, kiểm tra bản quyền và dùng Tài khoản KEYON.",
+      "Hướng dẫn kích hoạt, nhận license, kiểm tra bản quyền và dùng Tài khoản KEYON.",
     slug: RESOURCE_SECTION_SLUG.guides,
   },
   news: {

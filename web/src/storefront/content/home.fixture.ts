@@ -224,7 +224,7 @@ export const homeFixture: HomeContent = {
       {
         id: "cloud",
         title: "Cloud & Hạ tầng",
-        description: "Gói cloud / hạ tầng trên catalog KEYON.",
+        description: "Gói VPS và máy chủ với cấu hình ghi rõ trên từng gói.",
         href: "/solutions/cloud",
         art: "cloud",
       },
@@ -238,7 +238,7 @@ export const homeFixture: HomeContent = {
       {
         id: "backup",
         title: "Sao lưu và khôi phục",
-        description: "License backup trên catalog — kích hoạt trên hạ tầng của bạn.",
+        description: "License sao lưu — kích hoạt trên hạ tầng của bạn.",
         href: "/solutions/backup",
         art: "backup",
       },

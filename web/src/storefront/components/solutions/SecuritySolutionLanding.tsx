@@ -79,7 +79,7 @@ const ICON_SM = { size: 18, strokeWidth: 1.85, "aria-hidden": true as const };
 const HERO_POINTS: { title: string; body: string; Icon: LucideIcon }[] = [
   {
     title: "Bảo vệ thiết bị / endpoint",
-    body: "License Kaspersky và Bitdefender đang có trên catalog — bảo vệ máy tính và thiết bị theo gói.",
+    body: "Kaspersky và Bitdefender — bảo vệ máy tính và thiết bị theo từng gói.",
     Icon: ShieldCheck,
   },
   {
@@ -102,7 +102,7 @@ const TRUST_POINTS: { title: string; body: string; Icon: LucideIcon }[] = [
   },
   {
     title: "Tính năng theo gói",
-    body: "Biết rõ tính năng, thiết bị và phạm vi sử dụng của từng SKU.",
+    body: "Biết rõ tính năng, thiết bị và phạm vi sử dụng của từng gói.",
     Icon: Shield,
   },
   {
@@ -120,22 +120,22 @@ const TRUST_POINTS: { title: string; body: string; Icon: LucideIcon }[] = [
 const PILLARS: { title: string; body: string; Icon: LucideIcon }[] = [
   {
     title: "Endpoint & thiết bị",
-    body: "Bảo vệ máy tính / thiết bị theo số seat của từng gói Kaspersky hoặc Bitdefender.",
+    body: "Bảo vệ máy tính / thiết bị theo số thiết bị của từng gói Kaspersky hoặc Bitdefender.",
     Icon: Monitor,
   },
   {
     title: "Tính năng theo vendor",
-    body: "Web shield, chống malware và các tính năng kèm theo gói — xem chi tiết trên từng PDP.",
+    body: "Web shield, chống malware và các tính năng kèm theo gói — xem chi tiết trên trang từng sản phẩm.",
     Icon: Shield,
   },
   {
     title: "Đa thiết bị (theo gói)",
-    body: "Một số gói hỗ trợ Windows, macOS hoặc Android — chỉ khi sản phẩm ghi rõ trên catalog.",
+    body: "Một số gói hỗ trợ Windows, macOS hoặc Android — nền tảng được ghi rõ trên từng sản phẩm.",
     Icon: Cloud,
   },
   {
-    title: "Nhu cầu ngoài catalog",
-    body: "Email gateway, identity hay bảo mật mạng doanh nghiệp: gửi tư vấn — không suy ra từ gói antivirus hiện có.",
+    title: "Bảo mật cho doanh nghiệp",
+    body: "Email gateway, quản lý danh tính hay bảo mật mạng: gửi yêu cầu để KEYON tư vấn phương án phù hợp.",
     Icon: Headphones,
   },
 ];
@@ -229,9 +229,9 @@ export function SecuritySolutionLanding({ featured, heroImageUrl }: Props) {
                 Bảo mật thiết bị và endpoint
               </h1>
               <p className={`mt-4 max-w-xl ${PAGE_LEAD_CLASS}`}>
-                License bảo mật endpoint đang có trên KEYON — Kaspersky và Bitdefender. Thông tin
-                gói rõ trước khi mua; hỗ trợ kích hoạt bằng tiếng Việt. Nhu cầu ngoài catalog: gửi
-                tư vấn.
+                Phần mềm bảo mật Kaspersky và Bitdefender cho máy tính và thiết bị. Thông tin gói
+                rõ trước khi mua; hỗ trợ kích hoạt bằng tiếng Việt. Cần giải pháp cho doanh
+                nghiệp? Gửi yêu cầu để KEYON tư vấn.
               </p>
 
               <ul className="mt-6 space-y-3.5">
@@ -489,14 +489,14 @@ export function SecuritySolutionLanding({ featured, heroImageUrl }: Props) {
             label: "Triển khai bảo mật",
             href: "/services/security-deployment",
             blurb:
-              "Dịch vụ kỹ thuật triển khai/cấu hình bảo mật trên hạ tầng của bạn — tách biệt với mua license antivirus trên catalog.",
+              "Dịch vụ kỹ thuật triển khai và cấu hình bảo mật trên hạ tầng của bạn, độc lập với việc mua license antivirus.",
           },
         ]}
       />
 
       <SolutionFinalCta
         title="Chưa biết chọn gói bảo mật nào?"
-        subtitle="KEYON hỗ trợ bạn chọn gói endpoint phù hợp theo số thiết bị. Nhu cầu ngoài catalog — gửi tư vấn."
+        subtitle="KEYON hỗ trợ bạn chọn gói endpoint phù hợp theo số thiết bị. Cần giải pháp cho doanh nghiệp? Gửi yêu cầu để được tư vấn."
         primaryHref="/contact/quote"
         primaryLabel="Gửi yêu cầu tư vấn →"
         secondaryHref="/categories/security"

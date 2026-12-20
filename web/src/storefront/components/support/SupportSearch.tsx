@@ -153,7 +153,7 @@ export function SupportSearch({ docs, suggestions, size = "hero" }: Props) {
                   className="inline-flex h-10 items-center rounded-xl bg-accent px-4 text-[13px] font-semibold text-white"
                   onClick={() => setOpen(false)}
                 >
-                  Tạo ticket
+                  Gửi yêu cầu hỗ trợ
                 </Link>
                 <Link
                   href={GUIDES_HREF}

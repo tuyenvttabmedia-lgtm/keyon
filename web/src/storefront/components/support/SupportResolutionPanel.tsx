@@ -22,7 +22,7 @@ export function SupportResolutionPanel() {
           <div className="min-w-0 max-w-xl">
             <h2 className={SECTION_TITLE_CLASS}>Vẫn cần hỗ trợ?</h2>
             <p className={`mt-2.5 ${SECTION_LEAD_CLASS}`}>
-              Gửi ticket để KEYON theo dõi và trả lời. Cần đăng nhập tài khoản.
+              Gửi yêu cầu để KEYON theo dõi và trả lời. Cần đăng nhập tài khoản.
             </p>
           </div>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
@@ -30,13 +30,13 @@ export function SupportResolutionPanel() {
               href={TICKETS_HREF}
               className={`inline-flex h-12 items-center justify-center rounded-xl bg-accent px-6 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER}`}
             >
-              Tạo ticket
+              Gửi yêu cầu hỗ trợ
             </Link>
             <Link
               href={TICKETS_HREF}
               className={`inline-flex h-12 items-center justify-center rounded-xl border border-border bg-white px-6 ${CTA_LABEL_CLASS} text-navy ${TRANSITION_UI} hover:border-accent hover:text-accent`}
             >
-              Kiểm tra ticket
+              Xem yêu cầu đã gửi
             </Link>
           </div>
         </div>

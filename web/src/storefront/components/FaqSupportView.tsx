@@ -289,7 +289,7 @@ export function FaqSupportView({
         <p className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted">
           {searching
             ? "Không có câu hỏi phù hợp. Thử từ khóa khác hoặc chọn danh mục bên trái."
-            : "Danh mục này chưa có câu hỏi. Trong CMS → FAQ, gắn câu hỏi rồi Lưu và xuất bản."}
+            : "Chưa có câu hỏi trong nhóm này. Bạn có thể chọn nhóm khác hoặc gửi yêu cầu hỗ trợ."}
         </p>
       );
     }

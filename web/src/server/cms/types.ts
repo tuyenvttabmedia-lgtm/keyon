@@ -1177,7 +1177,7 @@ export const defaultCmsCheckout: CmsCheckout = {
   warrantyBadge: "Hỗ trợ kích hoạt",
   emailHelp: "Tự động gửi sau khi thanh toán",
   paidNote:
-    "KEYON gửi giấy phép sau khi nhận tiền. Đã thanh toán ≠ đã giao — theo dõi trong Đơn hàng / Tài sản.",
+    "KEYON gửi giấy phép sau khi nhận tiền. Bạn có thể theo dõi trạng thái bàn giao trong Đơn hàng / Tài sản.",
   continueCtaLabel: "Tiếp tục thanh toán",
   continueCtaHint: "Bước tiếp theo: VietQR / hướng dẫn chuyển khoản",
   confirmTitle: "Xác nhận tiếp theo để hoàn tất giao dịch",
@@ -1207,7 +1207,7 @@ export const defaultCmsCheckout: CmsCheckout = {
       id: "s3",
       title: "Hoàn tất & nhận license",
       description:
-        "Sau khi nhận tiền, KEYON giao theo chiến lược gói (Instant hoặc xử lý thủ công) — theo dõi trong Đơn hàng.",
+        "Sau khi nhận tiền, KEYON giao theo hình thức của từng gói (tự động hoặc xử lý thủ công) — theo dõi trong Đơn hàng.",
     },
   ],
   qrCardTitle: "QR Code thanh toán",
@@ -1230,7 +1230,7 @@ export const defaultCmsCheckout: CmsCheckout = {
     {
       id: "w2",
       title: "Giao theo gói",
-      description: "Instant: thường vài phút sau khi nhận tiền — xem ghi chú sản phẩm",
+      description: "Giao tự động: thường vài phút sau khi nhận tiền — xem ghi chú sản phẩm",
     },
     {
       id: "w3",
@@ -1268,7 +1268,7 @@ export const defaultCmsCheckout: CmsCheckout = {
     {
       id: "ct3",
       label: "Hỗ trợ tiếng Việt",
-      sub: "Ticket trong Tài khoản / liên hệ",
+      sub: "Yêu cầu hỗ trợ trong Tài khoản / liên hệ",
     },
   ],
   paymentMethods: [
@@ -1320,7 +1320,7 @@ export const defaultCmsCheckout: CmsCheckout = {
   licenseHideLabel: "Ẩn",
   licenseCopyLabel: "Sao chép",
   licensePendingNote:
-    "Đã thanh toán ≠ đã giao. KEYON đang xử lý — license sẽ hiện tại đây khi sẵn sàng (hoặc trong Tài sản).",
+    "Đơn đã thanh toán. KEYON đang xử lý — license sẽ hiện tại đây khi sẵn sàng (hoặc trong Tài sản).",
   activationStepsTitle: "Hướng dẫn kích hoạt nhanh",
   activationSteps: [
     { id: "a1", text: "Nhấn Windows + I để mở Cài đặt." },
@@ -1481,7 +1481,7 @@ export const defaultCmsContact: CmsContact = {
   heroTitle: "Liên hệ với",
   heroTitleAccent: "KEYON",
   heroLead:
-    "Gửi tin nhắn, email hoặc tạo ticket. KEYON phản hồi trong giờ làm việc.",
+    "Gửi tin nhắn, email hoặc tạo yêu cầu hỗ trợ. KEYON phản hồi trong giờ làm việc.",
   mapCompany: "KEYON",
   mapAddress: "",
   mapMapsUrl: "",
@@ -1495,8 +1495,8 @@ export const defaultCmsContact: CmsContact = {
   emailLabel: "Email",
   emailValue: "support@keyon.vn",
   emailHint: "Phản hồi trong giờ làm việc",
-  chatLabel: "Ticket hỗ trợ",
-  chatValue: "Tạo ticket trong Tài khoản",
+  chatLabel: "Yêu cầu hỗ trợ",
+  chatValue: "Tạo yêu cầu hỗ trợ trong Tài khoản",
   chatHint: "Theo dõi và trả lời có lịch sử",
   chatHref: "/account/tickets",
   hoursLabel: "Giờ làm việc",
@@ -1528,12 +1528,12 @@ export const defaultCmsContact: CmsContact = {
   formSuccess: "Đã gửi tin nhắn. KEYON sẽ phản hồi sớm nhất có thể.",
   instantTitle: "Cần hỗ trợ theo dõi?",
   instantBody:
-    "Tạo ticket trong Tài khoản để KEYON theo dõi và trả lời có lịch sử.",
-  instantCta: "Tạo ticket hỗ trợ",
+    "Tạo yêu cầu hỗ trợ trong Tài khoản để KEYON theo dõi và trả lời có lịch sử.",
+  instantCta: "Tạo yêu cầu hỗ trợ",
   instantCtaHref: "/account/tickets",
   instantPerks: [
     "Phản hồi trong giờ làm việc",
-    "Lịch sử ticket trong tài khoản",
+    "Lịch sử yêu cầu hỗ trợ trong tài khoản",
     "Bảo mật thông tin liên hệ",
   ],
 };
@@ -1626,7 +1626,7 @@ export const defaultCmsPolicy: CmsPolicy = {
   supportEmailHint: "Phản hồi trong 2 giờ",
   sidebarTitle: "Danh mục chính sách",
   detailSupportTitle: "Cần hỗ trợ?",
-  detailSupportBody: "Đội ngũ KEYON sẵn sàng hỗ trợ bạn trong giờ làm việc hoặc qua ticket.",
+  detailSupportBody: "Đội ngũ KEYON sẵn sàng hỗ trợ bạn trong giờ làm việc hoặc qua yêu cầu hỗ trợ.",
   detailUpdatedLabel: "Cập nhật lần cuối",
   detailPdfLabel: "Tải xuống PDF",
   openSectionCount: 2,
@@ -1678,7 +1678,7 @@ export const defaultCmsPolicy: CmsPolicy = {
       slug: "delivery",
       title: "Chính sách giao hàng",
       description:
-        "SLA Instant / Manual, cách nhận license và theo dõi trạng thái đơn hàng.",
+        "Thời gian giao, cách nhận license và theo dõi trạng thái đơn hàng.",
       iconKey: "delivery",
       updatedAt: "2025-05-15",
       body: policyBody(
@@ -1688,20 +1688,20 @@ export const defaultCmsPolicy: CmsPolicy = {
             p: "KEYON giao sản phẩm số (key / tài khoản / kích hoạt) vào Tài khoản sau khi thanh toán thành công. Không giao hàng vật lý.",
           },
           {
-            h: "2. SLA Instant & Manual",
+            h: "2. Thời gian giao",
             bullets: [
-              "Instant: thường ≤ 15–30 phút sau thanh toán",
-              "Manual: 2–8 giờ làm việc tùy sản phẩm và tồn kho",
-              "Thanh toán thành công ≠ đã giao — theo dõi trạng thái đơn",
+              "Giao tự động: thường ≤ 15–30 phút sau thanh toán",
+              "Giao thủ công: 2–8 giờ làm việc tùy sản phẩm và tồn kho",
+              "Theo dõi trạng thái giao license trong Đơn hàng và Tài sản",
             ],
           },
           {
             h: "3. Nhận license",
-            p: "License hiển thị trong Tài khoản → Đơn hàng / License sau khi fulfillment thành công.",
+            p: "License hiển thị trong Tài khoản → Đơn hàng / License sau khi bàn giao thành công.",
           },
           {
             h: "4. Sự cố giao hàng",
-            p: "Nếu quá SLA, liên hệ hỗ trợ kèm mã đơn để được ưu tiên xử lý.",
+            p: "Nếu quá thời gian cam kết, liên hệ hỗ trợ kèm mã đơn để được ưu tiên xử lý.",
           },
         ],
         "Chính sách giao hàng mô tả cách KEYON chuyển license số đến bạn và khung thời gian cam kết.",
@@ -1731,11 +1731,11 @@ export const defaultCmsPolicy: CmsPolicy = {
           },
           {
             h: "3. Cách gửi yêu cầu",
-            p: "Gửi yêu cầu kèm mã đơn qua Liên hệ hoặc ticket trong Tài khoản trong giờ hỗ trợ.",
+            p: "Gửi yêu cầu kèm mã đơn qua Liên hệ hoặc yêu cầu hỗ trợ trong Tài khoản trong giờ hỗ trợ.",
           },
           {
             h: "4. Thời gian xử lý",
-            p: "KEYON xác nhận tiếp nhận trong giờ làm việc gần nhất và cập nhật kết quả trên ticket.",
+            p: "KEYON xác nhận tiếp nhận trong giờ làm việc gần nhất và cập nhật kết quả trên yêu cầu hỗ trợ.",
           },
         ],
         "Hoàn tiền được xét theo từng case — ưu tiên minh bạch và có dấu vết xử lý nội bộ.",
@@ -1790,7 +1790,7 @@ export const defaultCmsPolicy: CmsPolicy = {
             bullets: [
               "Thông tin tài khoản: họ tên, email, số điện thoại (nếu có)",
               "Thông tin đơn hàng và thanh toán (mã đơn, số tiền, trạng thái)",
-              "Nhật ký hỗ trợ / ticket khi bạn liên hệ",
+              "Nhật ký hỗ trợ khi bạn liên hệ",
             ],
           },
           {
@@ -1863,7 +1863,7 @@ export const defaultCmsPolicy: CmsPolicy = {
       slug: "support",
       title: "Chính sách hỗ trợ",
       description:
-        "Kênh hỗ trợ, giờ làm việc Inbox và ưu tiên xử lý ticket.",
+        "Kênh hỗ trợ, giờ làm việc và ưu tiên xử lý yêu cầu hỗ trợ.",
       iconKey: "support",
       updatedAt: "2025-05-15",
       body: policyBody(
@@ -1872,7 +1872,7 @@ export const defaultCmsPolicy: CmsPolicy = {
             h: "1. Kênh hỗ trợ",
             bullets: [
               "FAQ và trang Chính sách (tự phục vụ)",
-              "Form Liên hệ / ticket trong Tài khoản",
+              "Form Liên hệ / yêu cầu hỗ trợ trong Tài khoản",
               "Hotline trong giờ hành chính",
             ],
           },
@@ -1889,7 +1889,7 @@ export const defaultCmsPolicy: CmsPolicy = {
             p: "Mã đơn, email tài khoản, mô tả lỗi và ảnh/video (nếu có) giúp xử lý nhanh hơn.",
           },
         ],
-        "KEYON ưu tiên hỗ trợ dựa trên ticket và kênh chính thức để giữ dấu vết xử lý rõ ràng.",
+        "KEYON ưu tiên hỗ trợ dựa trên yêu cầu hỗ trợ và kênh chính thức để giữ dấu vết xử lý rõ ràng.",
       ),
     },
     {
@@ -1904,11 +1904,11 @@ export const defaultCmsPolicy: CmsPolicy = {
         [
           {
             h: "1. Tiếp nhận khiếu nại",
-            p: "Gửi khiếu nại qua ticket hoặc email hỗ trợ, ghi rõ mã đơn, thời điểm và bằng chứng liên quan.",
+            p: "Gửi khiếu nại qua yêu cầu hỗ trợ hoặc email hỗ trợ, ghi rõ mã đơn, thời điểm và bằng chứng liên quan.",
           },
           {
             h: "2. Thời hạn phản hồi",
-            p: "KEYON xác nhận đã nhận trong giờ làm việc gần nhất và cập nhật tiến độ trên ticket.",
+            p: "KEYON xác nhận đã nhận trong giờ làm việc gần nhất và cập nhật tiến độ trên yêu cầu hỗ trợ.",
           },
           {
             h: "3. Kết quả xử lý",
@@ -2011,7 +2011,7 @@ Home phù hợp cá nhân hoặc hộ kinh doanh nhỏ không cần quản trị
 Môi trường làm việc chuyên nghiệp, máy join domain, hoặc yêu cầu bảo mật endpoint nên ưu tiên Pro. Chi phí license cao hơn nhưng giảm rủi ro vận hành.
 
 ## 4. Gợi ý mua tại KEYON
-Chọn đúng SKU theo số máy và chu kỳ gia hạn. KEYON giao license chính hãng, lưu trong tài khoản để theo dõi dễ dàng.
+Chọn đúng gói theo số máy và chu kỳ gia hạn. KEYON giao license chính hãng, lưu trong tài khoản để theo dõi dễ dàng.
 
 ## 5. Kết luận
 Với hầu hết SME, Windows 11 Pro là lựa chọn an toàn hơn về quản trị và bảo mật dài hạn.`,
@@ -2020,7 +2020,7 @@ Với hầu hết SME, Windows 11 Pro là lựa chọn an toàn hơn về quản
     metaDescription:
       "So sánh Windows 11 Pro và Home cho doanh nghiệp.",
     category: "windows",
-    author: "Admin Keyon",
+    author: "Đội ngũ KEYON",
     readMinutes: 6,
     featured: true,
     coverTone: "navy",
@@ -2051,7 +2051,7 @@ KEYON cung cấp license chính hãng kèm hỗ trợ kích hoạt sau mua.`,
     metaTitle: "Retail OEM Volume License | KEYON",
     metaDescription: "Phân biệt Retail, OEM và Volume License.",
     category: "ban-quyen",
-    author: "Admin Keyon",
+    author: "Đội ngũ KEYON",
     readMinutes: 5,
     featured: true,
     coverTone: "teal",
@@ -2083,7 +2083,7 @@ KEYON hỗ trợ tư vấn gói phù hợp theo quy mô thực tế.`,
     metaTitle: "Tối ưu chi phí phần mềm SME | KEYON",
     metaDescription: "5 cách tối ưu chi phí phần mềm cho SME.",
     category: "doanh-nghiep",
-    author: "Admin Keyon",
+    author: "Đội ngũ KEYON",
     readMinutes: 7,
     featured: true,
     coverTone: "violet",
@@ -2112,7 +2112,7 @@ Liên hệ hỗ trợ KEYON kèm mã đơn để được xử lý nhanh.`,
     metaTitle: "Kích hoạt Microsoft 365 | KEYON",
     metaDescription: "Hướng dẫn kích hoạt Microsoft 365.",
     category: "m365",
-    author: "Admin Keyon",
+    author: "Đội ngũ KEYON",
     readMinutes: 4,
     featured: false,
     coverTone: "orange",
@@ -2141,7 +2141,7 @@ Có bản backup dữ liệu kế toán và hợp đồng.`,
     metaTitle: "Bảo mật endpoint 2025 | KEYON",
     metaDescription: "Checklist bảo mật endpoint cho văn phòng nhỏ.",
     category: "bao-mat",
-    author: "Admin Keyon",
+    author: "Đội ngũ KEYON",
     readMinutes: 5,
     featured: false,
     coverTone: "emerald",
@@ -2167,7 +2167,7 @@ Nhận license kèm hỗ trợ kích hoạt.`,
     metaTitle: "Adobe CC cho agency | KEYON",
     metaDescription: "Chọn Adobe Creative Cloud cho agency.",
     category: "ban-quyen",
-    author: "Admin Keyon",
+    author: "Đội ngũ KEYON",
     readMinutes: 6,
     featured: false,
     coverTone: "sky",
@@ -2193,7 +2193,7 @@ Làm theo hướng dẫn trong đơn hàng.`,
     metaTitle: "Cài đặt AutoCAD | KEYON",
     metaDescription: "Hướng dẫn cài AutoCAD bản quyền.",
     category: "huong-dan",
-    author: "Admin Keyon",
+    author: "Đội ngũ KEYON",
     readMinutes: 8,
     featured: false,
     coverTone: "navy",
@@ -2206,7 +2206,7 @@ Làm theo hướng dẫn trong đơn hàng.`,
     slug: "keyon-ra-mat-portal",
     title: "KEYON ra mắt cổng tài khoản tự phục vụ",
     excerpt:
-      "Khách hàng có thể xem đơn, license và yêu cầu hỗ trợ ngay trên portal KEYON.",
+      "Khách hàng có thể xem đơn, license và yêu cầu hỗ trợ ngay trên website KEYON.",
     body: `## 1. Quản lý đơn hàng
 Theo dõi trạng thái thanh toán và giao license.
 
@@ -2214,12 +2214,12 @@ Theo dõi trạng thái thanh toán và giao license.
 Xem và sao chép key đã mua trong tài khoản.
 
 ## 3. Hỗ trợ nhanh hơn
-Tạo ticket trực tiếp từ portal.`,
+Gửi yêu cầu hỗ trợ trực tiếp từ Tài khoản.`,
     status: "published",
-    metaTitle: "KEYON portal tự phục vụ | KEYON",
-    metaDescription: "KEYON ra mắt cổng tài khoản tự phục vụ.",
+    metaTitle: "Cổng tài khoản KEYON | KEYON",
+    metaDescription: "KEYON ra mắt cổng tài khoản cho khách hàng.",
     category: "tin-keyon",
-    author: "Admin Keyon",
+    author: "Đội ngũ KEYON",
     readMinutes: 3,
     featured: false,
     coverTone: "teal",
@@ -2295,9 +2295,9 @@ export const defaultCmsAccount: CmsAccount = {
   licensesTrust1Title: "Chính hãng",
   licensesTrust1Body: "License chính hãng — loại nhận ghi rõ trước khi mua",
   licensesTrust2Title: "Kích hoạt theo gói",
-  licensesTrust2Body: "Theo ghi chú / chiến lược giao của từng SKU",
+  licensesTrust2Body: "Theo hình thức bàn giao của từng gói",
   licensesTrust3Title: "Hỗ trợ tiếng Việt",
-  licensesTrust3Body: "Đội ngũ hỗ trợ trong giờ làm việc qua ticket",
+  licensesTrust3Body: "Đội ngũ hỗ trợ trong giờ làm việc",
   licensesTrust4Title: "Quản lý dễ dàng",
   licensesTrust4Body: "Theo dõi license đã mua trên Tài khoản KEYON",
   securityLead: "Quản lý mật khẩu, xác thực email, phiên đăng nhập và 2FA.",

@@ -94,7 +94,7 @@ const HERO_CHECKS = [
 const VALUE_PILLARS: { title: string; body: string; Icon: LucideIcon }[] = [
   {
     title: "License chính hãng",
-    body: "Microsoft 365, Office, Teams — đúng gói trên catalog KEYON.",
+    body: "Microsoft 365, Office, Teams — chọn đúng gói theo nhu cầu.",
     Icon: Users,
   },
   {
@@ -109,7 +109,7 @@ const VALUE_PILLARS: { title: string; body: string; Icon: LucideIcon }[] = [
   },
   {
     title: "Gia hạn chủ động",
-    body: "Theo dõi hạn trên Tài khoản và renew khi đến kỳ.",
+    body: "Theo dõi hạn trên Tài khoản và gia hạn khi đến kỳ.",
     Icon: Cloud,
   },
 ];
@@ -189,8 +189,8 @@ const WORK_MODES: {
     Icon: Building2,
     title: "Quản trị tập trung, mở rộng theo quy mô",
     checks: [
-      "Gói doanh nghiệp / volume trên KEYON",
-      "Tư vấn chọn SKU trước khi mua",
+      "Gói doanh nghiệp và volume trên KEYON",
+      "Tư vấn chọn gói trước khi mua",
       "Bàn giao & checklist kích hoạt khi cần",
     ],
     href: "/contact/quote",
@@ -477,13 +477,13 @@ export function ProductivitySolutionLanding({
             label: "Triển khai Microsoft 365 & Email",
             href: "/services/microsoft-365-email-deployment",
             blurb:
-              "Dịch vụ kỹ thuật triển khai Microsoft 365 / email theo phạm vi đã chốt — tách biệt với mua license trên catalog.",
+              "Dịch vụ kỹ thuật triển khai Microsoft 365 và email theo phạm vi đã chốt, độc lập với việc mua license.",
           },
           {
             label: "Quản trị Microsoft 365",
             href: "/services/microsoft-365-management",
             blurb:
-              "Hỗ trợ quản trị tenant theo hợp đồng dịch vụ — không suy ra từ việc mua Office/M365 Personal.",
+              "Hỗ trợ quản trị tenant Microsoft 365 theo hợp đồng dịch vụ.",
           },
           {
             label: "Di chuyển Email & Dữ liệu",
@@ -495,7 +495,7 @@ export function ProductivitySolutionLanding({
 
       <SolutionFinalCta
         title="Sẵn sàng nâng tầm hiệu suất làm việc?"
-        subtitle="Cần chọn gói Microsoft 365 / Office? Xem sản phẩm đang có hoặc gửi yêu cầu báo giá. Catalog hiện chưa có M365 Business riêng."
+        subtitle="Cần chọn gói Microsoft 365 / Office? Xem sản phẩm hoặc gửi yêu cầu để KEYON tư vấn và báo giá theo số người dùng."
         primaryHref="/contact/quote"
         primaryLabel="Liên hệ tư vấn →"
         secondaryHref="/categories/office"

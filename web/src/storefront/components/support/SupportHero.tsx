@@ -39,7 +39,7 @@ export function SupportHero({ docs, suggestions }: Props) {
         <div className="max-w-3xl">
           <h1 className={HERO_TITLE_CLASS}>Bạn cần KEYON hỗ trợ điều gì?</h1>
           <p className={`mt-3 max-w-xl ${PAGE_LEAD_CLASS}`}>
-            Tìm hướng dẫn hoặc câu trả lời. Chưa xong thì gửi ticket ở cuối trang.
+            Tìm hướng dẫn hoặc câu trả lời. Chưa xong thì gửi yêu cầu hỗ trợ ở cuối trang.
           </p>
           <div className="mt-6">
             <SupportSearch docs={docs} suggestions={suggestions} size="hero" />

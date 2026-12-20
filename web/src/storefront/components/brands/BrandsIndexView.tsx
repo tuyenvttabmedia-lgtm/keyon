@@ -176,14 +176,14 @@ export function BrandsIndexView({ brands }: Props) {
           {brands.length === 0 ? (
             <EmptyState
               title="Chưa có thương hiệu"
-              body="Catalog thương hiệu sẽ xuất hiện tại đây khi được kích hoạt."
+              body="Danh sách thương hiệu sẽ hiển thị tại đây. Bạn có thể xem toàn bộ sản phẩm trong cửa hàng."
               href="/products"
               cta="Xem cửa hàng"
             />
           ) : filtered.length === 0 ? (
             <EmptyState
               title="Không tìm thấy thương hiệu"
-              body={`Không có kết quả cho “${query.trim()}”. Thử từ khóa khác hoặc xem toàn bộ catalog.`}
+              body={`Không có kết quả cho “${query.trim()}”. Thử từ khóa khác hoặc xem toàn bộ thương hiệu.`}
               href="/products"
               cta="Xem cửa hàng"
               onClear={() => setQuery("")}
@@ -350,7 +350,7 @@ function BrandsHeroArt({
         <p className={`mt-4 text-center ${CARD_META_CLASS}`}>
           {count > 0
             ? `${count} thương hiệu trên KEYON`
-            : "Catalog thương hiệu KEYON"}
+            : "Thương hiệu trên KEYON"}
         </p>
       </div>
     </div>

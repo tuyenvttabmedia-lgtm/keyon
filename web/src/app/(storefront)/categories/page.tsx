@@ -57,7 +57,7 @@ export default async function CategoriesIndexPage() {
       </ul>
       <p className={`mt-8 ${BODY_MUTED_CLASS}`}>
         <Link href="/products" className="text-accent hover:underline">
-          Xem toàn bộ catalog →
+          Xem tất cả sản phẩm →
         </Link>
       </p>
     </div>

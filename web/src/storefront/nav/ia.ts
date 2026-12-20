@@ -53,12 +53,12 @@ export const LICENSE_COLLECTIONS: NavLink[] = [
   {
     label: "Windows & Hệ điều hành",
     href: "/categories/windows",
-    description: "Windows và Windows Server trên catalog KEYON",
+    description: "Windows và Windows Server bản quyền chính hãng",
   },
   {
     label: "Microsoft 365 & Office",
     href: "/categories/office",
-    description: "Gói Office và Microsoft 365 để mua trên catalog",
+    description: "Gói Office và Microsoft 365 cho cá nhân và đội nhóm",
   },
   {
     label: "Bảo mật máy tính",
@@ -68,17 +68,17 @@ export const LICENSE_COLLECTIONS: NavLink[] = [
   {
     label: "Backup & Storage",
     href: "/categories/backup",
-    description: "License backup và lưu trữ trên catalog",
+    description: "License sao lưu và lưu trữ dữ liệu",
   },
   {
     label: "Adobe Creative",
     href: "/categories/adobe",
-    description: "Ứng dụng Adobe Creative trên catalog",
+    description: "Ứng dụng Adobe Creative theo thuê bao",
   },
   {
     label: "Autodesk",
     href: "/categories/autodesk",
-    description: "AutoCAD và sản phẩm Autodesk trên catalog",
+    description: "AutoCAD và sản phẩm Autodesk theo thuê bao",
   },
 ];
 
@@ -295,7 +295,7 @@ export const SERVICE_TOPICS: ServiceTopic[] = [
     column: "deploy",
     label: "Triển khai VPS & Máy chủ",
     description:
-      "Công việc triển khai VPS và máy chủ — khác với thuê VPS trên catalog sản phẩm.",
+      "Dịch vụ triển khai VPS và máy chủ — khác với việc thuê gói VPS.",
     bullets: [
       "Triển khai VPS, Cloud Server và storage theo phạm vi đã chốt",
       "Dựng môi trường máy chủ theo cấu hình đã thống nhất",
@@ -408,7 +408,7 @@ export const SUPPORT_LINKS: NavLink[] = [
   {
     label: "Hỗ trợ kỹ thuật",
     href: "/account/tickets",
-    description: "Tạo ticket và theo dõi xử lý",
+    description: "Gửi yêu cầu hỗ trợ và theo dõi xử lý",
   },
   {
     label: "Liên hệ",

@@ -23,14 +23,14 @@ const SOFTWARE_TRUST: ShopTrustItem[] = [
   { title: "Giao theo gói", desc: "Hình thức nhận được ghi trên từng sản phẩm.", icon: "bolt" },
   { title: "Bản quyền chính hãng", desc: "Thời hạn và phạm vi sử dụng được ghi rõ trước khi đặt.", icon: "check" },
   { title: "Thanh toán an toàn", desc: "QR / chuyển khoản thuận tiện.", icon: "lock" },
-  { title: "Hỗ trợ kích hoạt", desc: "Ticket hỗ trợ ngay trong Tài khoản.", icon: "support" },
+  { title: "Hỗ trợ kích hoạt", desc: "Gửi yêu cầu hỗ trợ ngay trong Tài khoản.", icon: "support" },
 ];
 
 const SOFTWARE_STATS: ShopStatItem[] = [
   { value: "Theo gói", label: "Giá và thời hạn theo sản phẩm đã chọn", icon: "grid" },
   { value: "KEYON xử lý", label: "Đơn được kiểm tra trước khi bàn giao", icon: "shield" },
   { value: "Trong Tài khoản", label: "Thông tin nhận lưu theo đơn đã giao", icon: "clock" },
-  { value: "Hỗ trợ qua Ticket", label: "Hỗ trợ kích hoạt có lịch sử", icon: "headset" },
+  { value: "Hỗ trợ trong Tài khoản", label: "Hỗ trợ kích hoạt có lịch sử", icon: "headset" },
 ];
 
 const COPY: Record<ShopCategoryId | "all", ShopCategoryCopy> = {
@@ -59,13 +59,13 @@ const COPY: Record<ShopCategoryId | "all", ShopCategoryCopy> = {
       { title: "Kích hoạt tài khoản", desc: "Gói được kích hoạt trên tài khoản Adobe.", icon: "bolt" },
       { title: "Bản quyền chính hãng", desc: "Thời hạn và phạm vi sử dụng được ghi rõ trước khi đặt.", icon: "check" },
       { title: "Thanh toán an toàn", desc: "QR / chuyển khoản thuận tiện.", icon: "lock" },
-      { title: "Hỗ trợ kích hoạt", desc: "Ticket hỗ trợ ngay trong Tài khoản.", icon: "support" },
+      { title: "Hỗ trợ kích hoạt", desc: "Gửi yêu cầu hỗ trợ ngay trong Tài khoản.", icon: "support" },
     ],
     stats: [
       { value: "Theo thời hạn", label: "Giá theo gói và kỳ hạn đã chọn", icon: "grid" },
       { value: "KEYON xử lý", label: "Đơn được kiểm tra trước khi bàn giao", icon: "shield" },
       { value: "Tài khoản Adobe", label: "Kích hoạt trên tài khoản của bạn", icon: "clock" },
-      { value: "Hỗ trợ qua Ticket", label: "Hỗ trợ kích hoạt có lịch sử", icon: "headset" },
+      { value: "Hỗ trợ trong Tài khoản", label: "Hỗ trợ kích hoạt có lịch sử", icon: "headset" },
     ],
   },
   autodesk: {
@@ -75,13 +75,13 @@ const COPY: Record<ShopCategoryId | "all", ShopCategoryCopy> = {
       { title: "Kích hoạt tài khoản", desc: "Gói được kích hoạt trên tài khoản Autodesk.", icon: "bolt" },
       { title: "Bản quyền chính hãng", desc: "Thời hạn và phạm vi sử dụng được ghi rõ trước khi đặt.", icon: "check" },
       { title: "Thanh toán an toàn", desc: "QR / chuyển khoản thuận tiện.", icon: "lock" },
-      { title: "Hỗ trợ kích hoạt", desc: "Ticket hỗ trợ ngay trong Tài khoản.", icon: "support" },
+      { title: "Hỗ trợ kích hoạt", desc: "Gửi yêu cầu hỗ trợ ngay trong Tài khoản.", icon: "support" },
     ],
     stats: [
       { value: "Theo thời hạn", label: "Giá theo gói và kỳ hạn đã chọn", icon: "grid" },
       { value: "KEYON xử lý", label: "Đơn được kiểm tra trước khi bàn giao", icon: "shield" },
       { value: "Tài khoản Autodesk", label: "Kích hoạt trên tài khoản của bạn", icon: "clock" },
-      { value: "Hỗ trợ qua Ticket", label: "Hỗ trợ kích hoạt có lịch sử", icon: "headset" },
+      { value: "Hỗ trợ trong Tài khoản", label: "Hỗ trợ kích hoạt có lịch sử", icon: "headset" },
     ],
   },
   security: {
@@ -97,13 +97,13 @@ const COPY: Record<ShopCategoryId | "all", ShopCategoryCopy> = {
       { title: "Kích hoạt subscription", desc: "Thông tin nhận gói được gửi sau khi đơn được xử lý.", icon: "bolt" },
       { title: "Phạm vi gói rõ", desc: "Workload, dung lượng và thời hạn ghi trên từng gói.", icon: "check" },
       { title: "Thanh toán an toàn", desc: "QR / chuyển khoản thuận tiện.", icon: "lock" },
-      { title: "Hỗ trợ kích hoạt", desc: "Ticket hỗ trợ ngay trong Tài khoản.", icon: "support" },
+      { title: "Hỗ trợ kích hoạt", desc: "Gửi yêu cầu hỗ trợ ngay trong Tài khoản.", icon: "support" },
     ],
     stats: [
       { value: "Theo gói", label: "Giá theo workload và thời hạn đã chọn", icon: "grid" },
       { value: "KEYON xử lý", label: "Đơn được kiểm tra trước khi bàn giao", icon: "shield" },
       { value: "Subscription", label: "Kích hoạt theo hướng dẫn kèm đơn", icon: "clock" },
-      { value: "Hỗ trợ qua Ticket", label: "Hỗ trợ kích hoạt có lịch sử", icon: "headset" },
+      { value: "Hỗ trợ trong Tài khoản", label: "Hỗ trợ kích hoạt có lịch sử", icon: "headset" },
     ],
   },
   cloud: {
@@ -113,13 +113,13 @@ const COPY: Record<ShopCategoryId | "all", ShopCategoryCopy> = {
       { title: "Bàn giao rõ", desc: "Thông tin truy cập gửi theo hình thức của gói.", icon: "bolt" },
       { title: "Cấu hình ghi trên gói", desc: "CPU, RAM, ổ đĩa và thời hạn được ghi trước khi đặt.", icon: "check" },
       { title: "Thanh toán an toàn", desc: "QR / chuyển khoản thuận tiện.", icon: "lock" },
-      { title: "Hỗ trợ vận hành", desc: "Ticket hỗ trợ ngay trong Tài khoản.", icon: "support" },
+      { title: "Hỗ trợ vận hành", desc: "Gửi yêu cầu hỗ trợ ngay trong Tài khoản.", icon: "support" },
     ],
     stats: [
       { value: "Theo thời hạn", label: "Giá theo gói và kỳ hạn đã chọn", icon: "grid" },
       { value: "KEYON xử lý", label: "Đơn được kiểm tra trước khi bàn giao", icon: "shield" },
       { value: "Thông tin truy cập", label: "Bàn giao theo hình thức của gói", icon: "clock" },
-      { value: "Hỗ trợ qua Ticket", label: "Lịch sử hỗ trợ trong Tài khoản", icon: "headset" },
+      { value: "Hỗ trợ trong Tài khoản", label: "Lịch sử hỗ trợ trong Tài khoản", icon: "headset" },
     ],
   },
   other: {

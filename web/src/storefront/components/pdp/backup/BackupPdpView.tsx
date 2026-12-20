@@ -715,7 +715,7 @@ export function BackupPdpView({ data }: { data: PdpProductData }) {
         {planCompare ? (
           <BackupSection id="so-sanh" kicker="Gói" title="So sánh gói">
             <p className={SECTION_LEAD_CLASS}>
-              Giá, workload, backup storage và tính năng theo đúng thông tin catalog của từng gói.
+              Giá, workload, backup storage và tính năng theo đúng thông tin của từng gói.
             </p>
             <CompareTable compare={planCompare} priceLabels={["Giá"]} />
           </BackupSection>

@@ -40,7 +40,7 @@ export const HOME_SOLUTION_SHOWCASE: Record<
     lead: "KEYON phân phối Microsoft 365 và Office — license và subscription cho cá nhân, đội nhóm và doanh nghiệp.",
     checks: [
       "Microsoft 365 và Office",
-      "Gói Personal trên catalog",
+      "Gói theo nhu cầu cá nhân và đội nhóm",
       "Subscription và license theo gói",
       "Gia hạn và hỗ trợ tiếng Việt",
     ],
@@ -75,12 +75,12 @@ export const HOME_SOLUTION_SHOWCASE: Record<
     tabLabel: "Cloud & Hạ tầng",
     panelKicker: "Cloud & Hạ tầng",
     headline: "VPS Linux, VPS Windows và Dedicated Server",
-    lead: "Ba dòng hạ tầng đang có trên catalog KEYON. Khách tự quản trị hệ điều hành và ứng dụng.",
+    lead: "Ba dòng hạ tầng của KEYON. Bạn tự quản trị hệ điều hành và ứng dụng.",
     checks: [
       "VPS Linux và VPS Windows",
       "Dedicated Server",
-      "Cấu hình và thời hạn trên catalog",
-      "Provisioning sau khi đơn được xác nhận",
+      "Cấu hình và thời hạn ghi rõ trên từng gói",
+      "Khởi tạo máy sau khi đơn được xác nhận",
     ],
     chips: [
       { id: "vps-linux", label: "VPS Linux", slot: "tl", tone: "sky" },
@@ -96,7 +96,7 @@ export const HOME_SOLUTION_SHOWCASE: Record<
     lead: "Antivirus / internet security trên KEYON — xem rõ loại nhận trước khi mua, hỗ trợ kích hoạt tiếng Việt.",
     checks: [
       "Endpoint / Antivirus chính hãng",
-      "Loại nhận ghi rõ trên SKU",
+      "Hình thức nhận ghi rõ trên từng gói",
       "Kích hoạt theo hướng dẫn",
       "Tư vấn chọn gói khi cần",
     ],
@@ -110,7 +110,7 @@ export const HOME_SOLUTION_SHOWCASE: Record<
   backup: {
     tabLabel: "Sao lưu và khôi phục",
     panelKicker: "Sao lưu và khôi phục",
-    headline: "Acronis và các gói backup trên catalog",
+    headline: "Acronis Cyber Protect Cloud cho sao lưu và khôi phục",
     lead: "Backup & Storage trên KEYON, gồm Acronis Cyber Protect Cloud. Kích hoạt trên hạ tầng của bạn — KEYON không lưu bản sao dữ liệu.",
     checks: [
       "Acronis Cyber Protect Cloud",

@@ -50,7 +50,7 @@ const STEPS = [
 
 const COMMITMENTS = [
   "Nguồn gốc & thông tin license rõ ràng",
-  "Fulfillment số theo từng sản phẩm",
+  "Bàn giao số theo từng sản phẩm",
   "Quản lý license tập trung",
   "Hỗ trợ bằng tiếng Việt",
   "Thanh toán minh bạch",

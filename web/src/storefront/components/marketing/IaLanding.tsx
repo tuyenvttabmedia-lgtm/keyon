@@ -28,7 +28,7 @@ export function IaLandingPage({
           </p>
           {page.draftCapable ? (
             <p className="mt-3 text-sm text-amber-800/90 dark:text-amber-200/90">
-              Một phần nội dung / catalog đang mở rộng — ưu tiên tư vấn trước khi mua nếu chưa thấy SKU phù hợp.
+              Chưa thấy gói phù hợp? Gửi yêu cầu để KEYON tư vấn trước khi bạn mua.
             </p>
           ) : null}
           <div className="mt-8 flex flex-wrap gap-3">

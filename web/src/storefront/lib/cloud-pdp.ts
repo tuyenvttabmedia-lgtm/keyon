@@ -206,7 +206,7 @@ export function cloudDetailHtml(input: {
     .join("");
   const useNote = input.managed
     ? `${input.name} được KEYON tiếp nhận theo hình thức tư vấn. Trang này không tạo đơn thanh toán tự phục vụ và không tự động trừ tiền khi hết hạn.`
-    : `${input.name} được thanh toán trên KEYON. Sau khi thanh toán được xác nhận, KEYON xử lý provisioning và gửi thông tin truy cập theo hình thức đã ghi.`;
+    : `${input.name} được thanh toán trên KEYON. Sau khi thanh toán được xác nhận, KEYON khởi tạo máy và gửi thông tin truy cập theo hình thức đã ghi.`;
 
   return `
 <h3>Phạm vi gói đang chọn</h3>
@@ -235,7 +235,7 @@ export function cloudFallbackGuideHtml(name: string, managed: boolean): string {
 <h3>Thanh toán</h3>
 <p>Thanh toán đơn trên KEYON. Giá hiển thị là giá bán của gói và thời hạn đã chọn.</p>
 <h3>KEYON xử lý đơn</h3>
-<p>KEYON tiếp nhận và xử lý provisioning sau khi thanh toán được xác nhận.</p>
+<p>KEYON tiếp nhận và khởi tạo máy sau khi thanh toán được xác nhận.</p>
 <h3>Nhận thông tin truy cập</h3>
 <p>Thông tin truy cập được gửi theo hình thức nhận của gói đã mua.</p>
 <h3>Tự quản trị máy chủ</h3>

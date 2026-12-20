@@ -30,7 +30,7 @@ type Props = {
  */
 export function RelatedTechnicalServices({
   title = "Dịch vụ kỹ thuật liên quan",
-  lead = "Khi cần triển khai hoặc cấu hình trên hạ tầng của bạn, KEYON có các dịch vụ kỹ thuật tách biệt với việc mua license trên catalog.",
+  lead = "Khi cần triển khai hoặc cấu hình trên hạ tầng của bạn, KEYON có các dịch vụ kỹ thuật riêng, độc lập với việc mua license.",
   services,
 }: Props) {
   if (!services.length) return null;

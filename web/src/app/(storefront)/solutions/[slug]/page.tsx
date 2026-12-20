@@ -68,7 +68,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ...(await buildMainPageMetadata("/solutions/cloud")),
       title: absoluteTitle("Cloud & Hạ tầng cho doanh nghiệp | KEYON"),
       description:
-        "VPS Linux, VPS Windows và Dedicated Server trên KEYON. Khách tự quản trị. Cấu hình và thời hạn rõ trước khi đăng ký.",
+        "VPS Linux, VPS Windows và Dedicated Server trên KEYON. Bạn tự quản trị. Cấu hình và thời hạn rõ trước khi đăng ký.",
     };
   }
   if (slug === "microsoft-365-office") {
@@ -84,7 +84,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ...(await buildMainPageMetadata("/solutions/security")),
       title: absoluteTitle("Bảo mật thiết bị & endpoint | KEYON"),
       description:
-        "License bảo mật endpoint và thiết bị đang có trên KEYON — Kaspersky, Bitdefender. Tư vấn khi nhu cầu ngoài catalog.",
+        "Phần mềm bảo mật Kaspersky và Bitdefender cho máy tính và thiết bị. KEYON tư vấn khi bạn cần giải pháp cho doanh nghiệp.",
     };
   }
   if (slug === "backup") {
@@ -92,7 +92,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ...(await buildMainPageMetadata("/solutions/backup")),
       title: absoluteTitle("Sao lưu dữ liệu với Acronis trên KEYON | KEYON"),
       description:
-        "License Acronis Cyber Protect Cloud trên KEYON. Phân biệt phần mềm backup và dịch vụ Backup & Disaster Recovery kỹ thuật.",
+        "License Acronis Cyber Protect Cloud trên KEYON, cùng dịch vụ kỹ thuật Backup & Disaster Recovery khi bạn cần triển khai theo hạ tầng riêng.",
     };
   }
   if (slug === "license-management") {
@@ -141,7 +141,7 @@ async function loadCloudFeatured(): Promise<{
       href: `/products/${p.slug}`,
       specs: [
         p.brand.name,
-        variant.sku ? `SKU ${variant.sku}` : "License / dịch vụ số",
+        variant.sku ? `Mã gói ${variant.sku}` : "Hạ tầng Cloud",
       ].filter(Boolean),
       priceLabel: `Từ ${variant.priceVnd.toLocaleString("vi-VN")}đ`,
       imageUrl: parseStringList(p.galleryUrls)[0],

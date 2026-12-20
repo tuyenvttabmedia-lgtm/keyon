@@ -236,10 +236,10 @@ export function ContractsLanding() {
       <section className="bg-white home-section">
         <div className="home-container">
           <header className="mx-auto max-w-2xl text-center">
-            <h2 className={SECTION_TITLE_CLASS}>Quy trình thương mại (đã xác minh)</h2>
+            <h2 className={SECTION_TITLE_CLASS}>Quy trình thương mại</h2>
             <p className={`mt-2.5 ${SECTION_LEAD_CLASS}`}>
-              Các bước dưới đây phản ánh quy trình báo giá và đơn hàng trên KEYON. Chi tiết hóa đơn
-              hoặc hợp đồng cụ thể được xác nhận khi tư vấn — không suy ra từ trang này.
+              Các bước dưới đây mô tả quy trình báo giá và đơn hàng trên KEYON. Chi tiết hóa đơn
+              hoặc hợp đồng cụ thể được xác nhận khi tư vấn.
             </p>
           </header>
           <ol className="mt-7 grid min-w-0 gap-2.5 sm:grid-cols-2 lg:grid-cols-5 sm:gap-3">

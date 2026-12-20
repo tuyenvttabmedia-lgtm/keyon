@@ -293,8 +293,8 @@ export function ShopCatalog({
               <p className={EMPTY_TITLE_CLASS}>Không tìm thấy sản phẩm</p>
               <p className={`mx-auto mt-2 max-w-md ${EMPTY_BODY_CLASS}`}>
                 {hasActiveFilters
-                  ? "Thử đổi bộ lọc hoặc xem toàn bộ catalog đang bán."
-                  : "Danh mục này chưa có sản phẩm đang bán. Bạn có thể xem catalog hoặc nhờ KEYON tư vấn."}
+                  ? "Thử đổi bộ lọc hoặc xem tất cả sản phẩm."
+                  : "Danh mục này chưa có sản phẩm. Bạn có thể xem tất cả sản phẩm hoặc nhờ KEYON tư vấn."}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 {hasActiveFilters ? (

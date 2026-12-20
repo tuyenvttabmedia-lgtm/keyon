@@ -925,7 +925,7 @@ function selectedPackageRows(variant: PdpVariantOption): { label: string; value:
     rows.push({ label: "Hỗ trợ", value: variant.slaPromise.trim() });
   }
   if (!has(/provisioning|khởi tạo/i)) {
-    rows.push({ label: "Provisioning", value: "KEYON" });
+    rows.push({ label: "Khởi tạo", value: "KEYON" });
   }
   return rows;
 }
@@ -1748,7 +1748,7 @@ function PurchaseColumn({
           </p>
           {cta.primaryKind === "BUY" ? (
             <p className={`mt-2 ${CARD_META_CLASS}`}>
-              KEYON xử lý provisioning sau khi thanh toán được xác nhận.
+              KEYON khởi tạo và bàn giao sau khi thanh toán được xác nhận.
             </p>
           ) : null}
         </div>
@@ -2129,7 +2129,7 @@ function TabsSection({
             ) : (
               <p className={SECTION_LEAD_CLASS}>
                 Chưa có đánh giá công khai cho sản phẩm này. Sau khi mua, bạn có thể gửi
-                phản hồi qua ticket hỗ trợ.
+                phản hồi qua yêu cầu hỗ trợ trong Tài khoản.
               </p>
             )}
           </div>

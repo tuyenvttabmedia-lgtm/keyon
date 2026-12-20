@@ -50,7 +50,7 @@ export default function AboutPage() {
             </p>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
               KEYON giúp bạn mua đúng gói bản quyền số (key / tài khoản / kích hoạt) và giữ mọi
-              giấy phép trong Tài khoản — thanh toán và giao hàng luôn tách biệt.
+              giấy phép trong Tài khoản — thanh toán rõ ràng, bàn giao theo dõi được trên từng đơn.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <StoreButton href="/products">Khám phá sản phẩm</StoreButton>
@@ -68,7 +68,7 @@ export default function AboutPage() {
           {[
             {
               title: "Minh bạch thanh toán & giao hàng",
-              body: "Giá rõ. Thanh toán thành công ≠ đã giao — theo dõi tách biệt trên đơn hàng.",
+              body: "Giá rõ ràng. Theo dõi trạng thái thanh toán và bàn giao từng bước trên đơn hàng.",
               Icon: IconReceipt,
             },
             {

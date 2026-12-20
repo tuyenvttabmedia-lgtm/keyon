@@ -26,7 +26,7 @@ export function FeaturedSection({ data }: { data: Featured }) {
           <p className={`mt-4 ${BODY_MUTED_CLASS}`}>
             Đang cập nhật sản phẩm.{" "}
             <Link href="/products" className={LINK_ACCENT_CLASS}>
-              Xem catalog →
+              Xem tất cả sản phẩm →
             </Link>
           </p>
         ) : (

@@ -30,7 +30,7 @@ export function HowItWorksLanding() {
           <HowItWorksJourney
             heading="h1"
             ctaHref="/account/assets"
-            lead="Mua trên KEYON là Order → thanh toán → giao vào Tài khoản. Bước bốn: mở lại license và tạo ticket khi cần hỗ trợ kích hoạt."
+            lead="Mua trên KEYON gồm: đặt hàng, thanh toán, nhận bàn giao trong Tài khoản. Bước bốn: mở lại license và gửi yêu cầu hỗ trợ khi cần kích hoạt."
           />
 
           <article
@@ -38,7 +38,7 @@ export function HowItWorksLanding() {
           >
             <p className={CARD_TITLE_CLASS}>Bước 04 · Quản lý & hỗ trợ</p>
             <p className={`mt-2 max-w-2xl ${BODY_MUTED_CLASS}`}>
-              Mở lại deliverable trong Tài sản. Cần hỗ trợ kích hoạt — tạo ticket
+              Mở lại thông tin bàn giao trong Tài sản. Cần hỗ trợ kích hoạt — gửi yêu cầu
               trong Tài khoản, không gửi key qua kênh ngoài.
             </p>
             <div className="mt-4 flex flex-wrap gap-3">

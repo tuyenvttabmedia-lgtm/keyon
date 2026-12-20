@@ -54,7 +54,7 @@ export async function generateMetadata({
     const seo = resolveWithGlobalFallback(settings, {
       path,
       title: `Tìm “${q}” trong ${label} | KEYON`,
-      description: `Kết quả tìm kiếm ${label} trên catalog KEYON.`,
+      description: `Kết quả tìm kiếm ${label} trên KEYON.`,
     });
     return toNextMetadata(seo, {
       robotsIndex: false,

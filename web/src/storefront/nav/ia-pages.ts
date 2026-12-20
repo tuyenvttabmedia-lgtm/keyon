@@ -69,9 +69,9 @@ export const SOLUTION_PAGES: Record<string, IaPage> = {
     kicker: "Giải pháp",
     title: "Cloud & Hạ tầng cho doanh nghiệp",
     subtitle:
-      "VPS Linux, VPS Windows và Dedicated Server trên KEYON. Khách tự quản trị. Cấu hình và thời hạn rõ trước khi đăng ký.",
+      "VPS Linux, VPS Windows và Dedicated Server trên KEYON. Bạn tự quản trị. Cấu hình và thời hạn rõ trước khi đăng ký.",
     bullets: [
-      "VPS Linux, VPS Windows và Dedicated Server theo cấu hình trên catalog",
+      "VPS Linux, VPS Windows và Dedicated Server theo cấu hình ghi trên từng gói",
       "Thời hạn 1, 3, 6 hoặc 12 tháng",
       "Hỗ trợ kỹ thuật từ KEYON, không gồm quản trị hệ thống",
     ],
@@ -83,9 +83,9 @@ export const SOLUTION_PAGES: Record<string, IaPage> = {
     kicker: "Giải pháp",
     title: "Bảo mật thiết bị & endpoint",
     subtitle:
-      "License bảo mật endpoint đang có trên KEYON (Kaspersky, Bitdefender). Nhu cầu ngoài catalog — gửi tư vấn.",
+      "Phần mềm bảo mật cho máy tính và thiết bị từ Kaspersky và Bitdefender. Cần giải pháp cho cả doanh nghiệp? Gửi yêu cầu để KEYON tư vấn.",
     bullets: [
-      "Endpoint / thiết bị theo gói đang bán",
+      "Gói theo số thiết bị và thời hạn",
       "Thông tin gói rõ trước khi mua",
       "Bàn giao và hướng dẫn kích hoạt bằng tiếng Việt",
     ],
@@ -97,11 +97,11 @@ export const SOLUTION_PAGES: Record<string, IaPage> = {
     kicker: "Giải pháp",
     title: "Sao lưu và khôi phục",
     subtitle:
-      "Catalog hiện có Acronis Cyber Protect Cloud. Phân biệt mua license và dịch vụ Backup & Disaster Recovery kỹ thuật.",
+      "Gói Acronis Cyber Protect Cloud để sao lưu và khôi phục workstation, server và máy ảo. Cần thiết kế hoặc triển khai backup theo hạ tầng riêng, KEYON có dịch vụ Backup & Disaster Recovery.",
     bullets: [
-      "SKU Acronis đang active trên catalog",
-      "License kích hoạt trên hạ tầng của bạn",
-      "Tư vấn khi cần phạm vi rộng hơn một sản phẩm",
+      "Gói Acronis theo workload và dung lượng lưu trữ",
+      "Kích hoạt subscription theo hướng dẫn kèm đơn",
+      "Tư vấn khi cần phạm vi rộng hơn một gói",
     ],
     primaryCta: { label: "Xem Acronis", href: "/products/acronis-cyber-protect-cloud" },
     secondaryCta: { label: "Gửi yêu cầu tư vấn", href: "/contact/quote" },
@@ -154,7 +154,7 @@ export const BUSINESS_PAGES: Record<string, IaPage> = {
     kicker: "Doanh nghiệp",
     title: "Subscription & Gia hạn",
     subtitle:
-      "Mua subscription theo thời hạn trên catalog. Gia hạn bằng mua lại hoặc báo giá — không tự trừ tiền định kỳ. Tài khoản giúp xem license đã bàn giao.",
+      "Mua subscription theo thời hạn đã chọn. Gia hạn bằng cách mua lại hoặc nhận báo giá — KEYON không tự trừ tiền định kỳ. Tài khoản giúp bạn xem license đã bàn giao.",
     bullets: [
       "Thời hạn và hình thức xác định trước khi mua",
       "Theo dõi license đã bàn giao trong Tài khoản",
@@ -238,7 +238,7 @@ export const RESOURCE_SECTIONS: Record<
   guides: {
     title: "Hướng dẫn",
     subtitle:
-      "How-to: kích hoạt, nhận license, kiểm tra bản quyền và dùng Tài khoản KEYON.",
+      "Hướng dẫn kích hoạt, nhận license, kiểm tra bản quyền và dùng Tài khoản KEYON.",
     href: "/kien-thuc/huong-dan",
   },
   news: {

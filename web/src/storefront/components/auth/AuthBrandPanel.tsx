@@ -26,7 +26,7 @@ const DEFAULT_SUB =
   "Thanh toán rõ ràng, đơn giản và bảo mật. Lưu trữ và quản lý giấy phép mọi lúc, mọi nơi.";
 
 const DEFAULT_BULLETS = [
-  "Thanh toán rõ · giao hàng tách biệt",
+  "Thanh toán rõ ràng · theo dõi bàn giao từng đơn",
   "Nhận đúng loại: key / tài khoản / kích hoạt",
   "Lưu và quản lý trong Tài khoản",
 ];

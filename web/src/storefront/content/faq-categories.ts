@@ -22,7 +22,7 @@ export const FAQ_CATEGORIES: FaqCategoryMeta[] = [
   {
     id: "san-pham-license",
     label: "Sản phẩm & License",
-    description: "Loại license, SKU, thời hạn, thiết bị, phiên bản và khu vực.",
+    description: "Loại license, gói sản phẩm, thời hạn, thiết bị, phiên bản và khu vực.",
   },
   {
     id: "mua-hang",
@@ -78,7 +78,7 @@ export const FAQ_CATEGORIES: FaqCategoryMeta[] = [
     id: "cloud-server",
     label: "Cloud & Server",
     description:
-      "Khái niệm cloud/server và gói license trên catalog KEYON — không phải IaaS tự quản trên website.",
+      "Giải đáp về VPS, Dedicated Server và các gói hạ tầng của KEYON — bạn tự quản trị hệ điều hành và ứng dụng.",
   },
   {
     id: "security",
@@ -95,13 +95,13 @@ export const FAQ_CATEGORIES: FaqCategoryMeta[] = [
     id: "email-server",
     label: "Email Server",
     description:
-      "Khái niệm email doanh nghiệp. KEYON chưa có shop Email Server riêng; chỉ áp dụng nếu có SKU trên catalog.",
+      "Giải đáp về email doanh nghiệp và các dịch vụ triển khai email của KEYON.",
   },
   {
     id: "saas",
     label: "SaaS",
     description:
-      "Mua license/gói SaaS trên catalog — không phải cổng quản trị tenant hay seat self-serve.",
+      "Mua license và gói SaaS trên KEYON: thời hạn, người dùng, gia hạn và quản trị tài khoản.",
   },
   {
     id: "software-license",
@@ -116,7 +116,7 @@ export const FAQ_CATEGORIES: FaqCategoryMeta[] = [
   },
   {
     id: "don-hang-fulfillment",
-    label: "Đơn hàng & Fulfillment",
+    label: "Đơn hàng & Bàn giao",
     description:
       "Trạng thái đơn, cấp license sau thanh toán và theo dõi tại Tài khoản.",
   },
@@ -154,7 +154,7 @@ export const FAQ_CATEGORIES: FaqCategoryMeta[] = [
     id: "email-server-su-co",
     label: "Email Server (sự cố)",
     description:
-      "Sự cố gửi/nhận email trên hệ thống email doanh nghiệp — KEYON chưa vận hành mailbox sẵn.",
+      "Sự cố gửi nhận email trên hệ thống email doanh nghiệp của bạn.",
   },
   {
     id: "backup-restore-su-co",
@@ -166,7 +166,7 @@ export const FAQ_CATEGORIES: FaqCategoryMeta[] = [
     id: "api-tich-hop",
     label: "API & Tích hợp",
     description:
-      "Kiến thức chung khi tích hợp API nhà cung cấp. Partner API KEYON hiện chưa mở công khai.",
+      "Kiến thức chung về tích hợp API. Liên hệ KEYON nếu doanh nghiệp bạn cần kết nối hệ thống.",
   },
   {
     id: "doanh-nghiep-b2b",
@@ -183,33 +183,33 @@ export const FAQ_CATEGORIES: FaqCategoryMeta[] = [
     id: "reseller-dai-ly",
     label: "Reseller & Đại lý",
     description:
-      "Hợp tác phân phối. API / portal đại lý: liên hệ — chưa tự đăng ký công khai.",
+      "Hợp tác phân phối và đại lý. Vui lòng liên hệ KEYON để được tư vấn chương trình phù hợp.",
   },
   {
     id: "partner-hop-tac",
     label: "Partner & Hợp tác",
-    description: "Nhà cung cấp, SI, tích hợp catalog — đề xuất qua kênh hợp tác KEYON.",
+    description: "Nhà cung cấp, đơn vị tích hợp và đối tác — trao đổi qua kênh hợp tác của KEYON.",
   },
   {
     id: "bao-gia-quotation",
-    label: "Báo giá & Quotation",
+    label: "Báo giá",
     description: "Yêu cầu báo giá doanh nghiệp tại trang Báo giá và các bước sau khi đồng ý.",
   },
   {
     id: "procurement-doanh-nghiep",
-    label: "Procurement & Doanh nghiệp",
+    label: "Mua sắm doanh nghiệp",
     description: "PO, hợp đồng, NDA, vendor onboarding — trao đổi theo quy trình B2B.",
   },
   {
     id: "api-doanh-nghiep",
     label: "API dành cho doanh nghiệp",
     description:
-      "Partner API KEYON chưa mở công khai. Nội dung định hướng khi có chương trình.",
+      "Tích hợp API cho doanh nghiệp. Liên hệ KEYON để trao đổi nhu cầu kết nối hệ thống.",
   },
   {
     id: "enterprise-quan-tri",
-    label: "Enterprise Account & Quản trị",
+    label: "Tài khoản doanh nghiệp & Quản trị",
     description:
-      "Quản trị tổ chức/license: phần trên KEYON còn giới hạn; seat tập trung thường thuộc nhà cung cấp.",
+      "Quản trị tổ chức và license: phần việc trên KEYON và phần do nhà cung cấp phần mềm quản lý.",
   },
 ];

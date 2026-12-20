@@ -82,26 +82,26 @@ const ICON_SM = { size: 18, strokeWidth: 1.85, "aria-hidden": true as const };
 
 const HERO_POINTS: { title: string; body: string; Icon: LucideIcon }[] = [
   {
-    title: "Acronis trên catalog",
-    body: "Hiện có Acronis Cyber Protect Cloud — xem chi tiết và gói trên trang sản phẩm.",
+    title: "Acronis Cyber Protect Cloud",
+    body: "Bản quyền sao lưu và bảo vệ dữ liệu — xem chi tiết và các gói trên trang sản phẩm.",
     Icon: HardDrive,
   },
   {
-    title: "License ≠ dịch vụ DR",
+    title: "License và dịch vụ DR",
     body: "Mua license phần mềm khác với thuê KEYON triển khai Backup & Disaster Recovery.",
     Icon: ShieldCheck,
   },
   {
     title: "Tư vấn khi cần đánh giá",
-    body: "Nhu cầu phức tạp hơn một SKU — gửi yêu cầu tư vấn trước khi mua.",
+    body: "Nhu cầu phức tạp hơn một gói — gửi yêu cầu để KEYON tư vấn trước khi mua.",
     Icon: Headset,
   },
 ];
 
 const DATA_PILLARS: { title: string; body: string; Icon: LucideIcon; logo?: string }[] = [
   {
-    title: "Sản phẩm đang bán",
-    body: "Acronis Cyber Protect Cloud — license backup/cyber protect theo gói vendor.",
+    title: "Sản phẩm sao lưu",
+    body: "Acronis Cyber Protect Cloud — license backup và bảo vệ dữ liệu theo gói của hãng.",
     Icon: HardDrive,
     logo: "acronis",
   },
@@ -112,12 +112,12 @@ const DATA_PILLARS: { title: string; body: string; Icon: LucideIcon; logo?: stri
   },
   {
     title: "Phạm vi theo gói Acronis",
-    body: "Tính năng endpoint/server/cloud theo điều kiện gói Acronis đã chọn — xem PDP trước khi mua.",
+    body: "Tính năng endpoint/server/cloud theo điều kiện gói Acronis đã chọn — xem trên trang sản phẩm trước khi mua.",
     Icon: Database,
   },
   {
     title: "Dịch vụ kỹ thuật DR",
-    body: "Cần thiết kế / triển khai backup-DR: xem dịch vụ Backup & Disaster Recovery (tách biệt catalog).",
+    body: "Cần thiết kế / triển khai backup-DR: xem dịch vụ Backup & Disaster Recovery của KEYON.",
     Icon: Cloud,
   },
 ];
@@ -215,9 +215,9 @@ export function BackupSolutionLanding({ featured, heroImageUrl }: Props) {
                 <span className="text-accent">Luôn có đường quay trở lại.</span>
               </p>
               <p className={`mt-3 max-w-xl ${PAGE_LEAD_CLASS}`}>
-                Catalog backup KEYON hiện có một sản phẩm active: Acronis Cyber Protect Cloud.
-                Phân biệt rõ mua license phần mềm và dịch vụ kỹ thuật Backup &amp; Disaster
-                Recovery.
+                Acronis Cyber Protect Cloud cho workstation, server và máy ảo. Mua license
+                phần mềm hoặc thuê KEYON triển khai Backup &amp; Disaster Recovery — hai lựa
+                chọn rõ ràng, tùy nhu cầu của bạn.
               </p>
 
               <ul className="mt-5 grid gap-3 sm:grid-cols-3 sm:gap-2.5">
@@ -472,14 +472,14 @@ export function BackupSolutionLanding({ featured, heroImageUrl }: Props) {
             label: "Backup & Disaster Recovery",
             href: "/services/backup-disaster-recovery",
             blurb:
-              "Dịch vụ kỹ thuật thiết kế / triển khai backup-DR trên hạ tầng của bạn — tách biệt với mua license Acronis trên catalog.",
+              "Dịch vụ kỹ thuật thiết kế và triển khai backup-DR trên hạ tầng của bạn, độc lập với việc mua license Acronis.",
           },
         ]}
       />
 
       <SolutionFinalCta
         title="Cần Acronis hoặc đánh giá backup?"
-        subtitle="Xem SKU đang bán, hoặc gửi tư vấn nếu cần phạm vi rộng hơn một sản phẩm."
+        subtitle="Xem gói Acronis, hoặc gửi yêu cầu nếu cần tư vấn phạm vi rộng hơn một sản phẩm."
         primaryHref="/products/acronis-cyber-protect-cloud"
         primaryLabel="Xem Acronis →"
         secondaryHref="/contact/quote"
