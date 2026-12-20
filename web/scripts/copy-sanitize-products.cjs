@@ -56,6 +56,7 @@ const EXACT = [
   ["Thiết bị phải thuộc hệ điều hành mà SKU và bản cài đang hỗ trợ.", "Thiết bị phải thuộc hệ điều hành mà license và bản cài đang hỗ trợ."],
   ["Cần gói số lượng hoặc một SKU chưa có giá trên trang,", "Cần số lượng lớn hoặc một gói chưa có giá trên trang,"],
   // Generic
+  ["Theo SKU/license", "Theo điều kiện license"],
   ["Nhập mã Product Key được cung cấp theo SKU.", "Nhập mã Product Key được cung cấp theo đơn hàng."],
   ["Microsoft Account + Product Key theo SKU", "Microsoft Account + Product Key theo đơn hàng"],
   ["nhận thông tin activation hoặc subscription theo SKU.", "nhận thông tin kích hoạt hoặc subscription theo đơn hàng."],
