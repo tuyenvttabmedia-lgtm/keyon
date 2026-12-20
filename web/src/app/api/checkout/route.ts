@@ -4,11 +4,12 @@ import { readSession } from "@/lib/auth";
 import { createCheckoutOrder } from "@/server/checkout";
 import { toErrorResponse } from "@/lib/errors";
 import { rateLimit } from "@/lib/rate-limit";
+import { CHECKOUT_QUANTITY_CEILING } from "@/lib/variant-quantity-rules";
 
 const schema = z.object({
   variantId: z.string().min(1),
   email: z.string().email(),
-  quantity: z.number().int().min(1).max(5).optional(),
+  quantity: z.number().int().min(1).max(CHECKOUT_QUANTITY_CEILING).optional(),
 });
 
 export async function POST(req: Request) {

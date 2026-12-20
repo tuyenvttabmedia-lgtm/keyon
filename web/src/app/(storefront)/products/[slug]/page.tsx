@@ -245,6 +245,7 @@ export default async function ProductPage({
     const canBuy = variantAllowsCheckout(v);
     return {
       id: v.id,
+      sku: v.sku,
       name: v.name,
       priceVnd: v.priceVnd,
       compareAtPriceVnd,

@@ -38,6 +38,12 @@ import {
 } from "@/storefront/lib/pdp-cta";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
 import {
+  DEFAULT_QUANTITY_RULE,
+  EDR_ONLINE_MAX_NODES,
+  tierForQuantity,
+  volumeTiers,
+} from "@/lib/variant-quantity-rules";
+import {
   BADGE_CLASS,
   BODY_CLASS,
   BODY_MUTED_CLASS,
@@ -132,8 +138,25 @@ function licenseRows(
 export function SecurityPdpView({ data }: { data: PdpProductData }) {
   const router = useRouter();
   const emailRef = useRef<HTMLInputElement>(null);
+  const tiers = useMemo(() => volumeTiers(data.variants), [data.variants]);
+  const tiered = tiers.length > 0;
+  const qtyRule = useMemo(
+    () =>
+      tiered
+        ? { min: tiers[0]!.rule.min, max: tiers[tiers.length - 1]!.rule.max }
+        : DEFAULT_QUANTITY_RULE,
+    [tiered, tiers],
+  );
   const [variantId, setVariantId] = useState(data.initialVariantId);
-  const [qty, setQty] = useState(1);
+  const [qtyInput, setQtyInput] = useState(() => String(tiered ? tiers[0]!.rule.min : 1));
+  const parsedQty = Number(qtyInput);
+  const qtyValid =
+    Number.isInteger(parsedQty) && parsedQty >= qtyRule.min && parsedQty <= qtyRule.max;
+  /** Quantity used for pricing — falls back to the minimum while the field is invalid. */
+  const qty = qtyValid ? parsedQty : qtyRule.min;
+  function setQty(next: number) {
+    setQtyInput(String(Math.min(qtyRule.max, Math.max(qtyRule.min, next))));
+  }
   const [thumb, setThumb] = useState(0);
   const [email, setEmail] = useState(data.defaultEmail);
   const [loading, setLoading] = useState(false);
@@ -141,10 +164,10 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
   const [descOpen, setDescOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("tong-quan");
 
-  const variant = useMemo(
-    () => data.variants.find((item) => item.id === variantId) ?? data.variants[0]!,
-    [data.variants, variantId],
-  );
+  const variant = useMemo(() => {
+    if (tiered) return (tierForQuantity(tiers, qty) ?? tiers[0]!).variant;
+    return data.variants.find((item) => item.id === variantId) ?? data.variants[0]!;
+  }, [data.variants, qty, tiered, tiers, variantId]);
   const planChoices = useMemo(
     () =>
       [...data.variants].sort((a, b) => {
@@ -307,6 +330,14 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
 
   async function checkout() {
     if (!variant.canBuy) return;
+    if (!qtyValid) {
+      setError(
+        tiered
+          ? `Số lượng đặt online từ ${qtyRule.min} đến ${qtyRule.max} endpoint. Từ ${EDR_ONLINE_MAX_NODES + 1} endpoint trở lên, vui lòng gửi yêu cầu báo giá.`
+          : `Số lượng từ ${qtyRule.min} đến ${qtyRule.max}.`,
+      );
+      return;
+    }
     if (!emailReady) {
       setError(`Vui lòng nhập ${receiveEmailLabel(variant.receiveKind).toLowerCase()}.`);
       emailRef.current?.focus();
@@ -374,6 +405,11 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 {compare && compare > variant.priceVnd ? (
                   <p className={`mt-0.5 ${COMPARE_PRICE_CLASS}`}>{formatVnd(compare * qty)}</p>
                 ) : null}
+                {tiered ? (
+                  <p className={`mt-1 ${CARD_META_CLASS}`}>
+                    {formatVnd(variant.priceVnd)} / endpoint / năm × {qty}
+                  </p>
+                ) : null}
                 <p className={`mt-1 ${CARD_META_CLASS}`}>Đã bao gồm VAT</p>
                 {discount ? (
                   <span className={`mt-1 inline-flex rounded-md bg-accent-soft px-2 py-0.5 ${BADGE_CLASS} text-accent`}>
@@ -395,6 +431,39 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
               ) : null}
             </div>
 
+            {tiered ? (
+              <fieldset className="mt-5">
+                <legend className={FORM_LABEL_CLASS}>Giá theo số lượng (mỗi endpoint, 1 năm)</legend>
+                <ul className="mt-2 overflow-hidden rounded-xl border border-border">
+                  {tiers.map(({ variant: tier, rule }) => {
+                    const active = tier.id === variant.id && qtyValid;
+                    return (
+                      <li key={tier.id} className="border-b border-border last:border-b-0">
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setQty(rule.min)}
+                          className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left ${TRANSITION_UI} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent ${
+                            active ? "bg-accent-soft" : "bg-white hover:bg-surface"
+                          }`}
+                        >
+                          <span className={`${CARD_TITLE_CLASS} ${active ? "text-accent" : ""}`}>
+                            {rule.min}–{rule.max} endpoint
+                          </span>
+                          <span className={CARD_PRICE_CLASS}>{formatVnd(tier.priceVnd)}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className={`mt-2 ${CARD_META_CLASS}`}>
+                  Từ {EDR_ONLINE_MAX_NODES + 1} endpoint trở lên cần đăng ký dự án với nhà phân phối.{" "}
+                  <Link href={quoteHref} className={LINK_ACCENT_CLASS}>
+                    Gửi yêu cầu báo giá
+                  </Link>
+                </p>
+              </fieldset>
+            ) : (
             <fieldset className="mt-5">
               <legend className={FORM_LABEL_CLASS}>Chọn gói license</legend>
               <div className={`mt-2 grid gap-2 ${planChoices.length > 1 ? "sm:grid-cols-2" : ""}`}>
@@ -438,33 +507,56 @@ export function SecurityPdpView({ data }: { data: PdpProductData }) {
                 })}
               </div>
             </fieldset>
+            )}
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-[120px_1fr]">
+            <div className="mt-4 grid gap-3 sm:grid-cols-[160px_1fr]">
               <div>
                 <p className={FORM_LABEL_CLASS} id="security-qty-label">Số lượng</p>
                 <div className="mt-2 inline-flex h-11 items-center overflow-hidden rounded-xl border border-border">
                   <button
                     type="button"
                     className="flex h-full w-10 items-center justify-center text-navy disabled:opacity-40"
-                    disabled={qty <= 1}
-                    onClick={() => setQty(Math.max(1, qty - 1))}
+                    disabled={qty <= qtyRule.min}
+                    onClick={() => setQty(qty - 1)}
                     aria-label="Giảm số lượng"
                   >
                     −
                   </button>
-                  <span className={`min-w-8 text-center ${FIELD_VALUE_NUM_CLASS}`} aria-labelledby="security-qty-label">
-                    {qty}
-                  </span>
+                  {tiered ? (
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={qtyRule.min}
+                      max={qtyRule.max}
+                      value={qtyInput}
+                      onChange={(event) => setQtyInput(event.target.value)}
+                      onBlur={() => {
+                        if (!qtyValid) setQty(Number.isFinite(parsedQty) ? parsedQty : qtyRule.min);
+                      }}
+                      aria-labelledby="security-qty-label"
+                      aria-invalid={!qtyValid}
+                      className={`h-full w-16 border-0 bg-transparent text-center outline-none ${FIELD_VALUE_NUM_CLASS}`}
+                    />
+                  ) : (
+                    <span className={`min-w-8 text-center ${FIELD_VALUE_NUM_CLASS}`} aria-labelledby="security-qty-label">
+                      {qty}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="flex h-full w-10 items-center justify-center text-navy disabled:opacity-40"
-                    disabled={qty >= 5}
-                    onClick={() => setQty(Math.min(5, qty + 1))}
+                    disabled={qty >= qtyRule.max}
+                    onClick={() => setQty(qty + 1)}
                     aria-label="Tăng số lượng"
                   >
                     +
                   </button>
                 </div>
+                {tiered ? (
+                  <p className={`mt-1.5 ${qtyValid ? CARD_META_CLASS : FORM_ERROR_CLASS}`}>
+                    Từ {qtyRule.min} đến {qtyRule.max} endpoint
+                  </p>
+                ) : null}
               </div>
               {cta.primaryKind === "BUY" && !data.loggedIn ? (
                 <label className="block">

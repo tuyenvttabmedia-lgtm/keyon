@@ -7,6 +7,7 @@ import { emitPaymentEvent } from "@/server/payment/events";
 import { childLogger } from "@/lib/logger";
 import { randomBytes } from "crypto";
 import { variantAllowsCheckout } from "@/lib/variant-checkout";
+import { quantityRuleViolation } from "@/lib/variant-quantity-rules";
 import { resolveSupplierApi } from "@/server/supplier/config";
 import { resolvePayment } from "@/server/payment/config";
 import { generateSepayPaymentCode } from "@/server/payment/providers/sepay-types";
@@ -46,6 +47,8 @@ export async function createCheckoutOrder(input: {
     include: { product: true },
   });
   if (!variant || !variant.active) throw new AppError("Variant not available", 404);
+  const quantityError = quantityRuleViolation(variant.sku, qty);
+  if (quantityError) throw new AppError(quantityError, 400, "QUANTITY_RULE");
   if (!variantAllowsCheckout(variant)) {
     throw new AppError("Sản phẩm này cần nhận báo giá — chưa hỗ trợ mua ngay", 400);
   }

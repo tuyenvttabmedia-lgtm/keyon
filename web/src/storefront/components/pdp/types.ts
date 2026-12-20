@@ -6,6 +6,8 @@ import type { PdpMode } from "@/storefront/lib/pdp-mode";
 
 export type PdpVariantOption = {
   id: string;
+  /** Variant SKU — used for per-SKU quantity rules (volume tiers). */
+  sku?: string | null;
   name: string;
   priceVnd: number;
   compareAtPriceVnd?: number;
