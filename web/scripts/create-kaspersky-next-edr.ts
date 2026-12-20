@@ -13,6 +13,8 @@ if (process.env.KEYON_ENV_FILE) {
   config({ path: process.env.KEYON_ENV_FILE });
 }
 
+import { EDR_CONTENT } from "./kaspersky-next-edr-content";
+
 const DRY = process.argv.includes("--dry");
 
 const SLA =
@@ -172,6 +174,8 @@ const PRODUCTS: ProductDef[] = [
 const vnd = (n: number) => n.toLocaleString("vi-VN");
 
 function descriptionHtml(p: ProductDef): string {
+  const content = EDR_CONTENT[p.slug];
+  if (!content) throw new Error(`Missing long-form content for ${p.slug}`);
   const rows = p.bands
     .map(
       (b) =>
@@ -179,9 +183,8 @@ function descriptionHtml(p: ProductDef): string {
     )
     .join("");
   return [
-    `<h2>${p.name} – Bảo mật endpoint cho doanh nghiệp</h2>`,
-    `<p>${p.lead}</p>`,
-    `<p>Danh sách tính năng chi tiết của từng gói theo tài liệu chính thức của Kaspersky. Cần đối chiếu với hệ thống đang dùng, hãy liên hệ KEYON để được tư vấn trước khi đặt hàng.</p>`,
+    content.intro,
+    ...content.sections,
     `<h2>Gói bán tại KEYON</h2>`,
     `<p>KEYON bán license Base Plus, thời hạn 1 năm, tính theo số lượng endpoint. Đơn giá giảm dần theo bậc số lượng và đã bao gồm VAT.</p>`,
     `<table><thead><tr><th>Số lượng</th><th>Đơn giá mỗi endpoint / năm</th></tr></thead><tbody>${rows}</tbody></table>`,
@@ -190,7 +193,8 @@ function descriptionHtml(p: ProductDef): string {
     `<h2>Nhận license sau khi đặt hàng</h2>`,
     `<p>Sau khi thanh toán, KEYON xác nhận đơn với nhà phân phối và gửi thông tin license qua email đặt hàng. KEYON không cam kết một mốc thời gian cố định cho bước xác nhận này; cần gấp, hãy liên hệ KEYON kèm mã đơn.</p>`,
     `<h2>Vì sao nên mua ${p.name} tại KEYON?</h2>`,
-    `<p>Trang sản phẩm ghi rõ bậc giá, số lượng tối thiểu và cách nhận license. KEYON tư vấn theo số endpoint thực tế và hỗ trợ bước kích hoạt sau khi license được giao.</p>`,
+    `<p>Trang sản phẩm ghi rõ bậc giá, số lượng tối thiểu và cách nhận license. KEYON tư vấn theo số endpoint thực tế, đối chiếu phạm vi tính năng với nhu cầu của bạn và hỗ trợ bước kích hoạt sau khi license được giao.</p>`,
+    `<p>Phạm vi tính năng phụ thuộc phiên bản, hệ điều hành và điều kiện license của Kaspersky. Nếu cần xác nhận một tính năng cụ thể trước khi đặt hàng, hãy <a href="/contact">liên hệ KEYON</a> hoặc <a href="/contact/quote?product=${p.slug}">gửi yêu cầu báo giá</a>.</p>`,
   ].join("\n");
 }
 
@@ -206,7 +210,9 @@ const GUIDE_HTML = [
 ].join("\n");
 
 function faqs(p: ProductDef) {
+  const product = (EDR_CONTENT[p.slug]?.faqs ?? []).map((f, i) => ({ id: `faq-p${i + 1}`, ...f }));
   return [
+    ...product,
     {
       id: "faq-1",
       question: `Đặt ${p.name} tối thiểu bao nhiêu endpoint?`,
@@ -256,6 +262,7 @@ function specs(p: ProductDef) {
     { group: "general", label: "Số lượng đặt online", value: `${p.bands[0]!.min} – ${last.max} endpoint` },
     { group: "general", label: "Đối tượng", value: "Doanh nghiệp" },
     { group: "general", label: "Nhận license", value: "Gửi qua email đặt hàng" },
+    ...(EDR_CONTENT[p.slug]?.extraSpecs ?? []).map((row) => ({ group: "general", ...row })),
   ];
 }
 
@@ -372,7 +379,7 @@ async function main() {
       offeringProfile: "SOFTWARE",
       badgeLabel: null,
       galleryUrls,
-      features: p.features,
+      features: EDR_CONTENT[p.slug]?.features ?? p.features,
       specs: specs(p),
       faqs: faqs(p),
       usageGuideHtml,
