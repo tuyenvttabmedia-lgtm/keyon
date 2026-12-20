@@ -18,6 +18,62 @@ const DRY = process.argv.includes("--dry");
 const SLA =
   "Sau khi thanh toán, KEYON xác nhận đơn với nhà phân phối và gửi thông tin license qua email đặt hàng.";
 
+type GalleryItem = {
+  /** Official Kaspersky asset URL. */
+  url: string;
+  name: string;
+  alt: string;
+  crop?: { left: number; top: number; width: number; height: number };
+  maxWidth: number;
+};
+
+const KL = "https://content.kaspersky-labs.com/fm/site-editor";
+
+const GALLERY: Record<string, GalleryItem[]> = {
+  "kaspersky-next-edr-foundations": [
+    {
+      url: `${KL}/3b/3b7c9054985dbe34273497bb93c5eaf0/processed/masthead-1024x674-q93.png`,
+      name: "kaspersky-next-edr-foundations-main.webp",
+      alt: "Kaspersky Next EDR Foundations",
+      maxWidth: 1024,
+    },
+    {
+      url: `${KL}/6e/6e145ac8ddc75ca4faf777be788caea5/processed/next-edr-foundations-q93.png`,
+      name: "kaspersky-next-edr-foundations-console-rca.webp",
+      alt: "Kaspersky Next EDR Foundations – Root Cause Analysis và Cloud security trên bảng điều khiển",
+      crop: { left: 0, top: 0, width: 1914, height: 1150 },
+      maxWidth: 1400,
+    },
+    {
+      url: `${KL}/6e/6e145ac8ddc75ca4faf777be788caea5/processed/next-edr-foundations-q93.png`,
+      name: "kaspersky-next-edr-foundations-console-protection.webp",
+      alt: "Kaspersky Next EDR Foundations – Trạng thái bảo vệ thiết bị và lỗ hổng",
+      crop: { left: 0, top: 1450, width: 1914, height: 1450 },
+      maxWidth: 1400,
+    },
+  ],
+  "kaspersky-next-edr-optimum": [
+    {
+      url: `${KL}/9d/9d3e0b723d1d26ec5c53c2100f407314/processed/kv-optimum-q93-r1920.png`,
+      name: "kaspersky-next-edr-optimum-main.webp",
+      alt: "Kaspersky Next EDR Optimum",
+      maxWidth: 1200,
+    },
+    {
+      url: `${KL}/b5/b593bda564381809918c785fe4c831b0/processed/next-edr-optimum-q93.png`,
+      name: "kaspersky-next-edr-optimum-console-edr.webp",
+      alt: "Kaspersky Next EDR Optimum – Endpoint Detection and Response trên bảng điều khiển",
+      maxWidth: 1400,
+    },
+    {
+      url: `${KL}/76/76f4956ce45421f0aba4022811ba6bbf/processed/imggps-tracking-alerts-q93-r1920.png`,
+      name: "kaspersky-next-edr-optimum-alert-details.webp",
+      alt: "Kaspersky Next EDR Optimum – Chi tiết cảnh báo và chuỗi hoạt động",
+      maxWidth: 1400,
+    },
+  ],
+};
+
 type Band = { sku: string; min: number; max: number; priceVnd: number };
 
 type ProductDef = {
@@ -207,6 +263,36 @@ async function main() {
 
   const report: unknown[] = [];
 
+  const { uploadMedia } = await import("../src/server/media/service");
+  const sharp = (await import("sharp")).default;
+
+  async function ensureImage(item: GalleryItem): Promise<string> {
+    const existing = await prisma.mediaAsset.findFirst({
+      where: { originalName: item.name },
+      orderBy: { createdAt: "desc" },
+      select: { publicUrl: true },
+    });
+    if (existing?.publicUrl.startsWith("https://")) return existing.publicUrl;
+    const res = await fetch(item.url, { headers: { "user-agent": "Mozilla/5.0" } });
+    if (!res.ok) throw new Error(`Download failed ${res.status} ${item.url}`);
+    let pipeline = sharp(Buffer.from(await res.arrayBuffer()));
+    if (item.crop) pipeline = pipeline.extract(item.crop);
+    const out = await pipeline
+      .resize({ width: item.maxWidth, withoutEnlargement: true })
+      .webp({ quality: 86 })
+      .toBuffer();
+    const uploaded = await uploadMedia({
+      file: new File([new Uint8Array(out)], item.name, { type: "image/webp" }),
+      purpose: "product",
+      altText: item.alt,
+      caption: item.alt,
+    });
+    if (!uploaded.publicUrl.startsWith("https://")) {
+      throw new Error(`Media URL is not public: ${item.name}`);
+    }
+    return uploaded.publicUrl;
+  }
+
   for (const p of PRODUCTS) {
     for (const b of p.bands) {
       const rule = quantityRuleForSku(b.sku);
@@ -222,6 +308,11 @@ async function main() {
       }
     }
 
+    const galleryUrls: string[] = [];
+    if (!DRY) {
+      for (const item of GALLERY[p.slug] ?? []) galleryUrls.push(await ensureImage(item));
+    }
+
     const productData = {
       brandId: brand.id,
       name: p.name,
@@ -231,7 +322,7 @@ async function main() {
       categoryKey: "security",
       offeringProfile: "SOFTWARE",
       badgeLabel: null,
-      galleryUrls: [] as string[],
+      galleryUrls,
       features: p.features,
       specs: specs(p),
       faqs: faqs(p),
