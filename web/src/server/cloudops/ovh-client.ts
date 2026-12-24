@@ -22,6 +22,14 @@ const RENEW_POST =
 
 const RENEW_PUT = /^\/vps\/[A-Za-z0-9._-]+\/serviceInfos$/;
 
+const RECOVERY_GET =
+  /^\/vps\/[A-Za-z0-9._-]+\/(?:snapshot|automatedBackup|automatedBackup\/restorePoints\?state=available)$/;
+
+const RECOVERY_POST =
+  /^\/vps\/[A-Za-z0-9._-]+\/(?:getConsoleUrl|createSnapshot|snapshot\/revert|automatedBackup\/restore)$/;
+
+const RECOVERY_DELETE = /^\/vps\/[A-Za-z0-9._-]+\/snapshot$/;
+
 export class OvhHttpError extends Error {
   constructor(
     public status: number,
@@ -99,7 +107,7 @@ async function loadTimeDelta(endpoint: string) {
 
 async function ovhSigned(
   credentials: OvhCredentials,
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   body: string,
   timeoutMs: number,
@@ -191,6 +199,25 @@ export async function ovhRenewCall(
 ): Promise<unknown> {
   assertOvhRenewCall(method, path);
   const body = method === "GET" ? "" : JSON.stringify(payload ?? {});
+  return ovhSigned(credentials, method, path, body, method === "GET" ? 15_000 : 25_000);
+}
+
+export function assertOvhRecoveryCall(method: "GET" | "POST" | "DELETE", path: string) {
+  const allowed =
+    method === "GET" ? RECOVERY_GET.test(path) : method === "POST" ? RECOVERY_POST.test(path) : RECOVERY_DELETE.test(path);
+  if (!allowed) {
+    throw new Error("OVH path is not allowed for CloudOps recovery");
+  }
+}
+
+export async function ovhRecoveryCall(
+  credentials: OvhCredentials,
+  method: "GET" | "POST" | "DELETE",
+  path: string,
+  payload?: unknown,
+): Promise<unknown> {
+  assertOvhRecoveryCall(method, path);
+  const body = method === "GET" || method === "DELETE" ? "" : JSON.stringify(payload ?? {});
   return ovhSigned(credentials, method, path, body, method === "GET" ? 15_000 : 25_000);
 }
 

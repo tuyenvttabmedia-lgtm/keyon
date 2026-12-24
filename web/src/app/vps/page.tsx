@@ -31,7 +31,7 @@ export default async function VpsPortalHomePage() {
       <div>
         <h1 className={PAGE_TITLE_CLASS}>Máy VPS</h1>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-          Xem trạng thái máy và bật, tắt hoặc khởi động lại.
+          Xem trạng thái máy, mở console, quản lý ảnh chụp và sao lưu.
         </p>
       </div>
       {services.length === 0 ? (

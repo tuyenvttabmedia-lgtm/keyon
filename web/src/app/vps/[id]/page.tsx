@@ -4,7 +4,9 @@ import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
+import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
 import { VpsPowerActions } from "./power-actions";
+import { VpsRecoveryActions } from "./recovery-actions";
 import {
   BODY_CLASS,
   CARD_META_CLASS,
@@ -28,9 +30,12 @@ export default async function VpsPortalDetailPage({
     redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent("/portal/vps")}`);
   }
   const { id } = await params;
-  const service = await getCustomerCloudService({ id: session.id, email: session.email }, id);
+  const actor = { id: session.id, email: session.email };
+  const service = await getCustomerCloudService(actor, id);
   if (!service) notFound();
   const resource = service.resources[0];
+  const recovery = resource ? await readCustomerCloudRecovery(actor, service.id) : null;
+  const usable = service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now();
 
   return (
     <div className="space-y-6">
@@ -76,13 +81,23 @@ export default async function VpsPortalDetailPage({
           .
         </p>
       </section>
-      {service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now() ? (
+      {usable ? (
         <section className={CARD_PORTAL}>
           <h2 className={BODY_CLASS}>Điều khiển máy</h2>
           <div className="mt-3">
             <VpsPowerActions serviceId={service.id} />
           </div>
         </section>
+      ) : null}
+      {recovery ? (
+        <VpsRecoveryActions
+          serviceId={service.id}
+          usable={usable}
+          readable={recovery.readable}
+          snapshot={recovery.snapshot}
+          backupState={recovery.backupState}
+          restorePoints={recovery.restorePoints}
+        />
       ) : null}
     </div>
   );
