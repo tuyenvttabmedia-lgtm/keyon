@@ -13,6 +13,7 @@ import {
   latestCommercialRef,
 } from "@/server/admin/commercial-ref";
 import { isManualOpsDistributor } from "@/lib/distributor-po";
+import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import type { DeliverableType } from "@prisma/client";
 
 function startOfToday() {
@@ -144,6 +145,8 @@ export async function loadInboxWorkspace(): Promise<{
       productName: variant.product.name,
       variantName: variant.name,
       variantSku: variant.sku,
+      orderTitle: job.orderItem.title,
+      isCloudOpsPilot: isCloudOpsPilotSku(variant.sku),
       deliverableType,
       receiveLabel: receive.label,
       quantity: job.orderItem.quantity,
@@ -163,7 +166,9 @@ export async function loadInboxWorkspace(): Promise<{
       actionable: ["WAITING_HUMAN", "WAITING_STOCK", "FAILED"].includes(
         job.status,
       ),
-      instruction: job.notes,
+      instruction: isCloudOpsPilotSku(variant.sku)
+        ? "Đặt đúng một máy trên OVHcloud theo plan, Mumbai và hệ điều hành của đơn. Khi máy sẵn sàng, ghi IPv4, tên máy, tài khoản và hạn dùng. Không đưa mật khẩu vào ghi chú."
+        : job.notes,
       notesList: orderNotes.map((n) => ({
         id: n.id,
         body: n.body,

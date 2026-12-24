@@ -55,6 +55,8 @@ export type LicenseListItem = {
   status: LicenseListStatus;
   payloadPlain: string | null;
   receiveLabel: string;
+  secretLabel?: string;
+  lockedText?: string;
   purchasedAtLabel: string;
   expiryLabel: string;
   activatedAtLabel: string | null;
@@ -288,12 +290,12 @@ export function LicensesView({
                 <div className="min-w-0 flex-1 space-y-2">
                   {it.locked || !emailVerified ? (
                     <p className={`rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3 ${SECTION_LEAD_CLASS} !text-amber-950`}>
-                      License đã giao — xác thực email để xem nội dung.
+                      {it.lockedText ?? "License đã giao — xác thực email để xem nội dung."}
                     </p>
                   ) : it.payloadPlain ? (
                     <LicenseKeyReveal
                       value={it.payloadPlain}
-                      label={cms.licensesKeyLabel}
+                      label={it.secretLabel ?? cms.licensesKeyLabel}
                       showLabel="Hiện"
                       hideLabel="Ẩn"
                       copyLabel="Chép"

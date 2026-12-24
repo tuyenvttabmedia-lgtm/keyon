@@ -15,6 +15,12 @@ import { parseStringList } from "@/storefront/lib/product-cms";
 import { CATEGORY_LABELS } from "@/storefront/components/shop/shop-utils";
 import type { ShopCategoryId } from "@/storefront/components/shop/types";
 import { customerOrderWhere } from "@/server/org/customer-order-access";
+import {
+  cloudOpsCustomerExpiryLabel,
+  isCloudOpsManualPayload,
+  presentCustomerDelivery,
+} from "@/lib/cloudops-manual-delivery";
+import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 
 export const dynamic = "force-dynamic";
 
@@ -85,13 +91,21 @@ export default async function AssetsPage() {
     let status = resolveStatus(d.deliverableType, expiresAt);
     if (licenseMeta?.disabledAt) status = "expired";
 
-    let payloadPlain: string | null = null;
+    let rawPayload: string | null = null;
     if (emailVerified) {
       try {
-        payloadPlain = decryptPayload(d.payloadEnc);
+        rawPayload = decryptPayload(d.payloadEnc);
       } catch {
-        payloadPlain = null;
+        rawPayload = null;
       }
+    }
+    const payloadPlain = rawPayload ? presentCustomerDelivery(rawPayload) : null;
+    const vps = isCloudOpsPilotSku(d.orderItem.variant.sku) || Boolean(rawPayload && isCloudOpsManualPayload(rawPayload));
+    const vpsExpiry = cloudOpsCustomerExpiryLabel(rawPayload);
+    if (vpsExpiry) {
+      const [day, month, year] = vpsExpiry.split("/");
+      const end = Date.parse(`${year}-${month}-${day}T23:59:59Z`);
+      if (!Number.isNaN(end) && end < Date.now()) status = "expired";
     }
 
     const receive = receiveFromDeliverable(d.deliverableType);
@@ -105,11 +119,17 @@ export default async function AssetsPage() {
       quantity: d.orderItem.quantity,
       status,
       payloadPlain,
-      receiveLabel: receive.label,
+      receiveLabel: vps ? "Thông tin truy cập" : receive.label,
+      secretLabel: vps ? "Thông tin truy cập" : undefined,
+      lockedText: vps
+        ? "Thông tin truy cập đã giao — xác thực email để xem."
+        : undefined,
       purchasedAtLabel: d.createdAt.toLocaleDateString("vi-VN"),
-      expiryLabel: expiresAt
-        ? expiresAt.toLocaleDateString("vi-VN")
-        : cms.licensesLifetimeValue,
+      expiryLabel: vpsExpiry
+        ? vpsExpiry
+        : expiresAt
+          ? expiresAt.toLocaleDateString("vi-VN")
+          : cms.licensesLifetimeValue,
       activatedAtLabel: d.createdAt.toLocaleString("vi-VN"),
       orderId: d.orderItem.order.id,
       orderCode: d.orderItem.order.code,

@@ -20,6 +20,8 @@ export type InboxJobRow = {
   productName: string;
   variantName: string;
   variantSku: string;
+  orderTitle: string;
+  isCloudOpsPilot: boolean;
   deliverableType: string;
   receiveLabel: string;
   quantity: number;

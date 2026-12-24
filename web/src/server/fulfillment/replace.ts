@@ -2,6 +2,11 @@ import { prisma } from "@/lib/db";
 import { encryptPayload } from "@/lib/crypto";
 import { audit } from "@/lib/audit";
 import { hintFor } from "@/server/fulfillment/types";
+import {
+  cloudOpsManualDisplayHint,
+  isCloudOpsManualPayload,
+  type CloudOpsManualRecord,
+} from "@/lib/cloudops-manual-delivery";
 import { enqueueEmail } from "@/server/queue";
 import { emailDeliveryReplaced } from "@/server/mail/templates";
 import { AppError } from "@/lib/errors";
@@ -35,7 +40,11 @@ export async function replaceDelivery(input: {
         fulfillmentJobId: old.fulfillmentJobId,
         deliverableType: type,
         payloadEnc,
-        displayHint: hintFor(type, input.plainPayload),
+        displayHint: isCloudOpsManualPayload(input.plainPayload)
+          ? cloudOpsManualDisplayHint(
+              JSON.parse(input.plainPayload) as CloudOpsManualRecord,
+            )
+          : hintFor(type, input.plainPayload),
       },
     });
     return d;

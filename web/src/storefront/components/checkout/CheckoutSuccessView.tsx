@@ -99,6 +99,7 @@ export type CheckoutSuccessViewProps = {
   orderDetailHref: string;
   licensePlain: string | null;
   licenseAccess?: "ok" | "login" | "pending";
+  secretLabel?: string;
   fulfillment: CheckoutSuccessFulfillment;
   recommended: ShopProduct[];
 };
@@ -114,6 +115,7 @@ export function CheckoutSuccessView({
   orderDetailHref,
   licensePlain,
   licenseAccess = "pending",
+  secretLabel,
   fulfillment,
   recommended,
 }: CheckoutSuccessViewProps) {
@@ -251,7 +253,7 @@ export function CheckoutSuccessView({
                   </Link>
                 ) : licenseAccess !== "ok" ? (
                   <a href={fulfillment.licenseHref} className={`mt-3 inline-flex ${LINK_ACCENT_CLASS}`}>
-                    Xem license →
+                    {secretLabel ? "Xem thông tin truy cập →" : "Xem license →"}
                   </a>
                 ) : null}
               </div>
@@ -260,7 +262,7 @@ export function CheckoutSuccessView({
                 {licensePlain && licenseAccess === "ok" ? (
                   <LicenseKeyReveal
                     value={licensePlain}
-                    label={cms.licenseKeyLabel}
+                    label={secretLabel ?? cms.licenseKeyLabel}
                     showLabel={cms.licenseShowLabel}
                     hideLabel={cms.licenseHideLabel}
                     copyLabel={cms.licenseCopyLabel}

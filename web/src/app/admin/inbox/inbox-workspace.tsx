@@ -21,9 +21,19 @@ import {
 } from "@/lib/distributor-po";
 import {
   BADGE_CLASS,
+  BODY_CLASS,
   FIELD_CAPTION_CLASS,
   FIELD_VALUE_NUM_CLASS,
+  FORM_LABEL_CLASS,
 } from "@/storefront/typography";
+import {
+  CLOUDOPS_PILOT_DATACENTER_LABEL,
+} from "@/lib/cloudops-pilot";
+import {
+  CLOUDOPS_MANUAL_KIND,
+  cloudOpsOsFromOrderTitle,
+  suggestedCloudOpsExpiry,
+} from "@/lib/cloudops-manual-delivery";
 import {
   ListPaginationBar,
   PageSizeSelect,
@@ -72,6 +82,18 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
   const [payload, setPayload] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [vps, setVps] = useState({
+    serviceName: "",
+    ipv4: "",
+    username: "",
+    password: "",
+    expiresOn: "",
+    note: "",
+    paymentReceived: false,
+    machineCreated: false,
+    oneMachine: false,
+    osMatchesOrder: false,
+  });
 
   const providers = useMemo(() => {
     const set = new Set<string>();
@@ -157,13 +179,43 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
       return;
     }
     setPayload(defaultPayloadFor(selected.deliverableType));
+    setVps({
+      serviceName: "",
+      ipv4: "",
+      username: "",
+      password: "",
+      expiresOn: selected.isCloudOpsPilot
+        ? suggestedCloudOpsExpiry(selected.variantSku)
+        : "",
+      note: "",
+      paymentReceived: false,
+      machineCreated: false,
+      oneMachine: false,
+      osMatchesOrder: false,
+    });
     setError(null);
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const validation = useMemo(() => {
     if (!selected) return { ok: false as const, error: "" };
+    if (selected.isCloudOpsPilot) {
+      const os = cloudOpsOsFromOrderTitle(selected.orderTitle);
+      if (!os) return { ok: false as const, error: "Đơn chưa có hệ điều hành" };
+      if (
+        !vps.paymentReceived ||
+        !vps.machineCreated ||
+        !vps.oneMachine ||
+        !vps.osMatchesOrder
+      ) {
+        return { ok: false as const, error: "Xác nhận đủ các bước trước khi giao" };
+      }
+      if (!vps.serviceName.trim() || !vps.ipv4.trim() || !vps.username.trim() || !vps.password.trim() || !vps.expiresOn) {
+        return { ok: false as const, error: "Nhập đủ thông tin máy" };
+      }
+      return { ok: true as const };
+    }
     return validateDeliverablePayload(selected.deliverableType, payload);
-  }, [selected, payload]);
+  }, [selected, payload, vps]);
 
   const poMailto = useMemo(() => {
     if (!selected?.isManualOpsDistributor) return null;
@@ -226,14 +278,35 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
   // After complete: both buttons auto-open next (#11)
   async function complete(_mode: "stay" | "next") {
     if (!selected || !selected.actionable) return;
-    const check = validateDeliverablePayload(
-      selected.deliverableType,
-      payload,
-    );
+    const check = selected.isCloudOpsPilot
+      ? validation
+      : validateDeliverablePayload(selected.deliverableType, payload);
     if (!check.ok) {
       setError(check.error);
       return;
     }
+    const os = selected.isCloudOpsPilot
+      ? cloudOpsOsFromOrderTitle(selected.orderTitle)
+      : null;
+    const plainPayload = selected.isCloudOpsPilot
+      ? JSON.stringify({
+          kind: CLOUDOPS_MANUAL_KIND,
+          serviceName: vps.serviceName.trim(),
+          ipv4: vps.ipv4.trim(),
+          os,
+          datacenter: CLOUDOPS_PILOT_DATACENTER_LABEL,
+          username: vps.username.trim(),
+          password: vps.password,
+          expiresOn: vps.expiresOn,
+          note: vps.note.trim(),
+          confirmed: {
+            paymentReceived: vps.paymentReceived,
+            machineCreated: vps.machineCreated,
+            oneMachine: vps.oneMachine,
+            osMatchesOrder: vps.osMatchesOrder,
+          },
+        })
+      : payload.trim();
     setLoading(true);
     setError(null);
     const currentId = selected.id;
@@ -247,7 +320,7 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jobId: currentId,
-          plainPayload: payload.trim(),
+          plainPayload,
         }),
       });
       const data = await res.json();
@@ -580,6 +653,10 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
                       {selected.variantName} · {selected.variantSku}
                     </dd>
                   </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-muted">Nội dung đơn</dt>
+                    <dd className="text-navy">{selected.orderTitle}</dd>
+                  </div>
                   <div>
                     <dt className="text-xs text-muted">NCC (Provider)</dt>
                     <dd className="text-navy">{selected.supplierName ?? "—"}</dd>
@@ -744,6 +821,79 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
                 selected.strategy === "INSTANT"
               ) ? (
                 <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+                  {selected.isCloudOpsPilot ? (
+                    <div className="space-y-3">
+                      <div>
+                        <h3 className={BODY_CLASS}>Ghi nhận máy VPS</h3>
+                        <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>
+                          Hệ điều hành đơn: {cloudOpsOsFromOrderTitle(selected.orderTitle) ?? "—"} · Datacenter {CLOUDOPS_PILOT_DATACENTER_LABEL}
+                        </p>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {(
+                          [
+                            ["serviceName", "Tên máy", "text"],
+                            ["ipv4", "IPv4", "text"],
+                            ["username", "Tài khoản", "text"],
+                            ["password", "Mật khẩu", "password"],
+                            ["expiresOn", "Hạn dùng", "date"],
+                          ] as const
+                        ).map(([key, label, type]) => (
+                          <label key={key} className="block">
+                            <span className={FORM_LABEL_CLASS}>{label}</span>
+                            <input
+                              type={type}
+                              value={vps[key]}
+                              onChange={(e) => {
+                                setVps((prev) => ({ ...prev, [key]: e.target.value }));
+                                setError(null);
+                              }}
+                              className={`mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 ${BODY_CLASS}`}
+                              autoComplete="off"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      <label className="block">
+                        <span className={FORM_LABEL_CLASS}>Ghi chú cho khách</span>
+                        <textarea
+                          value={vps.note}
+                          onChange={(e) => {
+                            setVps((prev) => ({ ...prev, note: e.target.value }));
+                            setError(null);
+                          }}
+                          rows={2}
+                          className={`mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 ${BODY_CLASS}`}
+                        />
+                      </label>
+                      <div className="space-y-2">
+                        {(
+                          [
+                            ["paymentReceived", "Đơn đã thanh toán"],
+                            ["machineCreated", "Đã tạo máy trên OVHcloud"],
+                            ["oneMachine", "Đúng một máy cho đơn này"],
+                            ["osMatchesOrder", "Hệ điều hành khớp đơn"],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <label key={key} className={`flex items-center gap-2 ${BODY_CLASS}`}>
+                            <input
+                              type="checkbox"
+                              checked={vps[key]}
+                              onChange={(e) => {
+                                setVps((prev) => ({ ...prev, [key]: e.target.checked }));
+                                setError(null);
+                              }}
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
+                      {!validation.ok ? (
+                        <p className="text-xs text-danger">{validation.error}</p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <>
                   <label className="block text-sm font-semibold text-navy">
                     Deliverable — {selected.deliverableType}
                   </label>
@@ -786,6 +936,8 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
                   {payload.trim() && !validation.ok ? (
                     <p className="mt-1 text-xs text-danger">{validation.error}</p>
                   ) : null}
+                    </>
+                  )}
                   {error ? (
                     <p className="mt-1 text-sm text-danger">{error}</p>
                   ) : null}

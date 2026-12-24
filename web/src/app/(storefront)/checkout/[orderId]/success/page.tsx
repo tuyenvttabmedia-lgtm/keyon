@@ -24,6 +24,8 @@ import {
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { mapProductsToShopCards } from "@/storefront/lib/related-products";
 import { maskEmail } from "@/lib/mask-email";
+import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +81,7 @@ export default async function CheckoutSuccessPage({
     canSeePii = allowed;
     if (allowed && deliveryRow) {
       try {
-        licensePlain = decryptPayload(deliveryRow.payloadEnc);
+        licensePlain = presentCustomerDelivery(decryptPayload(deliveryRow.payloadEnc));
         licenseAccess = "ok";
       } catch {
         licensePlain = null;
@@ -162,6 +164,9 @@ export default async function CheckoutSuccessPage({
       methodTitle={methodTitle}
       licensePlain={licensePlain}
       licenseAccess={licenseAccess}
+      secretLabel={
+        line && isCloudOpsPilotSku(line.variant.sku) ? "Thông tin truy cập" : undefined
+      }
       recommended={recommended}
       fulfillment={{
         phase,

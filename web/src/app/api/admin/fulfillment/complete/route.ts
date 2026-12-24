@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { completeManualDelivery } from "@/server/fulfillment";
-import { toErrorResponse } from "@/lib/errors";
+import { AppError, toErrorResponse } from "@/lib/errors";
 import { rateLimit } from "@/lib/rate-limit";
 import { requireStaffSession } from "@/server/auth/require-staff";
+import { prisma } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import {
+  cloudOpsManualAuditMeta,
+  cloudOpsManualDisplayHint,
+  parseCloudOpsManualInput,
+  serializeCloudOpsManualRecord,
+} from "@/lib/cloudops-manual-delivery";
 
 const schema = z.object({
   jobId: z.string().min(1),
@@ -18,9 +27,49 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     }
     const body = schema.parse(await req.json());
+    const job = await prisma.fulfillmentJob.findUnique({
+      where: { id: body.jobId },
+      include: { orderItem: { include: { variant: true } } },
+    });
+    if (!job) throw new AppError("Không tìm thấy việc giao", 404, "JOB_NOT_FOUND");
+
+    let plainPayload = body.plainPayload;
+    let displayHint: string | undefined;
+    if (isCloudOpsPilotSku(job.orderItem.variant.sku)) {
+      try {
+        const record = parseCloudOpsManualInput(body.plainPayload, {
+          sku: job.orderItem.variant.sku,
+          orderTitle: job.orderItem.title,
+        });
+        plainPayload = serializeCloudOpsManualRecord(record);
+        displayHint = cloudOpsManualDisplayHint(record);
+        await completeManualDelivery({
+          jobId: body.jobId,
+          plainPayload,
+          displayHint,
+          actorId: session.id,
+        });
+        await audit(
+          "cloudops.manual_record",
+          "FulfillmentJob",
+          job.id,
+          session.id,
+          cloudOpsManualAuditMeta(record),
+        );
+      } catch (error) {
+        if (error instanceof AppError) throw error;
+        throw new AppError(
+          error instanceof Error ? error.message : "Bản ghi VPS không hợp lệ",
+          400,
+          "CLOUDOPS_MANUAL_INVALID",
+        );
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     await completeManualDelivery({
       jobId: body.jobId,
-      plainPayload: body.plainPayload,
+      plainPayload,
       actorId: session.id,
     });
     return NextResponse.json({ ok: true });

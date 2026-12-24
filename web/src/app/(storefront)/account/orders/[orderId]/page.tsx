@@ -13,6 +13,8 @@ import { mergeCheckoutCms } from "@/storefront/lib/checkout-cms";
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { buildCustomerOrderTimeline } from "@/storefront/lib/order-timeline";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
+import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 
 export const dynamic = "force-dynamic";
 
@@ -171,7 +173,7 @@ export default async function OrderDetailPage({
     let licensePlain: string | null = null;
     if (delivery && canRevealLicense) {
       try {
-        licensePlain = decryptPayload(delivery.payloadEnc);
+        licensePlain = presentCustomerDelivery(decryptPayload(delivery.payloadEnc));
       } catch {
         licensePlain = null;
       }
@@ -185,6 +187,7 @@ export default async function OrderDetailPage({
       unitPriceVnd: item.unitPriceVnd,
       quantity: item.quantity,
       licensePlain,
+      secretLabel: isCloudOpsPilotSku(item.variant.sku) ? "Thông tin truy cập" : undefined,
     };
   });
 

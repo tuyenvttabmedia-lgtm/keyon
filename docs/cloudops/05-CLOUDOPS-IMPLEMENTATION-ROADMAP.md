@@ -6,7 +6,7 @@ Giữ thứ tự phase của master plan. Mỗi phase có gate. Không nhảy c�
 |---|---|---|
 | 0 | Xác minh tài khoản CloudOps, billing, 2FA, quyền API đọc, subsidiary, điều khoản | Checklist Owner đủ. Chưa mua máy bằng code. |
 | 1 | Catalog và giá bán trên `keyon.vn` cho đúng một plan pilot | Trang sản phẩm và checkout tạo đơn. Chưa gọi API mua. |
-| 2 | Giao thủ công: khách trả KEYON, nhân viên đặt máy trên OVHcloud, ghi nhận và giao | Một đơn thật đi hết luồng, và một lần hủy thử. |
+| 2 | Giao thủ công: khách trả KEYON, nhân viên đặt máy trên OVHcloud, ghi nhận và giao | Một đơn thật đi hết luồng, và một lần hủy thử. Owner cho phép viết code và audit luồng trước khi kiểm tra lại phương thức thanh toán. |
 | 3 | Lưu CloudService / CloudResource, admin xem, khách xem IP và hạn ở `/account/assets` | Khách A không thấy máy khách B. |
 | 4 | API chỉ đọc, đồng bộ trạng thái | Trạng thái KEYON khớp Control Panel trên máy thử. |
 | 5 | Admin bấm cấp phát từ đơn đã thanh toán | Bấm lại cùng đơn không tạo máy thứ hai. Timeout chuyển `UNKNOWN`, không retry mù. |

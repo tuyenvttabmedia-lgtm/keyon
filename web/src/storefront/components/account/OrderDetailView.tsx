@@ -58,6 +58,7 @@ export type OrderDetailLine = {
   unitPriceVnd: number;
   quantity: number;
   licensePlain: string | null;
+  secretLabel?: string;
 };
 
 export type OrderDetailViewProps = {
@@ -235,7 +236,7 @@ export function OrderDetailView({
                     <div className="mt-4 space-y-3">
                       <LicenseKeyReveal
                         value={line.licensePlain}
-                        label={cms.licenseKeyLabel}
+                        label={line.secretLabel ?? cms.licenseKeyLabel}
                         showLabel="Hiện"
                         hideLabel="Ẩn"
                         copyLabel="Sao chép"

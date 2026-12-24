@@ -20,6 +20,8 @@ import {
 } from "@/storefront/typography";
 import { CARD_PORTAL, HOVER_LINK_ACCENT } from "@/storefront/effects";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
+import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +70,7 @@ export default async function AssetDetailPage({
   let revealed: string | null = null;
   if (emailVerified) {
     try {
-      revealed = decryptPayload(delivery.payloadEnc);
+      revealed = presentCustomerDelivery(decryptPayload(delivery.payloadEnc));
     } catch {
       revealed = "(không giải mã được)";
     }
@@ -76,6 +78,8 @@ export default async function AssetDetailPage({
 
   const receive = receiveFromDeliverable(delivery.deliverableType);
   const product = delivery.orderItem.variant.product;
+  const vps = isCloudOpsPilotSku(delivery.orderItem.variant.sku);
+  const secretLabel = vps ? "Thông tin truy cập" : cms.licensesKeyLabel;
 
   return (
     <div className="space-y-5">
@@ -95,14 +99,14 @@ export default async function AssetDetailPage({
         <h1 className={`mt-1 ${PAGE_TITLE_CLASS}`}>{delivery.orderItem.title}</h1>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
           Loại nhận:{" "}
-          <span className={`${CARD_TITLE_CLASS} inline`}>{receive.label}</span>
+          <span className={`${CARD_TITLE_CLASS} inline`}>{vps ? "Thông tin truy cập" : receive.label}</span>
           {" · "}
           Nhận ngày {delivery.createdAt.toLocaleString("vi-VN")}
         </p>
       </div>
 
       <div className={CARD_PORTAL}>
-        <h2 className={SUBSECTION_TITLE_CLASS}>{cms.licensesKeyLabel}</h2>
+        <h2 className={SUBSECTION_TITLE_CLASS}>{secretLabel}</h2>
         {delivery.displayHint ? (
           <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>{delivery.displayHint}</p>
         ) : null}
@@ -110,16 +114,18 @@ export default async function AssetDetailPage({
           {revealed ? (
             <LicenseKeyReveal
               value={revealed}
-              label={cms.licensesKeyLabel}
+              label={secretLabel}
               showLabel="Hiện"
               hideLabel="Ẩn"
               copyLabel="Sao chép"
             />
           ) : (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-              <p className={CARD_TITLE_CLASS}>Xác thực email để xem license</p>
+              <p className={CARD_TITLE_CLASS}>
+                {vps ? "Xác thực email để xem thông tin truy cập" : "Xác thực email để xem license"}
+              </p>
               <p className={`mt-1 ${SECTION_LEAD_CLASS} !text-amber-950`}>
-                License đã được giao.{" "}
+                {vps ? "Thông tin truy cập đã được giao." : "License đã được giao."}{" "}
                 <Link href="/account/security" className={LINK_ACCENT_CLASS}>
                   Xác thực email
                 </Link>{" "}

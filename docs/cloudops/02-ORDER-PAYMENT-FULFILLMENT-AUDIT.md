@@ -59,7 +59,7 @@ PAID
 
 1. Không sửa webhook SePay.
 2. Không sửa `markPaymentSucceeded` ngoài việc, ở batch sau, phát hiện dòng đơn Cloud.
-3. Giữ `MANUAL` cho VPS cho đến khi pilot admin-triggered đạt gate.
+3. Giữ `MANUAL` cho VPS cho đến khi pilot admin-triggered đạt gate. Phase 2 ghi nhận máy trên Inbox, lưu `Delivery.payloadEnc`, không gọi API đặt máy.
 4. `FulfillmentJob` hiện tại vẫn là hàng chờ vận hành. CloudOps lưu trạng thái cấp phát riêng, rồi mới gọi đường giao hàng hiện có.
 
 ## Ràng buộc checkout

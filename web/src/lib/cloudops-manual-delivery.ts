@@ -1,0 +1,211 @@
+/**
+ * CloudOps Phase 2 manual handoff.
+ * Staff records a machine created on the OVHcloud console.
+ * This module does not call the provider.
+ */
+
+import {
+  CLOUDOPS_PILOT_DATACENTER_LABEL,
+  isCloudOpsPilotOs,
+  isCloudOpsPilotSku,
+} from "@/lib/cloudops-pilot";
+
+export const CLOUDOPS_MANUAL_KIND = "cloudops_vps";
+
+export type CloudOpsManualRecord = {
+  kind: typeof CLOUDOPS_MANUAL_KIND;
+  serviceName: string;
+  ipv4: string;
+  os: string;
+  datacenter: string;
+  username: string;
+  password: string;
+  expiresOn: string;
+  note: string;
+};
+
+export type CloudOpsManualConfirm = {
+  paymentReceived: boolean;
+  machineCreated: boolean;
+  oneMachine: boolean;
+  osMatchesOrder: boolean;
+};
+
+const SERVICE_NAME = /^[a-z0-9][a-z0-9.-]{1,118}[a-z0-9]$/i;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function cloudOpsOsFromOrderTitle(title: string): string | null {
+  const parts = title.split(" — ");
+  const os = parts[parts.length - 1]?.trim() ?? "";
+  return isCloudOpsPilotOs(os) ? os : null;
+}
+
+export function isCloudOpsManualPayload(plain: string): boolean {
+  try {
+    const obj = JSON.parse(plain) as { kind?: unknown };
+    return obj?.kind === CLOUDOPS_MANUAL_KIND;
+  } catch {
+    return false;
+  }
+}
+
+function ipv4Ok(value: string): boolean {
+  const parts = value.split(".");
+  if (parts.length !== 4) return false;
+  return parts.every((part) => {
+    if (!/^\d{1,3}$/.test(part)) return false;
+    const n = Number(part);
+    return n >= 0 && n <= 255;
+  });
+}
+
+function textField(value: unknown, label: string, min: number, max: number): string {
+  if (typeof value !== "string") {
+    throw new Error(`Thiếu ${label}`);
+  }
+  const text = value.trim();
+  if (text.length < min || text.length > max) {
+    throw new Error(`${label} không hợp lệ`);
+  }
+  return text;
+}
+
+export function parseCloudOpsManualInput(
+  plain: string,
+  expected: { sku: string; orderTitle: string },
+): CloudOpsManualRecord {
+  if (!isCloudOpsPilotSku(expected.sku)) {
+    throw new Error("SKU này không thuộc pilot VPS");
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(plain);
+  } catch {
+    throw new Error("Bản ghi VPS phải là JSON");
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("Bản ghi VPS phải là JSON object");
+  }
+  const obj = raw as Record<string, unknown>;
+  if (obj.kind !== CLOUDOPS_MANUAL_KIND) {
+    throw new Error("Bản ghi VPS thiếu loại cloudops_vps");
+  }
+
+  const confirm = obj.confirmed as Record<string, unknown> | undefined;
+  if (
+    !confirm ||
+    confirm.paymentReceived !== true ||
+    confirm.machineCreated !== true ||
+    confirm.oneMachine !== true ||
+    confirm.osMatchesOrder !== true
+  ) {
+    throw new Error("Cần xác nhận đã thanh toán, đã tạo đúng một máy và đúng hệ điều hành");
+  }
+
+  const expectedOs = cloudOpsOsFromOrderTitle(expected.orderTitle);
+  if (!expectedOs) {
+    throw new Error("Đơn chưa có hệ điều hành pilot");
+  }
+
+  const serviceName = textField(obj.serviceName, "tên máy", 3, 120);
+  if (!SERVICE_NAME.test(serviceName)) {
+    throw new Error("Tên máy không hợp lệ");
+  }
+  const ipv4 = textField(obj.ipv4, "IPv4", 7, 15);
+  if (!ipv4Ok(ipv4)) {
+    throw new Error("IPv4 không hợp lệ");
+  }
+  const os = textField(obj.os, "hệ điều hành", 3, 80);
+  if (os !== expectedOs) {
+    throw new Error("Hệ điều hành không khớp đơn hàng");
+  }
+  const datacenter = textField(obj.datacenter, "datacenter", 3, 40);
+  if (datacenter !== CLOUDOPS_PILOT_DATACENTER_LABEL) {
+    throw new Error("Datacenter pilot là Mumbai");
+  }
+  const username = textField(obj.username, "tài khoản", 1, 64);
+  const password = textField(obj.password, "mật khẩu", 6, 128);
+  const expiresOn = textField(obj.expiresOn, "hạn dùng", 10, 10);
+  if (!DATE_ONLY.test(expiresOn) || Number.isNaN(Date.parse(`${expiresOn}T00:00:00Z`))) {
+    throw new Error("Hạn dùng phải là ngày YYYY-MM-DD");
+  }
+  const note = typeof obj.note === "string" ? obj.note.trim().slice(0, 500) : "";
+
+  return {
+    kind: CLOUDOPS_MANUAL_KIND,
+    serviceName,
+    ipv4,
+    os,
+    datacenter,
+    username,
+    password,
+    expiresOn,
+    note,
+  };
+}
+
+export function serializeCloudOpsManualRecord(record: CloudOpsManualRecord): string {
+  return JSON.stringify(record);
+}
+
+export function cloudOpsManualDisplayHint(record: CloudOpsManualRecord): string {
+  return `VPS · ${record.ipv4}`;
+}
+
+export function cloudOpsManualAuditMeta(record: CloudOpsManualRecord): {
+  serviceName: string;
+  ipv4: string;
+  os: string;
+  datacenter: string;
+  expiresOn: string;
+} {
+  return {
+    serviceName: record.serviceName,
+    ipv4: record.ipv4,
+    os: record.os,
+    datacenter: record.datacenter,
+    expiresOn: record.expiresOn,
+  };
+}
+
+export function formatCloudOpsCustomerPayload(plain: string): string | null {
+  if (!isCloudOpsManualPayload(plain)) return null;
+  try {
+    const obj = JSON.parse(plain) as Partial<CloudOpsManualRecord>;
+    const lines = [
+      `Địa chỉ IPv4: ${obj.ipv4 ?? ""}`,
+      `Tên máy: ${obj.serviceName ?? ""}`,
+      `Hệ điều hành: ${obj.os ?? ""}`,
+      `Datacenter: ${obj.datacenter ?? ""}`,
+      `Tài khoản: ${obj.username ?? ""}`,
+      `Mật khẩu: ${obj.password ?? ""}`,
+      `Hạn dùng: ${obj.expiresOn ?? ""}`,
+    ];
+    if (obj.note) lines.push(`Ghi chú: ${obj.note}`);
+    return lines.join("\n");
+  } catch {
+    return null;
+  }
+}
+
+export function cloudOpsCustomerExpiryLabel(plain: string | null): string | null {
+  if (!plain || !isCloudOpsManualPayload(plain)) return null;
+  try {
+    const obj = JSON.parse(plain) as { expiresOn?: string };
+    if (!obj.expiresOn || !DATE_ONLY.test(obj.expiresOn)) return null;
+    const [year, month, day] = obj.expiresOn.split("-");
+    return `${day}/${month}/${year}`;
+  } catch {
+    return null;
+  }
+}
+
+export function presentCustomerDelivery(plain: string): string {
+  return formatCloudOpsCustomerPayload(plain) ?? plain;
+}
+
+export function suggestedCloudOpsExpiry(sku: string, from = new Date()): string {
+  const months = sku.endsWith("-1Y") ? 12 : sku.endsWith("-6M") ? 6 : 1;
+  const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, from.getUTCDate()));
+  return next.toISOString().slice(0, 10);
+}

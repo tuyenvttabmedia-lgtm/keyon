@@ -1,7 +1,7 @@
 # KEYON CloudOps — Master plan (đã áp dụng vào KEYON)
 
 Nguồn: `KEYON_CLOUDOPS_MASTER_PLAN_v1.2.md` (Owner + GPT).  
-Trạng thái: **Phase 1**. Catalog pilot và checkout. Chưa migration. Chưa gọi API OVHcloud có side effect.
+Trạng thái: **Phase 2**. Giao thủ công. Chưa migration. Chưa gọi API OVHcloud có side effect.
 
 Tài liệu này giữ các quyết định Owner đã chốt, và ghi những chỗ phải chỉnh khi áp vào repo KEYON hiện tại. Chi tiết bằng chứng nằm ở các file audit cùng thư mục.
 
@@ -28,7 +28,7 @@ Tài liệu này giữ các quyết định Owner đã chốt, và ghi những c
 | Giá bán pilot | Đã gồm VAT. 1 tháng 454.000; 6 tháng 2.583.000; 12 tháng 4.622.000. Công thức: giá OVHcloud × 1,05 × 1,10 × 1,50 × 26.150, làm tròn lên hàng nghìn. Không cộng 9% vì catalog `WE` thuế 0. |
 | Giá vốn thống kê | Giá OVHcloud × 1,05, đổi sang VND bằng tỷ giá ngày tính. Chưa gồm VAT đầu ra KEYON. Tỷ giá ngày chỉ cập nhật giá vốn, không đổi giá bán. |
 | Xác thực hai lớp | Đã xác minh: 1 ứng dụng xác thực trên tài khoản CloudOps |
-| Phương thức thanh toán OVHcloud | Vẫn 0 tại lần đọc Phase 0. Không chặn Phase 1. Chặn đặt máy ở Phase 2 trở đi. |
+| Phương thức thanh toán OVHcloud | Vẫn 0 tại lần đọc Phase 0. Owner yêu cầu bỏ qua kiểm tra này để viết code Phase 2 và audit luồng. Chưa đặt máy thật. |
 | Partner Program | Vẫn đang chờ. Không phải bằng chứng đủ để coi điều khoản đã xong. |
 | Đích cuối | Tự động cấp phát sau thanh toán, bật theo từng SKU đã kiểm thử |
 
@@ -55,4 +55,4 @@ Không làm: sửa source nghiệp vụ, schema, migration, ghi DB, deploy, thê
 
 Owner yêu cầu làm theo roadmap. Phase 1 được làm: catalog pilot, giá cố định, quantity 1, chọn hệ điều hành, checkout tạo đơn. Chưa mua máy bằng API.
 
-Phase 2 chỉ bắt đầu khi tài khoản CloudOps có phương thức thanh toán.
+Owner yêu cầu làm Phase 2 trước khi kiểm tra lại phương thức thanh toán: code giao thủ công và audit luồng. Không đặt máy OVHcloud trong lượt code này. Chi tiết: `11-PHASE-02-IMPLEMENTATION-PLAN.md`.
