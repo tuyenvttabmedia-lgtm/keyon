@@ -21,11 +21,12 @@ Gate roadmap chưa đóng. Chưa có đơn thật đặt máy trên OVHcloud. Ow
 - `npx tsx scripts/cloudops-pilot-exit.ts` — PASS 4
 - `npx tsc --noEmit` — PASS
 - `npx tsx --env-file=.env.local --env-file=.env scripts/cloudops-phase2-flow-audit.ts` — PASS trên database local
+- Production sau deploy `27e55e6`: health healthy; `POST /api/admin/fulfillment/complete` không session trả 401; đơn `KO000040` tạo `PENDING_PAYMENT` rồi hủy thành `CANCELLED`, chưa có fulfillment job. Chưa có đơn pilot đã thanh toán.
 
 ## Giới hạn
 
 - Không gọi API đặt máy OVHcloud.
-- Không đánh dấu đơn production là đã thanh toán.
+- Không đánh dấu đơn production là đã thanh toán. Hủy thử trên production chỉ áp dụng đơn chưa thanh toán.
 - Phí Backup Standard vẫn chưa đối chiếu trên một lần checkout OVHcloud.
 - Phương thức thanh toán OVHcloud không được kiểm tra lại trong lượt này, theo yêu cầu Owner.
 - Bảng `CloudService` / `CloudResource` thuộc Phase 3.
