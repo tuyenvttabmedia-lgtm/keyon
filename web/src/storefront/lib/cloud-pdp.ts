@@ -249,7 +249,7 @@ function comparablePlans(variants: CloudPlanCompareSource[], selectedId: string)
   const sameTerm = variants.filter(
     (item) => (item.licenseTerm || "") === (selected.licenseTerm || ""),
   );
-  return sameTerm.length >= 2 ? sameTerm : variants;
+  return sameTerm;
 }
 
 /** Compare catalog plans of the current VPS or server product. Hidden when only one plan is available. */
