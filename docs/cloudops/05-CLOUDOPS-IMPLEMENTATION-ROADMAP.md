@@ -29,6 +29,7 @@ Giữ thứ tự phase của master plan. Mỗi phase có gate. Không nhảy c�
 
 - Phase 1 phụ thuộc giá vốn thật từ Phase 0.
 - Phase 3: Owner yêu cầu làm tiếp, gồm migration bảng CloudOps lớp ngoài.
+- Phase 4 không đọc lại catalog gói VPS. Catalog pilot đã chốt ở Phase 1.
 - Phase 5 phụ thuộc Phase 4 và credential đã mã hóa.
 - Phase 6 phụ thuộc Phase 5 đạt gate trên đúng SKU.
 - Phase 7 không bắt buộc trước Phase 6.

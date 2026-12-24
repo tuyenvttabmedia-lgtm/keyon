@@ -1,6 +1,13 @@
 import Link from "next/link";
+import { readSession } from "@/lib/auth";
+import { staffHasCapability } from "@/lib/staff-access";
 import { backfillCloudOpsHandoffs } from "@/server/cloudops/handoff";
 import { listAdminCloudServices } from "@/server/cloudops/access";
+import {
+  cloudOpsProviderStateLabel,
+  readCloudOpsConnection,
+} from "@/server/cloudops/sync";
+import { CloudOpsSyncButton } from "./sync-button";
 import {
   ADMIN_PAGE_TITLE_CLASS,
   BODY_CLASS,
@@ -18,9 +25,26 @@ function statusLabel(status: string) {
   return "Đang dùng";
 }
 
+function resourceLabel(status: string, providerState: string | null) {
+  if (status === "MISSING") return "Không thấy trên OVHcloud";
+  if (status === "UNKNOWN") return "Chưa xác định";
+  return cloudOpsProviderStateLabel(providerState) ?? (status === "SYNCED" ? "Đã đồng bộ" : "Đã ghi nhận");
+}
+
 export default async function AdminCloudOpsPage() {
+  const session = await readSession();
   await backfillCloudOpsHandoffs();
-  const rows = await listAdminCloudServices();
+  const [rows, connection] = await Promise.all([
+    listAdminCloudServices(),
+    readCloudOpsConnection(),
+  ]);
+  const canSync = session ? staffHasCapability(session.role, "fulfillment") : false;
+
+  const connectionText = !connection.configured
+    ? "Chưa cấu hình kết nối OVHcloud."
+    : !connection.reachable
+      ? "Chưa đọc được tài khoản OVHcloud."
+      : `Đã kết nối OVHcloud. Tài khoản có ${connection.providerMachineCount} máy.`;
 
   return (
     <div className="space-y-3">
@@ -29,7 +53,10 @@ export default async function AdminCloudOpsPage() {
         <p className={SECTION_LEAD_CLASS}>
           Máy VPS đã ghi nhận sau khi giao. Mật khẩu không hiện trên danh sách này.
         </p>
+        <p className={`mt-2 ${CARD_META_CLASS}`}>{connectionText}</p>
       </div>
+
+      {canSync ? <CloudOpsSyncButton /> : null}
 
       {rows.length === 0 ? (
         <p className={`rounded-xl border border-border bg-card px-4 py-8 ${BODY_CLASS}`}>
@@ -47,34 +74,41 @@ export default async function AdminCloudOpsPage() {
                 <th className="px-3 py-2 font-medium">Hạn dùng</th>
                 <th className="px-3 py-2 font-medium">Giá bán</th>
                 <th className="px-3 py-2 font-medium">Giá vốn</th>
+                <th className="px-3 py-2 font-medium">Máy</th>
                 <th className="px-3 py-2 font-medium">Trạng thái</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-t border-border">
-                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                    <Link href={`/admin/orders/${row.order.id}`} className={LINK_ACCENT_CLASS}>
-                      {row.order.code}
-                    </Link>
-                  </td>
-                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.customerEmail}</td>
-                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                    {row.resources[0]?.ipv4 ?? "—"}
-                  </td>
-                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.osImage}</td>
-                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                    {row.expiresAt.toLocaleDateString("vi-VN")}
-                  </td>
-                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                    {row.salePriceVnd.toLocaleString("vi-VN")} đ
-                  </td>
-                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                    {row.costVnd.toLocaleString("vi-VN")} đ
-                  </td>
-                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{statusLabel(row.status)}</td>
-                </tr>
-              ))}
+              {rows.map((row) => {
+                const resource = row.resources[0];
+                return (
+                  <tr key={row.id} className="border-t border-border">
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      <Link href={`/admin/orders/${row.order.id}`} className={LINK_ACCENT_CLASS}>
+                        {row.order.code}
+                      </Link>
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.customerEmail}</td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {resource?.ipv4 ?? "—"}
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.osImage}</td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {row.expiresAt.toLocaleDateString("vi-VN")}
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {row.salePriceVnd.toLocaleString("vi-VN")} đ
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {row.costVnd.toLocaleString("vi-VN")} đ
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {resourceLabel(resource?.status ?? "RECORDED", resource?.providerState ?? null)}
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{statusLabel(row.status)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -22,6 +22,7 @@ import {
 } from "@/lib/cloudops-manual-delivery";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { listCustomerCloudServices } from "@/server/cloudops/access";
+import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 
 export const dynamic = "force-dynamic";
 
@@ -135,6 +136,7 @@ export default async function AssetsPage() {
         ? "Thông tin truy cập đã giao — xác thực email để xem."
         : undefined,
       cloudIp: cloud?.resources[0]?.ipv4 ?? null,
+      cloudState: cloudOpsProviderStateLabel(cloud?.resources[0]?.providerState),
       purchasedAtLabel: d.createdAt.toLocaleDateString("vi-VN"),
       expiryLabel: vpsExpiry
         ? vpsExpiry

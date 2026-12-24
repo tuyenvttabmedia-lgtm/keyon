@@ -27,5 +27,6 @@ export async function GET(
     datacenter: service.datacenter,
     expiresAt: service.expiresAt.toISOString(),
     status: service.status,
+    providerState: resource?.providerState ?? null,
   });
 }

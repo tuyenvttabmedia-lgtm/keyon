@@ -58,6 +58,7 @@ export type LicenseListItem = {
   secretLabel?: string;
   lockedText?: string;
   cloudIp?: string | null;
+  cloudState?: string | null;
   purchasedAtLabel: string;
   expiryLabel: string;
   activatedAtLabel: string | null;
@@ -285,6 +286,9 @@ export function LicensesView({
                     </p>
                     {it.cloudIp ? (
                       <p className={CARD_META_CLASS}>IPv4: {it.cloudIp}</p>
+                    ) : null}
+                    {it.cloudState ? (
+                      <p className={CARD_META_CLASS}>{it.cloudState}</p>
                     ) : null}
                     {statusBadge(it.status)}
                   </div>

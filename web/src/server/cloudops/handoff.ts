@@ -59,6 +59,8 @@ export async function recordCloudOpsHandoff(input: {
           osImage: input.record.os,
           region: CLOUDOPS_PILOT_DATACENTER,
           status: "RECORDED",
+          providerState: null,
+          syncNote: null,
         },
       });
     }

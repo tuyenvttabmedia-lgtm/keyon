@@ -758,6 +758,8 @@ enum CloudServiceStatus {
 
 enum CloudResourceStatus {
   RECORDED
+  SYNCED
+  MISSING
   UNKNOWN
 }
 
@@ -772,9 +774,22 @@ model CloudProviderAccount {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  resources CloudResource[]
+  resources  CloudResource[]
+  credential CloudProviderCredential?
 
   @@unique([provider, label])
+}
+
+/// Encrypted OVHcloud API keys. Plaintext never stored.
+model CloudProviderCredential {
+  id                   String               @id
+  providerAccountId    String               @unique
+  providerAccount      CloudProviderAccount @relation(fields: [providerAccountId], references: [id])
+  applicationKeyEnc    String
+  applicationSecretEnc String
+  consumerKeyEnc       String
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 }
 
 /// KEYON pilot SKU mapped to the OVHcloud plan used for that term.
@@ -829,6 +844,10 @@ model CloudResource {
   region             String
   osImage            String
   status             CloudResourceStatus @default(RECORDED)
+  providerState      String?
+  providerExpiresAt  DateTime?
+  lastSyncedAt       DateTime?
+  syncNote           String?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
