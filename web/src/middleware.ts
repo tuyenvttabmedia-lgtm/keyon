@@ -142,6 +142,9 @@ export async function middleware(req: NextRequest) {
       }
       return withPortalHeaders(NextResponse.json({ error: "Not found" }, { status: 404 }));
     }
+    if (pathname === "/vps" || pathname.startsWith("/vps/")) {
+      return withPortalHeaders(NextResponse.next());
+    }
     if (pathname === "/auth/callback") {
       return rewritePortalPath(req, "/vps/auth/callback");
     }
