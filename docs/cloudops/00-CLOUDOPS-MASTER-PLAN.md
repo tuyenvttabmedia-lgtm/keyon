@@ -1,7 +1,7 @@
 # KEYON CloudOps — Master plan (đã áp dụng vào KEYON)
 
 Nguồn: `KEYON_CLOUDOPS_MASTER_PLAN_v1.2.md` (Owner + GPT).  
-Trạng thái: **Phase 6**. Đơn VPS pilot đã thanh toán được worker cấp phát. Chưa có đơn máy thật vì tài khoản OVHcloud chưa có phương thức thanh toán.
+Trạng thái: **Phase 7**. Portal `vps.keyon.vn` đổi phiên từ tài khoản KEYON và điều khiển máy theo ownership. Chưa có máy thật vì tài khoản OVHcloud chưa có phương thức thanh toán.
 
 Tài liệu này giữ các quyết định Owner đã chốt, và ghi những chỗ phải chỉnh khi áp vào repo KEYON hiện tại. Chi tiết bằng chứng nằm ở các file audit cùng thư mục.
 
@@ -15,7 +15,7 @@ Tài liệu này giữ các quyết định Owner đã chốt, và ghi những c
 | Website bán | `keyon.vn` |
 | Admin | `keyon.vn/admin` |
 | CloudOps Admin | `keyon.vn/admin/cloudops` — danh sách máy đã giao |
-| Portal khách | `vps.keyon.vn` — giai đoạn sau |
+| Portal khách | `vps.keyon.vn` — xem máy, start, stop, reboot |
 | Tài khoản khách | Dùng chung tài khoản KEYON |
 | Pilot | 1 VPS Linux, plan `vps-2027-model2` (VPS-2 2027), datacenter Mumbai `YNM`, 1 workflow |
 | Subsidiary tài khoản | `WE` — Rest of the world (English). Không dùng catalog `ASIA`. |
@@ -62,3 +62,5 @@ Owner yêu cầu làm Phase 4 và bỏ qua việc đọc lại catalog gói VPS.
 Owner yêu cầu làm tiếp Phase 5. Admin bấm cấp phát từ đơn đã thanh toán. Chi tiết: `14-PHASE-05-IMPLEMENTATION-PLAN.md`.
 
 Owner yêu cầu làm tiếp Phase 6. Worker cấp phát đơn pilot sau thanh toán. Chi tiết: `15-PHASE-06-IMPLEMENTATION-PLAN.md`.
+
+Owner yêu cầu làm tiếp Phase 7. Portal khách đổi phiên và điều khiển máy theo ownership. Chi tiết: `16-PHASE-07-IMPLEMENTATION-PLAN.md`.

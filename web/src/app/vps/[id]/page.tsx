@@ -1,0 +1,77 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
+import { getCustomerCloudService } from "@/server/cloudops/access";
+import { readPortalSession } from "@/server/cloudops/portal-session";
+import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
+import { VpsPowerActions } from "./power-actions";
+import {
+  BODY_CLASS,
+  CARD_META_CLASS,
+  FIELD_VALUE_CLASS,
+  FORM_LABEL_CLASS,
+  LINK_ACCENT_CLASS,
+  PAGE_TITLE_CLASS,
+  SECTION_LEAD_CLASS,
+} from "@/storefront/typography";
+import { CARD_PORTAL } from "@/storefront/effects";
+
+export const dynamic = "force-dynamic";
+
+export default async function VpsPortalDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const session = await readPortalSession();
+  if (!session) {
+    redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent("/portal/vps")}`);
+  }
+  const { id } = await params;
+  const service = await getCustomerCloudService({ id: session.id, email: session.email }, id);
+  if (!service) notFound();
+  const resource = service.resources[0];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link href="/" className={LINK_ACCENT_CLASS}>
+          Tất cả máy
+        </Link>
+        <h1 className={`mt-3 ${PAGE_TITLE_CLASS}`}>{service.osImage}</h1>
+        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Đơn {service.order.code}</p>
+      </div>
+      <section className={CARD_PORTAL}>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <dt className={FORM_LABEL_CLASS}>IPv4</dt>
+            <dd className={FIELD_VALUE_CLASS}>{resource?.ipv4 || "Đang cấp"}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Trạng thái</dt>
+            <dd className={FIELD_VALUE_CLASS}>
+              {cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận"}
+            </dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Hệ điều hành</dt>
+            <dd className={FIELD_VALUE_CLASS}>{service.osImage}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Hạn dùng</dt>
+            <dd className={FIELD_VALUE_CLASS}>{service.expiresAt.toLocaleDateString("vi-VN")}</dd>
+          </div>
+        </dl>
+        <p className={`mt-4 ${CARD_META_CLASS}`}>
+          Tài khoản và mật khẩu xem trong Tài khoản KEYON sau khi email đã xác thực.
+        </p>
+      </section>
+      <section className={CARD_PORTAL}>
+        <h2 className={BODY_CLASS}>Điều khiển máy</h2>
+        <div className="mt-3">
+          <VpsPowerActions serviceId={service.id} />
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -7,11 +7,17 @@ import {
   BODY_MUTED_CLASS,
   LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
+import { safePortalLoginNext } from "@/lib/cloudops-portal";
 import { LoginForm } from "./login-form";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
   const session = await readSession();
-  if (session) redirect(session.role === "CUSTOMER" ? "/account" : "/admin");
+  const next = safePortalLoginNext((await searchParams).next);
+  if (session) redirect(next ?? (session.role === "CUSTOMER" ? "/account" : "/admin"));
 
   return (
     <AuthSplitShell
@@ -32,7 +38,7 @@ export default async function LoginPage() {
           </>
         }
       >
-        <LoginForm />
+        <LoginForm nextPath={next} />
       </AuthCard>
     </AuthSplitShell>
   );

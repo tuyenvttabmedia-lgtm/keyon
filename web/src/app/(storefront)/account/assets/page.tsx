@@ -23,6 +23,7 @@ import {
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { listCustomerCloudServices } from "@/server/cloudops/access";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
+import { LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 
 export const dynamic = "force-dynamic";
 
@@ -151,6 +152,17 @@ export default async function AssetsPage() {
   });
 
   return (
-    <LicensesView cms={cms} items={items} emailVerified={emailVerified} />
+    <div className="space-y-4">
+      {cloudServices.length > 0 ? (
+        <p className={SECTION_LEAD_CLASS}>
+          Bật, tắt hoặc khởi động lại máy tại{" "}
+          <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
+            portal VPS
+          </a>
+          .
+        </p>
+      ) : null}
+      <LicensesView cms={cms} items={items} emailVerified={emailVerified} />
+    </div>
   );
 }

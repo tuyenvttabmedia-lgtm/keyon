@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { noindexMetadata } from "@/server/seo/noindex";
+import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
+import {
+  BODY_CLASS,
+  LINK_ACCENT_CLASS,
+  NAV_ITEM_CLASS,
+} from "@/storefront/typography";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = noindexMetadata("VPS KEYON");
+
+export default function VpsPortalLayout({ children }: { children: React.ReactNode }) {
+  const storefront = cloudOpsStorefrontOrigin();
+  return (
+    <div className="min-h-screen bg-white">
+      <header className="border-b border-border">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4">
+          <Link href="/" className={NAV_ITEM_CLASS}>
+            VPS KEYON
+          </Link>
+          <a href={`${storefront}/account/assets`} className={LINK_ACCENT_CLASS}>
+            Tài khoản KEYON
+          </a>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+      <footer className="mx-auto max-w-5xl px-4 pb-8">
+        <p className={BODY_CLASS}>Thông tin truy cập máy nằm trong Tài khoản KEYON.</p>
+      </footer>
+    </div>
+  );
+}

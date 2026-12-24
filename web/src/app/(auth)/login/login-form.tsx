@@ -18,7 +18,7 @@ import {
   LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
 
-export function LoginForm() {
+export function LoginForm({ nextPath = null }: { nextPath?: string | null }) {
   const router = useRouter();
   const turnstileSiteKey = useTurnstileSiteKey();
   const [email, setEmail] = useState("");
@@ -76,7 +76,7 @@ export function LoginForm() {
       if (data.totpRequired) {
         router.push("/account/security");
       } else {
-        router.push(data.role === "CUSTOMER" ? "/account" : "/admin");
+        router.push(nextPath && data.role === "CUSTOMER" ? nextPath : data.role === "CUSTOMER" ? "/account" : "/admin");
       }
       router.refresh();
     } catch (err) {

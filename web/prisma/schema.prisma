@@ -148,6 +148,7 @@ model User {
   notifications UserNotification[]
   tickets       SupportTicket[]
   authSessions  AuthSession[]
+  cloudPortalTickets CloudPortalTicket[]
   totpBackupCodes TotpBackupCode[]
   organizationMemberships OrganizationMembership[]
   assignedQuoteRequests QuoteRequest[] @relation("QuoteAssignee")
@@ -242,6 +243,19 @@ model AuthSession {
   revokedAt   DateTime?
 
   @@index([userId, revokedAt])
+}
+
+/// One-time ticket that exchanges a keyon.vn session for a vps.keyon.vn session.
+model CloudPortalTicket {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
 }
 
 /// One-time TOTP backup codes (bcrypt hashed, like passwords).

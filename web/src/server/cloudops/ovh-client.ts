@@ -12,6 +12,8 @@ const PROVISION_GET =
 const PROVISION_POST =
   /^\/order\/cart(?:\/[A-Za-z0-9-]+\/(?:assign|vps|checkout|item\/[0-9]+\/configuration))?$/;
 
+const POWER_POST = /^\/vps\/[A-Za-z0-9._-]+\/(?:start|stop|reboot)$/;
+
 export class OvhHttpError extends Error {
   constructor(
     public status: number,
@@ -149,6 +151,20 @@ export function assertOvhProvisionCall(method: "GET" | "POST", path: string) {
   if (!allowed) {
     throw new Error("OVH path is not allowed for CloudOps provision");
   }
+}
+
+export function assertOvhPowerPath(path: string) {
+  if (!POWER_POST.test(path)) {
+    throw new Error("OVH path is not allowed for CloudOps power");
+  }
+}
+
+export async function ovhPowerCall(
+  credentials: OvhCredentials,
+  path: string,
+): Promise<unknown> {
+  assertOvhPowerPath(path);
+  return ovhSigned(credentials, "POST", path, "", 25_000);
 }
 
 export async function ovhProvisionCall(

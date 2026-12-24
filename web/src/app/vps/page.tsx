@@ -1,0 +1,65 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
+import { listCustomerCloudServices } from "@/server/cloudops/access";
+import { readPortalSession } from "@/server/cloudops/portal-session";
+import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
+import {
+  BODY_CLASS,
+  CARD_META_CLASS,
+  CARD_TITLE_CLASS,
+  EMPTY_BODY_CLASS,
+  EMPTY_TITLE_CLASS,
+  LINK_ACCENT_CLASS,
+  PAGE_TITLE_CLASS,
+  SECTION_LEAD_CLASS,
+} from "@/storefront/typography";
+import { CARD_PORTAL, ELEVATION_NONE } from "@/storefront/effects";
+
+export const dynamic = "force-dynamic";
+
+export default async function VpsPortalHomePage() {
+  const session = await readPortalSession();
+  if (!session) {
+    redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent("/portal/vps")}`);
+  }
+  const services = await listCustomerCloudServices({ id: session.id, email: session.email });
+  const storefront = cloudOpsStorefrontOrigin();
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className={PAGE_TITLE_CLASS}>Máy VPS</h1>
+        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
+          Xem trạng thái máy và bật, tắt hoặc khởi động lại.
+        </p>
+      </div>
+      {services.length === 0 ? (
+        <div className={`rounded-2xl border border-dashed border-border bg-white px-6 py-16 text-center ${ELEVATION_NONE}`}>
+          <p className={EMPTY_TITLE_CLASS}>Chưa có máy VPS</p>
+          <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Máy hiện ở đây sau khi đơn VPS được giao.</p>
+          <a href={`${storefront}/products/cloud-server`} className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+            Xem gói VPS Linux
+          </a>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {services.map((service) => {
+            const resource = service.resources[0];
+            return (
+              <Link key={service.id} href={`/${service.id}`} className={`block ${CARD_PORTAL}`}>
+                <p className={CARD_TITLE_CLASS}>{service.osImage}</p>
+                <p className={`mt-1 ${BODY_CLASS}`}>IPv4: {resource?.ipv4 || "Đang cấp"}</p>
+                <p className={CARD_META_CLASS}>
+                  {cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận"}
+                  {" · "}
+                  Hạn dùng {service.expiresAt.toLocaleDateString("vi-VN")}
+                </p>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

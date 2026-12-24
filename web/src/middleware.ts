@@ -3,6 +3,11 @@ import type { NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 import type { UserRole } from "@prisma/client";
 import { staffCanSeeAdminPath } from "@/lib/staff-access";
+import {
+  cloudOpsPortalHost,
+  cloudOpsPortalOrigin,
+  isCloudOpsPortalHost,
+} from "@/lib/cloudops-portal";
 
 /**
  * Resolve public origin behind nginx/Cloudflare.
@@ -43,9 +48,23 @@ function permanentRedirectPublic(req: NextRequest, path: string) {
  * Role from JWT only — APIs still enforce capabilities + DB session + TOTP.
  * Also blocks cross-site cookie mutations on /api/* (CSRF).
  */
+function requestHost(req: NextRequest) {
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const hostHeader = req.headers.get("host")?.split(",")[0]?.trim();
+  return (forwardedHost || hostHeader || "").split(":")[0]?.toLowerCase() ?? "";
+}
+
+function withPortalHeaders(response: NextResponse) {
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const method = req.method.toUpperCase();
+  const host = requestHost(req);
+  const portalHost = isCloudOpsPortalHost(host);
 
   // Phase A Hotfix 1 — Knowledge trailing-slash + hub: single-hop 308 (scoped; not global slash policy).
   if (pathname === "/knowledge" || pathname === "/knowledge/") {
@@ -86,7 +105,7 @@ export async function middleware(req: NextRequest) {
         try {
           const hostname = new URL(origin).hostname.toLowerCase();
           const envBase = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
-          const allowed = new Set(["keyon.vn", "www.keyon.vn"]);
+          const allowed = new Set(["keyon.vn", "www.keyon.vn", "vps.keyon.vn", cloudOpsPortalHost()]);
           if (envBase) {
             try {
               allowed.add(new URL(envBase).hostname.toLowerCase());
@@ -106,6 +125,36 @@ export async function middleware(req: NextRequest) {
         }
       }
     }
+  }
+
+  if (portalHost) {
+    if (pathname.startsWith("/api/")) {
+      if (pathname === "/api/health" || pathname.startsWith("/api/vps/")) {
+        return withPortalHeaders(NextResponse.next());
+      }
+      return withPortalHeaders(NextResponse.json({ error: "Not found" }, { status: 404 }));
+    }
+    if (pathname === "/auth/callback") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/vps/auth/callback";
+      return withPortalHeaders(NextResponse.rewrite(url));
+    }
+    if (pathname === "/" || pathname === "") {
+      const url = req.nextUrl.clone();
+      url.pathname = "/vps";
+      return withPortalHeaders(NextResponse.rewrite(url));
+    }
+    if (/^\/[a-z0-9]+$/i.test(pathname)) {
+      const url = req.nextUrl.clone();
+      url.pathname = `/vps${pathname}`;
+      return withPortalHeaders(NextResponse.rewrite(url));
+    }
+    return withPortalHeaders(NextResponse.redirect(new URL("/", publicOrigin(req))));
+  }
+
+  if (pathname === "/vps" || pathname.startsWith("/vps/")) {
+    const publicPath = pathname === "/vps" ? "/" : pathname.slice("/vps".length) || "/";
+    return NextResponse.redirect(new URL(publicPath, cloudOpsPortalOrigin()));
   }
 
   if (!pathname.startsWith("/admin")) {
@@ -143,15 +192,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/admin",
-    "/admin/:path*",
-    "/api/:path*",
-    "/demo",
-    "/demo/:path*",
-    "/knowledge",
-    "/knowledge/",
-    "/knowledge/news",
-    "/knowledge/news/",
-  ],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
 };
