@@ -1,0 +1,34 @@
+# 07 — UX và IA
+
+Chưa thiết kế màn hình chi tiết. Đây là khung để Batch sau không đi lệch.
+
+## Giữ trên keyon.vn
+
+- Sản phẩm: `/products/cloud-server` và các slug Cloud hiện có.
+- Checkout và SePay: không chuyển subdomain.
+- `/account`, `/account/orders`, `/account/assets`.
+
+Giai đoạn đầu, khách xem IP, cấu hình cơ bản và hạn dùng ở `/account/assets`. Chưa bắt buộc portal.
+
+## Admin
+
+- Giữ `keyon.vn/admin`.
+- CloudOps đặt tại `keyon.vn/admin/cloudops` khi bắt đầu Phase 3. Không tạo menu trước khi có dữ liệu thật.
+- Việc cần có khi mở admin CloudOps: đơn Cloud chờ xử lý, máy đã giao, cấp phát hoặc ghi nhận giao tay, lỗi, giá vốn, giá bán, hạn dùng.
+- Quyền: tối thiểu `ADMIN` và `FULFILLMENT`. `CS` xem đơn, không cấp phát, cho đến khi Owner chốt khác.
+- Giao diện theo admin hiện tại: bảng, trạng thái, hành động. Không biểu đồ trang trí.
+
+## Portal vps.keyon.vn
+
+Chỉ sau khi lưu tài nguyên và cấp phát đã ổn.
+
+- `noindex` và header `X-Robots-Tag`. `robots.txt` không phải bảo mật.
+- Đăng nhập bằng tài khoản KEYON qua session exchange. Không giả định cookie `keyon.vn` tự có mặt trên subdomain.
+- Cookie portal: `Secure`, `HttpOnly`, `SameSite` phù hợp, không `Domain=.keyon.vn` nếu không cần.
+- API kiểm tra ownership phía server.
+- Thao tác đầu: xem trạng thái, start, stop, reboot. Reinstall chỉ khi có bước xác nhận, vì xóa dữ liệu.
+- Không hiện giá vốn, token, hay tên nội bộ nhà cung cấp nếu trang bán đã chọn không nêu.
+
+## Copy
+
+Chữ khách thấy dùng giọng sản phẩm đang bán. Không ghi “demo”, “mock”, “sắp ra mắt” trên trang khách.
