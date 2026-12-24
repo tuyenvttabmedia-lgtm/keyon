@@ -1,6 +1,7 @@
 import { startWorkers } from "../src/server/queue/workers";
 import { startLicenseTtlSweeper } from "../src/server/license-pool/ttl-worker";
 import { startPaymentAbandonSweeper } from "../src/server/payment/abandon";
+import { startCloudOpsAutoProvisionSweeper } from "../src/server/cloudops/auto-provision";
 import { startCloudOpsSyncSweeper } from "../src/server/cloudops/sync-worker";
 import { writeWorkerHeartbeat } from "../src/server/monitoring";
 import { childLogger } from "../src/lib/logger";
@@ -11,6 +12,7 @@ startWorkers();
 startLicenseTtlSweeper();
 startPaymentAbandonSweeper();
 startCloudOpsSyncSweeper();
+startCloudOpsAutoProvisionSweeper();
 
 const HEARTBEAT_MS = Number(process.env.WORKER_HEARTBEAT_MS ?? 15_000);
 void writeWorkerHeartbeat().catch((err) => log.warn({ err }, "heartbeat init failed"));
@@ -19,7 +21,7 @@ const hb = setInterval(() => {
 }, HEARTBEAT_MS);
 hb.unref?.();
 
-log.info("KEYON worker process ready (queues + license TTL + payment abandon + cloudops sync + heartbeat)");
+log.info("KEYON worker process ready (queues + license TTL + payment abandon + cloudops sync + auto provision + heartbeat)");
 
 process.on("SIGINT", () => process.exit(0));
 process.on("SIGTERM", () => process.exit(0));

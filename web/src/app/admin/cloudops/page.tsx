@@ -54,7 +54,7 @@ export default async function AdminCloudOpsPage() {
       <div>
         <h1 className={ADMIN_PAGE_TITLE_CLASS}>CloudOps</h1>
         <p className={SECTION_LEAD_CLASS}>
-          Máy VPS đã ghi nhận sau khi giao. Mật khẩu không hiện trên danh sách này.
+          Đơn VPS pilot đã thanh toán được cấp phát tự động. Máy đã ghi nhận hiện trên danh sách này. Mật khẩu không hiện ở đây.
         </p>
         <p className={`mt-2 ${CARD_META_CLASS}`}>{connectionText}</p>
       </div>
@@ -65,7 +65,7 @@ export default async function AdminCloudOpsPage() {
         <h2 className={SECTION_LEAD_CLASS}>Đơn chờ cấp phát</h2>
         {pending.length === 0 ? (
           <p className={`rounded-xl border border-border bg-card px-4 py-6 ${BODY_CLASS}`}>
-            Không có đơn VPS chờ cấp phát.
+            Không có đơn VPS chờ cấp phát. Đơn mới sẽ được cấp phát sau khi thanh toán.
           </p>
         ) : (
           <div className="space-y-3">
