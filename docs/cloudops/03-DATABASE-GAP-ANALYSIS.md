@@ -1,6 +1,6 @@
 # 03 — Khoảng trống dữ liệu
 
-Batch 00 **không** tạo schema và **không** migration.
+Batch 00 **không** tạo schema và **không** migration. Phase 3 tạo `CloudProviderAccount`, `CloudPlanMapping`, `CloudService`, `CloudResource`. Mật khẩu máy không nằm trên các bảng này.
 
 ## Tái sử dụng
 

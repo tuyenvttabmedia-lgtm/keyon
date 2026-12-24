@@ -22,6 +22,7 @@ import {
   Newspaper,
   Package,
   Settings,
+  Server,
   ShoppingCart,
   Tag,
   Truck,
@@ -68,6 +69,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { href: "/admin/orders", label: "Đơn hàng", match: "prefix", icon: ShoppingCart },
       { href: "/admin/inbox", label: "Inbox", match: "prefix", icon: Inbox },
+      { href: "/admin/cloudops", label: "CloudOps", match: "prefix", icon: Server },
       {
         href: "/admin/quote-requests",
         label: "Yêu cầu BG",

@@ -112,6 +112,7 @@ export function staffCanSeeAdminPath(role: UserRole, href: string): boolean {
   if (role === "CS") {
     return (
       href.startsWith("/admin/orders") ||
+      href.startsWith("/admin/cloudops") ||
       href.startsWith("/admin/customers") ||
       href.startsWith("/admin/organizations") ||
       href.startsWith("/admin/agreements") ||
@@ -128,6 +129,7 @@ export function staffCanSeeAdminPath(role: UserRole, href: string): boolean {
   return (
     href.startsWith("/admin/orders") ||
     href.startsWith("/admin/inbox") ||
+    href.startsWith("/admin/cloudops") ||
     href.startsWith("/admin/customers") ||
     href.startsWith("/admin/organizations") ||
     href.startsWith("/admin/agreements") ||

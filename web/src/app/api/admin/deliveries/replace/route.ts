@@ -8,7 +8,9 @@ import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import {
   parseCloudOpsManualInput,
   serializeCloudOpsManualRecord,
+  type CloudOpsManualRecord,
 } from "@/lib/cloudops-manual-delivery";
+import { recordCloudOpsHandoff } from "@/server/cloudops/handoff";
 
 const schema = z.object({
   deliveryId: z.string().min(1),
@@ -27,9 +29,10 @@ export async function POST(req: Request) {
     if (!current) throw new AppError("Delivery not found", 404);
 
     let plainPayload = body.plainPayload;
+    let record: CloudOpsManualRecord | null = null;
     if (isCloudOpsPilotSku(current.orderItem.variant.sku)) {
       try {
-        const record = parseCloudOpsManualInput(body.plainPayload, {
+        record = parseCloudOpsManualInput(body.plainPayload, {
           sku: current.orderItem.variant.sku,
           orderTitle: current.orderItem.title,
         });
@@ -49,6 +52,12 @@ export async function POST(req: Request) {
       actorId: session.id,
       reason: body.reason,
     });
+    if (record) {
+      await recordCloudOpsHandoff({
+        orderItemId: current.orderItemId,
+        record,
+      });
+    }
     return NextResponse.json({ ok: true, deliveryId: delivery.id });
   } catch (e) {
     return toErrorResponse(e, "delivery.replace");

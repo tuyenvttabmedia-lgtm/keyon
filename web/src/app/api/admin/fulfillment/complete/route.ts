@@ -49,6 +49,11 @@ export async function POST(req: Request) {
           displayHint,
           actorId: session.id,
         });
+        const { recordCloudOpsHandoff } = await import("@/server/cloudops/handoff");
+        await recordCloudOpsHandoff({
+          orderItemId: job.orderItemId,
+          record,
+        });
         await audit(
           "cloudops.manual_record",
           "FulfillmentJob",

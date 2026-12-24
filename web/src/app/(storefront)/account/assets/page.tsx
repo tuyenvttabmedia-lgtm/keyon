@@ -21,6 +21,7 @@ import {
   presentCustomerDelivery,
 } from "@/lib/cloudops-manual-delivery";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { listCustomerCloudServices } from "@/server/cloudops/access";
 
 export const dynamic = "force-dynamic";
 
@@ -49,8 +50,9 @@ export default async function AssetsPage() {
     email: session.email,
   });
 
-  const [cmsRaw, deliveries] = await Promise.all([
+  const [cmsRaw, cloudServices, deliveries] = await Promise.all([
     readJsonFile("account.json", defaultCmsAccount),
+    listCustomerCloudServices({ id: session.id, email: session.email }),
     prisma.delivery.findMany({
       where: {
         orderItem: {
@@ -83,6 +85,10 @@ export default async function AssetsPage() {
   });
   const emailVerified = Boolean(user?.emailVerifiedAt);
 
+  const cloudByItem = new Map(
+    cloudServices.map((service) => [service.orderItemId, service]),
+  );
+
   const items: LicenseListItem[] = deliveries.map((d) => {
     const product = d.orderItem.variant.product;
     const gallery = parseStringList(product.galleryUrls);
@@ -100,9 +106,13 @@ export default async function AssetsPage() {
       }
     }
     const payloadPlain = rawPayload ? presentCustomerDelivery(rawPayload) : null;
+    const cloud = cloudByItem.get(d.orderItemId);
     const vps = isCloudOpsPilotSku(d.orderItem.variant.sku) || Boolean(rawPayload && isCloudOpsManualPayload(rawPayload));
-    const vpsExpiry = cloudOpsCustomerExpiryLabel(rawPayload);
-    if (vpsExpiry) {
+    const vpsExpiry = cloud
+      ? cloud.expiresAt.toLocaleDateString("vi-VN")
+      : cloudOpsCustomerExpiryLabel(rawPayload);
+    if (cloud && cloud.expiresAt.getTime() < Date.now()) status = "expired";
+    else if (vpsExpiry && !cloud) {
       const [day, month, year] = vpsExpiry.split("/");
       const end = Date.parse(`${year}-${month}-${day}T23:59:59Z`);
       if (!Number.isNaN(end) && end < Date.now()) status = "expired";
@@ -124,6 +134,7 @@ export default async function AssetsPage() {
       lockedText: vps
         ? "Thông tin truy cập đã giao — xác thực email để xem."
         : undefined,
+      cloudIp: cloud?.resources[0]?.ipv4 ?? null,
       purchasedAtLabel: d.createdAt.toLocaleDateString("vi-VN"),
       expiryLabel: vpsExpiry
         ? vpsExpiry

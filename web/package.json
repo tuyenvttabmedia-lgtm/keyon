@@ -16,6 +16,7 @@
     "db:studio": "prisma studio",
     "test:cloudops-pilot": "tsx scripts/cloudops-pilot-exit.ts",
     "test:cloudops-phase2": "tsx scripts/cloudops-phase2-exit.ts",
+    "test:cloudops-phase3": "tsx --env-file=.env.local --env-file=.env scripts/cloudops-phase3-exit.ts",
     "test:license-pool": "tsx --env-file=.env.local --env-file=.env scripts/license-pool-exit.ts",
     "test:inventory": "tsx --env-file=.env.local --env-file=.env scripts/inventory-exit.ts",
     "test:sepay": "tsx --env-file=.env.local --env-file=.env scripts/sepay-exit.ts",

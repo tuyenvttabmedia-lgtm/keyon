@@ -1,7 +1,7 @@
 # KEYON CloudOps — Master plan (đã áp dụng vào KEYON)
 
 Nguồn: `KEYON_CLOUDOPS_MASTER_PLAN_v1.2.md` (Owner + GPT).  
-Trạng thái: **Phase 2**. Giao thủ công. Chưa migration. Chưa gọi API OVHcloud có side effect.
+Trạng thái: **Phase 3**. Lưu CloudService và CloudResource. Chưa gọi API OVHcloud có side effect.
 
 Tài liệu này giữ các quyết định Owner đã chốt, và ghi những chỗ phải chỉnh khi áp vào repo KEYON hiện tại. Chi tiết bằng chứng nằm ở các file audit cùng thư mục.
 
@@ -14,7 +14,7 @@ Tài liệu này giữ các quyết định Owner đã chốt, và ghi những c
 | Mô hình tài khoản | `single` — một tài khoản CloudOps cho giai đoạn đầu |
 | Website bán | `keyon.vn` |
 | Admin | `keyon.vn/admin` |
-| CloudOps Admin | `keyon.vn/admin/cloudops` — chưa tạo trong Batch 00 |
+| CloudOps Admin | `keyon.vn/admin/cloudops` — danh sách máy đã giao |
 | Portal khách | `vps.keyon.vn` — giai đoạn sau |
 | Tài khoản khách | Dùng chung tài khoản KEYON |
 | Pilot | 1 VPS Linux, plan `vps-2027-model2` (VPS-2 2027), datacenter Mumbai `YNM`, 1 workflow |

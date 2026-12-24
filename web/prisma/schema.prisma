@@ -151,6 +151,7 @@ model User {
   totpBackupCodes TotpBackupCode[]
   organizationMemberships OrganizationMembership[]
   assignedQuoteRequests QuoteRequest[] @relation("QuoteAssignee")
+  cloudServices CloudService[]
 }
 
 /// B2B legal entity — staff-created. Never inferred from email domain (ADR-007).
@@ -503,6 +504,7 @@ model Order {
   internalNotes    OrderNote[]
   agreementLinks   CommercialAgreementOrder[]
   organizationLinks OrganizationOrder[]
+  cloudServices    CloudService[]
 }
 
 /// Staff-only internal notes on an order (ops workspace)
@@ -535,6 +537,7 @@ model OrderItem {
   consumedLicenses LicenseItem[] @relation("LicenseConsumedOrderItem")
   fulfillmentJobs  FulfillmentJob[]
   deliveries       Delivery[]
+  cloudService     CloudService?
 }
 
 model Payment {
@@ -745,4 +748,91 @@ model QuoteRequest {
   @@index([email, createdAt])
   @@index([requestType, createdAt])
   @@index([assigneeId, status])
+}
+
+enum CloudServiceStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum CloudResourceStatus {
+  RECORDED
+  UNKNOWN
+}
+
+/// OVHcloud CloudOps account metadata. Secrets stay out of this table.
+model CloudProviderAccount {
+  id          String   @id @default(cuid())
+  provider    String
+  label       String
+  apiEndpoint String
+  subsidiary  String
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  resources CloudResource[]
+
+  @@unique([provider, label])
+}
+
+/// KEYON pilot SKU mapped to the OVHcloud plan used for that term.
+model CloudPlanMapping {
+  id             String   @id @default(cuid())
+  sku            String   @unique
+  planCode       String
+  datacenter     String
+  durationMonths Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+/// Commercial VPS sold to one customer. Status here does not change Order.status.
+model CloudService {
+  id            String             @id @default(cuid())
+  orderItemId   String             @unique
+  orderItem     OrderItem          @relation(fields: [orderItemId], references: [id])
+  orderId       String
+  order         Order              @relation(fields: [orderId], references: [id])
+  userId        String?
+  user          User?              @relation(fields: [userId], references: [id])
+  customerEmail String
+  sku           String
+  planCode      String
+  osImage       String
+  datacenter    String
+  status        CloudServiceStatus @default(ACTIVE)
+  salePriceVnd  Int
+  costVnd       Int
+  startsAt      DateTime
+  expiresAt     DateTime
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  resources CloudResource[]
+
+  @@index([customerEmail])
+  @@index([userId])
+  @@index([status, expiresAt])
+}
+
+/// Provider machine recorded for a CloudService. Password stays in Delivery.
+model CloudResource {
+  id                 String              @id @default(cuid())
+  cloudServiceId     String
+  cloudService       CloudService        @relation(fields: [cloudServiceId], references: [id], onDelete: Cascade)
+  providerAccountId  String
+  providerAccount    CloudProviderAccount @relation(fields: [providerAccountId], references: [id])
+  providerResourceId String
+  ipv4               String
+  region             String
+  osImage            String
+  status             CloudResourceStatus @default(RECORDED)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@unique([providerAccountId, providerResourceId])
+  @@index([cloudServiceId])
+  @@index([ipv4])
 }
