@@ -60,6 +60,14 @@ function withPortalHeaders(response: NextResponse) {
   return response;
 }
 
+/** Next behind nginx sees an https public URL; the app itself listens on HTTP. */
+function rewritePortalPath(req: NextRequest, pathname: string) {
+  const url = req.nextUrl.clone();
+  url.protocol = "http:";
+  url.pathname = pathname;
+  return withPortalHeaders(NextResponse.rewrite(url));
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const method = req.method.toUpperCase();
@@ -135,19 +143,13 @@ export async function middleware(req: NextRequest) {
       return withPortalHeaders(NextResponse.json({ error: "Not found" }, { status: 404 }));
     }
     if (pathname === "/auth/callback") {
-      const url = req.nextUrl.clone();
-      url.pathname = "/vps/auth/callback";
-      return withPortalHeaders(NextResponse.rewrite(url));
+      return rewritePortalPath(req, "/vps/auth/callback");
     }
     if (pathname === "/" || pathname === "") {
-      const url = req.nextUrl.clone();
-      url.pathname = "/vps";
-      return withPortalHeaders(NextResponse.rewrite(url));
+      return rewritePortalPath(req, "/vps");
     }
     if (/^\/[a-z0-9]+$/i.test(pathname)) {
-      const url = req.nextUrl.clone();
-      url.pathname = `/vps${pathname}`;
-      return withPortalHeaders(NextResponse.rewrite(url));
+      return rewritePortalPath(req, `/vps${pathname}`);
     }
     return withPortalHeaders(NextResponse.redirect(new URL("/", publicOrigin(req))));
   }

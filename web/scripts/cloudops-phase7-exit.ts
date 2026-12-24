@@ -33,6 +33,7 @@ async function main() {
   assert(middleware.includes("isCloudOpsPortalHost"), "middleware chưa tách host portal");
   assert(middleware.includes("keyon_session"), "admin vẫn dùng cookie cửa hàng");
   assert(!middleware.includes("Domain=.keyon.vn"), "không được mở cookie wildcard");
+  assert(middleware.includes('url.protocol = "http:"'), "rewrite portal phải dùng HTTP nội bộ");
   const layout = readFileSync("src/app/vps/layout.tsx", "utf8");
   assert(layout.includes("noindexMetadata"), "portal thiếu noindex");
   console.log("PASS khung portal");
