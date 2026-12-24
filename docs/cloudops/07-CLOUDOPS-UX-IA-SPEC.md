@@ -15,6 +15,7 @@ Giai đoạn đầu, khách xem IP, cấu hình cơ bản và hạn dùng ở `/
 - Giữ `keyon.vn/admin`.
 - Phase 2 giao VPS pilot trên Inbox hiện có. Phase 3 mở `keyon.vn/admin/cloudops` để xem máy đã giao. Danh sách trống hiện “Chưa có máy VPS đã giao.”
 - Phase 4 hiện trạng thái máy, lần đồng bộ và nút đồng bộ chỉ đọc. `CS` xem danh sách, không bấm đồng bộ.
+- Phase 5 thêm nút cấp phát trên đơn đã thanh toán. `CS` không cấp phát. Sau khi máy có IP, nhân viên vẫn ghi tài khoản và mật khẩu để giao khách.
 - Việc cần có khi mở admin CloudOps: đơn Cloud chờ xử lý, máy đã giao, cấp phát hoặc ghi nhận giao tay, lỗi, giá vốn, giá bán, hạn dùng.
 - Quyền: tối thiểu `ADMIN` và `FULFILLMENT`. `CS` xem đơn, không cấp phát, cho đến khi Owner chốt khác.
 - Giao diện theo admin hiện tại: bảng, trạng thái, hành động. Không biểu đồ trang trí.

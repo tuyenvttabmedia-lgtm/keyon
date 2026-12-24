@@ -6,6 +6,12 @@ export const CLOUDOPS_PROVIDER_ACCOUNT_ID = "cloudops-ovh-we";
 const READ_PATH =
   /^\/(?:auth\/time|me|vps|vps\/[A-Za-z0-9._-]+(?:\/(?:ips|serviceInfos|datacenter|images\/current))?)$/;
 
+const PROVISION_GET =
+  /^\/(?:me\/payment\/method|me\/order\/[0-9]+(?:\/(?:status|details|details\/[0-9]+))?|order\/cart\/[A-Za-z0-9-]+(?:\/(?:vps|checkout|item\/[0-9]+\/requiredConfiguration))?)$/;
+
+const PROVISION_POST =
+  /^\/order\/cart(?:\/[A-Za-z0-9-]+\/(?:assign|vps|checkout|item\/[0-9]+\/configuration))?$/;
+
 export class OvhHttpError extends Error {
   constructor(
     public status: number,
@@ -81,34 +87,38 @@ async function loadTimeDelta(endpoint: string) {
   timeLoaded = true;
 }
 
-export async function ovhGet(
+async function ovhSigned(
   credentials: OvhCredentials,
+  method: "GET" | "POST",
   path: string,
+  body: string,
+  timeoutMs: number,
 ): Promise<unknown> {
-  assertOvhReadPath(path);
   await loadTimeDelta(credentials.endpoint);
   const url = `${endpointBase(credentials.endpoint)}${path}`;
   const timestamp = Math.floor(Date.now() / 1000) + timeDeltaSec;
   const signature = signOvhRequest({
     applicationSecret: credentials.applicationSecret,
     consumerKey: credentials.consumerKey,
-    method: "GET",
+    method,
     url,
-    body: "",
+    body,
     timestamp,
   });
 
   let response: Response;
   try {
     response = await transport(url, {
-      method: "GET",
+      method,
       headers: {
+        "Content-Type": "application/json",
         "X-Ovh-Application": credentials.applicationKey,
         "X-Ovh-Consumer": credentials.consumerKey,
         "X-Ovh-Timestamp": String(timestamp),
         "X-Ovh-Signature": signature,
       },
-      signal: AbortSignal.timeout(15_000),
+      body: method === "POST" ? body : undefined,
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
@@ -118,10 +128,36 @@ export async function ovhGet(
     throw new OvhHttpError(0, "OVH unreachable");
   }
 
-  if (!response.ok) {
-    throw new OvhHttpError(response.status, `OVH read failed (${response.status})`);
-  }
   const text = await response.text();
+  if (!response.ok) {
+    throw new OvhHttpError(response.status, `OVH request failed (${response.status})`);
+  }
   if (!text) return null;
   return JSON.parse(text) as unknown;
+}
+
+export async function ovhGet(
+  credentials: OvhCredentials,
+  path: string,
+): Promise<unknown> {
+  assertOvhReadPath(path);
+  return ovhSigned(credentials, "GET", path, "", 15_000);
+}
+
+export function assertOvhProvisionCall(method: "GET" | "POST", path: string) {
+  const allowed = method === "GET" ? PROVISION_GET.test(path) : PROVISION_POST.test(path);
+  if (!allowed) {
+    throw new Error("OVH path is not allowed for CloudOps provision");
+  }
+}
+
+export async function ovhProvisionCall(
+  credentials: OvhCredentials,
+  method: "GET" | "POST",
+  path: string,
+  payload?: unknown,
+): Promise<unknown> {
+  assertOvhProvisionCall(method, path);
+  const body = method === "POST" ? JSON.stringify(payload ?? {}) : "";
+  return ovhSigned(credentials, method, path, body, method === "POST" ? 25_000 : 15_000);
 }

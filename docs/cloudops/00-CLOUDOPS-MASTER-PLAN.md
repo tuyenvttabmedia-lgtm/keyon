@@ -1,7 +1,7 @@
 # KEYON CloudOps — Master plan (đã áp dụng vào KEYON)
 
 Nguồn: `KEYON_CLOUDOPS_MASTER_PLAN_v1.2.md` (Owner + GPT).  
-Trạng thái: **Phase 4**. Đọc và đồng bộ trạng thái máy từ OVHcloud. Chưa gọi API đặt máy.
+Trạng thái: **Phase 5**. Admin cấp phát từ đơn đã thanh toán. Chưa tự cấp phát sau thanh toán.
 
 Tài liệu này giữ các quyết định Owner đã chốt, và ghi những chỗ phải chỉnh khi áp vào repo KEYON hiện tại. Chi tiết bằng chứng nằm ở các file audit cùng thư mục.
 
@@ -58,3 +58,5 @@ Owner yêu cầu làm theo roadmap. Phase 1 được làm: catalog pilot, giá c
 Owner yêu cầu làm Phase 2 trước khi kiểm tra lại phương thức thanh toán: code giao thủ công và audit luồng. Không đặt máy OVHcloud trong lượt code này. Chi tiết: `11-PHASE-02-IMPLEMENTATION-PLAN.md`.
 
 Owner yêu cầu làm Phase 4 và bỏ qua việc đọc lại catalog gói VPS. Phase 4 kết nối chỉ đọc và đồng bộ trạng thái máy đã ghi. Chi tiết: `13-PHASE-04-IMPLEMENTATION-PLAN.md`.
+
+Owner yêu cầu làm tiếp Phase 5. Admin bấm cấp phát từ đơn đã thanh toán. Chi tiết: `14-PHASE-05-IMPLEMENTATION-PLAN.md`.

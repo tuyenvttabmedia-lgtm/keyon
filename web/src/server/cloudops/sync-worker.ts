@@ -1,4 +1,5 @@
 import { childLogger } from "@/lib/logger";
+import { reconcileOpenCloudProvisions } from "@/server/cloudops/provision";
 import { syncCloudOpsResources } from "@/server/cloudops/sync";
 
 const log = childLogger("cloudops-sync");
@@ -23,6 +24,9 @@ export function startCloudOpsSyncSweeper() {
         );
       })
       .catch((err) => log.warn({ err }, "cloudops read-only sync failed"));
+    void reconcileOpenCloudProvisions().catch((err) =>
+      log.warn({ err }, "cloudops provision reconcile failed"),
+    );
   };
 
   const timer = setInterval(tick, everyMs);

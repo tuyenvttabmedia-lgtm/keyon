@@ -22,6 +22,11 @@ export type InboxJobRow = {
   variantSku: string;
   orderTitle: string;
   isCloudOpsPilot: boolean;
+  orderItemId: string;
+  provisionStatus: string | null;
+  provisionNote: string | null;
+  provisionServiceName: string | null;
+  provisionIpv4: string | null;
   deliverableType: string;
   receiveLabel: string;
   quantity: number;

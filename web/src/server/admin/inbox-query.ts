@@ -108,6 +108,35 @@ export async function loadInboxWorkspace(): Promise<{
     }
   }
 
+  const provisionByItem = new Map<
+    string,
+    { status: string; note: string | null; serviceName: string | null; ipv4: string | null }
+  >();
+  const pilotItemIds = rawJobs
+    .filter((job) => isCloudOpsPilotSku(job.orderItem.variant.sku))
+    .map((job) => job.orderItemId);
+  if (pilotItemIds.length > 0) {
+    const attempts = await prisma.cloudProvisionAttempt.findMany({
+      where: { orderItemId: { in: pilotItemIds } },
+      include: {
+        orderItem: {
+          include: { cloudService: { include: { resources: { take: 1 } } } },
+        },
+      },
+    });
+    for (const attempt of attempts) {
+      provisionByItem.set(attempt.orderItemId, {
+        status: attempt.status,
+        note: attempt.errorNote,
+        serviceName:
+          attempt.serviceName ??
+          attempt.orderItem.cloudService?.resources[0]?.providerResourceId ??
+          null,
+        ipv4: attempt.orderItem.cloudService?.resources[0]?.ipv4 ?? null,
+      });
+    }
+  }
+
   const jobs: InboxJobRow[] = rawJobs.map((job) => {
     const variant = job.orderItem.variant;
     const deliverableType = variant.deliverableType;
@@ -147,6 +176,11 @@ export async function loadInboxWorkspace(): Promise<{
       variantSku: variant.sku,
       orderTitle: job.orderItem.title,
       isCloudOpsPilot: isCloudOpsPilotSku(variant.sku),
+      orderItemId: job.orderItemId,
+      provisionStatus: provisionByItem.get(job.orderItemId)?.status ?? null,
+      provisionNote: provisionByItem.get(job.orderItemId)?.note ?? null,
+      provisionServiceName: provisionByItem.get(job.orderItemId)?.serviceName ?? null,
+      provisionIpv4: provisionByItem.get(job.orderItemId)?.ipv4 ?? null,
       deliverableType,
       receiveLabel: receive.label,
       quantity: job.orderItem.quantity,
@@ -167,7 +201,7 @@ export async function loadInboxWorkspace(): Promise<{
         job.status,
       ),
       instruction: isCloudOpsPilotSku(variant.sku)
-        ? "Đặt đúng một máy trên OVHcloud theo plan, Mumbai và hệ điều hành của đơn. Khi máy sẵn sàng, ghi IPv4, tên máy, tài khoản và hạn dùng. Không đưa mật khẩu vào ghi chú."
+        ? "Bấm cấp phát để đặt đúng một máy. Khi máy có IP, ghi tài khoản và mật khẩu để giao khách. Không đưa mật khẩu vào ghi chú."
         : job.notes,
       notesList: orderNotes.map((n) => ({
         id: n.id,

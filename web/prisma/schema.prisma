@@ -538,6 +538,7 @@ model OrderItem {
   fulfillmentJobs  FulfillmentJob[]
   deliveries       Delivery[]
   cloudService     CloudService?
+  cloudProvisionAttempt CloudProvisionAttempt?
 }
 
 model Payment {
@@ -763,6 +764,15 @@ enum CloudResourceStatus {
   UNKNOWN
 }
 
+enum CloudProvisionStatus {
+  QUEUED
+  RUNNING
+  WAITING_MACHINE
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+}
+
 /// OVHcloud CloudOps account metadata. Secrets stay out of this table.
 model CloudProviderAccount {
   id          String   @id @default(cuid())
@@ -854,4 +864,38 @@ model CloudResource {
   @@unique([providerAccountId, providerResourceId])
   @@index([cloudServiceId])
   @@index([ipv4])
+}
+
+/// One admin-triggered provision intent per order item. Checkout is never retried blindly.
+model CloudProvisionAttempt {
+  id                 String               @id @default(cuid())
+  orderItemId        String               @unique
+  orderItem          OrderItem            @relation(fields: [orderItemId], references: [id])
+  idempotencyKey     String               @unique
+  status             CloudProvisionStatus @default(QUEUED)
+  cartId             String?
+  providerOrderId    String?
+  providerItemId     String?
+  serviceName        String?
+  errorNote          String?
+  checkoutStartedAt  DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  cost CloudCostRecord?
+
+  @@index([status, updatedAt])
+}
+
+/// Provider cost captured from the OVHcloud checkout of one provision attempt.
+model CloudCostRecord {
+  id              String                @id @default(cuid())
+  attemptId       String                @unique
+  attempt         CloudProvisionAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  orderItemId     String
+  providerOrderId String?
+  currency        String
+  amountCents     Int
+  priceText       String
+  createdAt       DateTime              @default(now())
 }

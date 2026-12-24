@@ -8,6 +8,8 @@ import {
   readCloudOpsConnection,
 } from "@/server/cloudops/sync";
 import { CloudOpsSyncButton } from "./sync-button";
+import { CloudOpsProvisionButton } from "./provision-button";
+import { listPendingCloudProvisionJobs } from "@/server/cloudops/provision";
 import {
   ADMIN_PAGE_TITLE_CLASS,
   BODY_CLASS,
@@ -34,9 +36,10 @@ function resourceLabel(status: string, providerState: string | null) {
 export default async function AdminCloudOpsPage() {
   const session = await readSession();
   await backfillCloudOpsHandoffs();
-  const [rows, connection] = await Promise.all([
+  const [rows, connection, pending] = await Promise.all([
     listAdminCloudServices(),
     readCloudOpsConnection(),
+    listPendingCloudProvisionJobs(),
   ]);
   const canSync = session ? staffHasCapability(session.role, "fulfillment") : false;
 
@@ -57,6 +60,39 @@ export default async function AdminCloudOpsPage() {
       </div>
 
       {canSync ? <CloudOpsSyncButton /> : null}
+
+      <section className="space-y-2">
+        <h2 className={SECTION_LEAD_CLASS}>Đơn chờ cấp phát</h2>
+        {pending.length === 0 ? (
+          <p className={`rounded-xl border border-border bg-card px-4 py-6 ${BODY_CLASS}`}>
+            Không có đơn VPS chờ cấp phát.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {pending.map((job) => {
+              const attempt = job.orderItem.cloudProvisionAttempt;
+              const resource = job.orderItem.cloudService?.resources[0];
+              return (
+                <div key={job.id} className="rounded-xl border border-border bg-card px-4 py-3">
+                  <p className={BODY_CLASS}>
+                    <Link href={`/admin/orders/${job.order.id}`} className={LINK_ACCENT_CLASS}>
+                      {job.order.code}
+                    </Link>
+                    {" · "}
+                    {job.order.email}
+                  </p>
+                  <p className={CARD_META_CLASS}>
+                    {attempt?.status ?? "Chưa cấp phát"}
+                    {attempt?.errorNote ? ` · ${attempt.errorNote}` : ""}
+                    {resource?.ipv4 ? ` · ${resource.ipv4}` : ""}
+                  </p>
+                  {canSync ? <div className="mt-2"><CloudOpsProvisionButton jobId={job.id} /></div> : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {rows.length === 0 ? (
         <p className={`rounded-xl border border-border bg-card px-4 py-8 ${BODY_CLASS}`}>

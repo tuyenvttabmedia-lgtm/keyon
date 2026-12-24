@@ -34,6 +34,7 @@ import {
   cloudOpsOsFromOrderTitle,
   suggestedCloudOpsExpiry,
 } from "@/lib/cloudops-manual-delivery";
+import { CloudOpsProvisionButton } from "@/app/admin/cloudops/provision-button";
 import {
   ListPaginationBar,
   PageSizeSelect,
@@ -180,8 +181,8 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
     }
     setPayload(defaultPayloadFor(selected.deliverableType));
     setVps({
-      serviceName: "",
-      ipv4: "",
+      serviceName: selected.provisionServiceName ?? "",
+      ipv4: selected.provisionIpv4 ?? "",
       username: "",
       password: "",
       expiresOn: selected.isCloudOpsPilot
@@ -828,6 +829,15 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
                         <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>
                           Hệ điều hành đơn: {cloudOpsOsFromOrderTitle(selected.orderTitle) ?? "—"} · Datacenter {CLOUDOPS_PILOT_DATACENTER_LABEL}
                         </p>
+                        {selected.provisionStatus ? (
+                          <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>
+                            Cấp phát: {selected.provisionStatus}
+                            {selected.provisionNote ? ` · ${selected.provisionNote}` : ""}
+                          </p>
+                        ) : null}
+                        <div className="mt-3">
+                          <CloudOpsProvisionButton jobId={selected.id} />
+                        </div>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         {(
