@@ -22,6 +22,7 @@ import {
 } from "@/lib/cloudops-manual-delivery";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { listCustomerCloudServices } from "@/server/cloudops/access";
+import { CloudRenewPanel } from "./renew-panel";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 
@@ -161,6 +162,17 @@ export default async function AssetsPage() {
           </a>
           .
         </p>
+      ) : null}
+      {cloudServices.length > 0 ? (
+        <CloudRenewPanel
+          services={cloudServices.map((service) => ({
+            id: service.id,
+            osImage: service.osImage,
+            ipv4: service.resources[0]?.ipv4 ?? "",
+            expiresLabel: service.expiresAt.toLocaleDateString("vi-VN"),
+            expired: service.status === "EXPIRED" || service.expiresAt.getTime() < Date.now(),
+          }))}
+        />
       ) : null}
       <LicensesView cms={cms} items={items} emailVerified={emailVerified} />
     </div>

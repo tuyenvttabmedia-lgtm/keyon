@@ -27,6 +27,16 @@ function statusLabel(status: string) {
   return "Đang dùng";
 }
 
+function renewalLabel(status: string | undefined) {
+  if (status === "PENDING_PAYMENT") return "Chờ thanh toán";
+  if (status === "PAID") return "Đã thanh toán";
+  if (status === "RENEWING") return "Đang gia hạn";
+  if (status === "SUCCEEDED") return "Đã gia hạn";
+  if (status === "FAILED") return "Gia hạn lỗi";
+  if (status === "UNKNOWN") return "Cần đối soát";
+  return "—";
+}
+
 function resourceLabel(status: string, providerState: string | null) {
   if (status === "MISSING") return "Không thấy trên OVHcloud";
   if (status === "UNKNOWN") return "Chưa xác định";
@@ -54,7 +64,7 @@ export default async function AdminCloudOpsPage() {
       <div>
         <h1 className={ADMIN_PAGE_TITLE_CLASS}>CloudOps</h1>
         <p className={SECTION_LEAD_CLASS}>
-          Đơn VPS pilot đã thanh toán được cấp phát tự động. Máy đã ghi nhận hiện trên danh sách này. Mật khẩu không hiện ở đây.
+          Đơn VPS pilot đã thanh toán được cấp phát tự động. Gia hạn chỉ chạy sau khi khách thanh toán đơn gia hạn. Máy quá hạn bị dừng. Mật khẩu không hiện ở đây.
         </p>
         <p className={`mt-2 ${CARD_META_CLASS}`}>{connectionText}</p>
       </div>
@@ -108,6 +118,8 @@ export default async function AdminCloudOpsPage() {
                 <th className="px-3 py-2 font-medium">IPv4</th>
                 <th className="px-3 py-2 font-medium">Hệ điều hành</th>
                 <th className="px-3 py-2 font-medium">Hạn dùng</th>
+                <th className="px-3 py-2 font-medium">Đối soát</th>
+                <th className="px-3 py-2 font-medium">Gia hạn</th>
                 <th className="px-3 py-2 font-medium">Giá bán</th>
                 <th className="px-3 py-2 font-medium">Giá vốn</th>
                 <th className="px-3 py-2 font-medium">Máy</th>
@@ -131,6 +143,16 @@ export default async function AdminCloudOpsPage() {
                     <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.osImage}</td>
                     <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
                       {row.expiresAt.toLocaleDateString("vi-VN")}
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {resource?.syncNote === "Hạn OVHcloud lệch hạn KEYON"
+                        ? "Hạn OVHcloud lệch hạn KEYON"
+                        : resource?.providerExpiresAt
+                          ? resource.providerExpiresAt.toLocaleDateString("vi-VN")
+                          : "—"}
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {renewalLabel(row.renewals[0]?.status)}
                     </td>
                     <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
                       {row.salePriceVnd.toLocaleString("vi-VN")} đ

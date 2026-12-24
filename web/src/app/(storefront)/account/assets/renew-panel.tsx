@@ -1,0 +1,102 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { CLOUDOPS_PILOT_SKUS } from "@/lib/cloudops-pilot";
+import {
+  BODY_CLASS,
+  CARD_META_CLASS,
+  CTA_COMPACT_CLASS,
+  FORM_ERROR_CLASS,
+  FORM_LABEL_CLASS,
+  INPUT_TEXT_CLASS,
+} from "@/storefront/typography";
+import { CARD_PORTAL, OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
+
+const TERM_LABEL: Record<(typeof CLOUDOPS_PILOT_SKUS)[number], string> = {
+  "KYN-CS-VPS2-1M": "1 tháng",
+  "KYN-CS-VPS2-6M": "6 tháng",
+  "KYN-CS-VPS2-1Y": "12 tháng",
+};
+
+export function CloudRenewPanel({
+  services,
+}: {
+  services: { id: string; osImage: string; ipv4: string; expiresLabel: string; expired: boolean }[];
+}) {
+  const router = useRouter();
+  const [skuById, setSkuById] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  async function renew(serviceId: string) {
+    const sku = skuById[serviceId] ?? "KYN-CS-VPS2-1M";
+    setPending(serviceId);
+    setError("");
+    try {
+      const response = await fetch(`/api/account/cloud-services/${serviceId}/renew`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sku }),
+      });
+      const body = (await response.json()) as { orderId?: string; error?: string };
+      if (!response.ok || !body.orderId) {
+        setError(body.error || "Chưa tạo được đơn gia hạn");
+        return;
+      }
+      router.push(`/checkout/${body.orderId}`);
+    } catch {
+      setError("Chưa tạo được đơn gia hạn");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <section className={`space-y-3 ${CARD_PORTAL}`}>
+      <div>
+        <h2 className={BODY_CLASS}>Gia hạn máy VPS</h2>
+        <p className={`mt-1 ${CARD_META_CLASS}`}>
+          Chọn thời hạn và thanh toán trên KEYON. Máy được gia hạn sau khi đơn đã thanh toán.
+        </p>
+      </div>
+      {services.map((service) => (
+        <div key={service.id} className="rounded-xl border border-border px-4 py-3">
+          <p className={BODY_CLASS}>
+            {service.osImage} · {service.ipv4 || "Đang cấp"}
+          </p>
+          <p className={CARD_META_CLASS}>
+            {service.expired ? "Đã hết hạn" : "Hạn dùng"} {service.expiresLabel}
+          </p>
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <label className={FORM_LABEL_CLASS}>
+              Thời hạn
+              <select
+                className={`mt-1 block rounded-xl border border-border bg-white px-3 py-2 ${INPUT_TEXT_CLASS}`}
+                value={skuById[service.id] ?? "KYN-CS-VPS2-1M"}
+                onChange={(event) =>
+                  setSkuById((current) => ({ ...current, [service.id]: event.target.value }))
+                }
+              >
+                {CLOUDOPS_PILOT_SKUS.map((sku) => (
+                  <option key={sku} value={sku}>
+                    {TERM_LABEL[sku]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={pending !== null}
+              onClick={() => void renew(service.id)}
+              className={`inline-flex h-10 items-center rounded-xl bg-navy px-3 text-white ${CTA_COMPACT_CLASS} ${TRANSITION_UI} ${OPACITY_DISABLED}`}
+            >
+              {pending === service.id ? "Đang tạo đơn…" : "Gia hạn"}
+            </button>
+          </div>
+        </div>
+      ))}
+      {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}
+    </section>
+  );
+}

@@ -1,7 +1,7 @@
 # KEYON CloudOps — Master plan (đã áp dụng vào KEYON)
 
 Nguồn: `KEYON_CLOUDOPS_MASTER_PLAN_v1.2.md` (Owner + GPT).  
-Trạng thái: **Phase 7**. Portal `vps.keyon.vn` đổi phiên từ tài khoản KEYON và điều khiển máy theo ownership. Chưa có máy thật vì tài khoản OVHcloud chưa có phương thức thanh toán.
+Trạng thái: **Phase 8**. Gia hạn thu tiền trên KEYON trước, rồi mới gia hạn OVHcloud. Máy quá hạn bị dừng. Chưa có máy thật vì tài khoản OVHcloud chưa có phương thức thanh toán.
 
 Tài liệu này giữ các quyết định Owner đã chốt, và ghi những chỗ phải chỉnh khi áp vào repo KEYON hiện tại. Chi tiết bằng chứng nằm ở các file audit cùng thư mục.
 
@@ -64,3 +64,5 @@ Owner yêu cầu làm tiếp Phase 5. Admin bấm cấp phát từ đơn đã th
 Owner yêu cầu làm tiếp Phase 6. Worker cấp phát đơn pilot sau thanh toán. Chi tiết: `15-PHASE-06-IMPLEMENTATION-PLAN.md`.
 
 Owner yêu cầu làm tiếp Phase 7. Portal khách đổi phiên và điều khiển máy theo ownership. Chi tiết: `16-PHASE-07-IMPLEMENTATION-PLAN.md`.
+
+Owner yêu cầu làm tiếp Phase 8. Gia hạn, hết hạn và đối soát. Chi tiết: `17-PHASE-08-IMPLEMENTATION-PLAN.md`.

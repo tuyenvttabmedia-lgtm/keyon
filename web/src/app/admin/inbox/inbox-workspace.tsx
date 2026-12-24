@@ -822,7 +822,14 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
                 selected.strategy === "INSTANT"
               ) ? (
                 <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-                  {selected.isCloudOpsPilot ? (
+                  {selected.isCloudOpsRenewal ? (
+                    <div className="space-y-2">
+                      <h3 className={BODY_CLASS}>Gia hạn máy VPS</h3>
+                      <p className={FIELD_CAPTION_CLASS}>
+                        Đơn này gia hạn máy đã giao. Hệ thống gia hạn sau khi thanh toán. Không cấp phát máy mới.
+                      </p>
+                    </div>
+                  ) : selected.isCloudOpsPilot ? (
                     <div className="space-y-3">
                       <div>
                         <h3 className={BODY_CLASS}>Ghi nhận máy VPS</h3>

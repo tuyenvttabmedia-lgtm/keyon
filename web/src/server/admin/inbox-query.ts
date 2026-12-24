@@ -115,6 +115,14 @@ export async function loadInboxWorkspace(): Promise<{
   const pilotItemIds = rawJobs
     .filter((job) => isCloudOpsPilotSku(job.orderItem.variant.sku))
     .map((job) => job.orderItemId);
+  const renewalItemIds = new Set<string>();
+  if (pilotItemIds.length > 0) {
+    const renewals = await prisma.cloudRenewal.findMany({
+      where: { orderItemId: { in: pilotItemIds } },
+      select: { orderItemId: true },
+    });
+    for (const renewal of renewals) renewalItemIds.add(renewal.orderItemId);
+  }
   if (pilotItemIds.length > 0) {
     const attempts = await prisma.cloudProvisionAttempt.findMany({
       where: { orderItemId: { in: pilotItemIds } },
@@ -176,6 +184,7 @@ export async function loadInboxWorkspace(): Promise<{
       variantSku: variant.sku,
       orderTitle: job.orderItem.title,
       isCloudOpsPilot: isCloudOpsPilotSku(variant.sku),
+      isCloudOpsRenewal: renewalItemIds.has(job.orderItemId),
       orderItemId: job.orderItemId,
       provisionStatus: provisionByItem.get(job.orderItemId)?.status ?? null,
       provisionNote: provisionByItem.get(job.orderItemId)?.note ?? null,
@@ -200,9 +209,11 @@ export async function loadInboxWorkspace(): Promise<{
       actionable: ["WAITING_HUMAN", "WAITING_STOCK", "FAILED"].includes(
         job.status,
       ),
-      instruction: isCloudOpsPilotSku(variant.sku)
-        ? "Bấm cấp phát để đặt đúng một máy. Khi máy có IP, ghi tài khoản và mật khẩu để giao khách. Không đưa mật khẩu vào ghi chú."
-        : job.notes,
+      instruction: renewalItemIds.has(job.orderItemId)
+        ? "Đơn gia hạn. Máy được gia hạn sau khi thanh toán. Không cấp phát máy mới và không ghi lại mật khẩu."
+        : isCloudOpsPilotSku(variant.sku)
+          ? "Bấm cấp phát để đặt đúng một máy. Khi máy có IP, ghi tài khoản và mật khẩu để giao khách. Không đưa mật khẩu vào ghi chú."
+          : job.notes,
       notesList: orderNotes.map((n) => ({
         id: n.id,
         body: n.body,

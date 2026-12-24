@@ -553,6 +553,7 @@ model OrderItem {
   deliveries       Delivery[]
   cloudService     CloudService?
   cloudProvisionAttempt CloudProvisionAttempt?
+  cloudRenewal     CloudRenewal?
 }
 
 model Payment {
@@ -787,6 +788,15 @@ enum CloudProvisionStatus {
   UNKNOWN
 }
 
+enum CloudRenewalStatus {
+  PENDING_PAYMENT
+  PAID
+  RENEWING
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+}
+
 /// OVHcloud CloudOps account metadata. Secrets stay out of this table.
 model CloudProviderAccount {
   id          String   @id @default(cuid())
@@ -850,10 +860,50 @@ model CloudService {
   updatedAt     DateTime           @updatedAt
 
   resources CloudResource[]
+  renewals  CloudRenewal[]
+  notices   CloudRenewalNotice[]
 
   @@index([customerEmail])
   @@index([userId])
   @@index([status, expiresAt])
+}
+
+/// Paid KEYON renewal for one existing VPS. Does not provision a second machine.
+model CloudRenewal {
+  id               String             @id @default(cuid())
+  cloudServiceId   String
+  cloudService     CloudService       @relation(fields: [cloudServiceId], references: [id])
+  orderItemId      String             @unique
+  orderItem        OrderItem          @relation(fields: [orderItemId], references: [id])
+  sku              String
+  duration         String
+  status           CloudRenewalStatus @default(PENDING_PAYMENT)
+  previousExpiresAt DateTime
+  renewedUntil     DateTime?
+  providerServiceId String?
+  providerOrderId  String?
+  currency         String?
+  amountCents      Int?
+  priceText        String?
+  errorNote        String?
+  renewStartedAt   DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([cloudServiceId, status])
+  @@index([status, updatedAt])
+}
+
+/// One reminder per service, expiry date, and lead time.
+model CloudRenewalNotice {
+  id             String       @id @default(cuid())
+  cloudServiceId String
+  cloudService   CloudService @relation(fields: [cloudServiceId], references: [id], onDelete: Cascade)
+  kind           String
+  expiresAt      DateTime
+  sentAt         DateTime     @default(now())
+
+  @@unique([cloudServiceId, kind, expiresAt])
 }
 
 /// Provider machine recorded for a CloudService. Password stays in Delivery.

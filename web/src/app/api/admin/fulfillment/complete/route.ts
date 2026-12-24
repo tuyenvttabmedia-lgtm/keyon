@@ -35,6 +35,13 @@ export async function POST(req: Request) {
 
     let plainPayload = body.plainPayload;
     let displayHint: string | undefined;
+    const renewal = await prisma.cloudRenewal.findUnique({
+      where: { orderItemId: job.orderItemId },
+      select: { id: true },
+    });
+    if (renewal) {
+      throw new AppError("Đơn gia hạn được hoàn tất sau khi máy được gia hạn", 409, "CLOUDOPS_RENEWAL");
+    }
     if (isCloudOpsPilotSku(job.orderItem.variant.sku)) {
       try {
         const record = parseCloudOpsManualInput(body.plainPayload, {

@@ -23,6 +23,9 @@ export async function runCustomerCloudPower(input: {
 }) {
   const service = await getCustomerCloudService(input.actor, input.serviceId);
   if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
+  if (service.status !== "ACTIVE" || service.expiresAt.getTime() < Date.now()) {
+    return { ok: false as const, status: 409, error: "Máy đã hết hạn. Gia hạn để dùng tiếp." };
+  }
   const resource = service.resources[0];
   const serviceName = resource?.providerResourceId?.trim() ?? "";
   if (!resource || !/^[A-Za-z0-9._-]+$/.test(serviceName)) {

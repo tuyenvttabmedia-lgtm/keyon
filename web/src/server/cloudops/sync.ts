@@ -160,8 +160,28 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
         resource.region;
       const osImage = asString(image?.name) || resource.osImage;
       const expiresAt = expiryFromDate(asString(infos?.expiration));
+      const commercialExpiresAt = resource.cloudService.expiresAt;
+      const providerAhead =
+        Boolean(expiresAt) &&
+        expiresAt!.getTime() > commercialExpiresAt.getTime() + 2 * 24 * 60 * 60 * 1000;
+      let renewalCoversProvider = false;
+      if (providerAhead && expiresAt) {
+        const renewal = await prisma.cloudRenewal.findFirst({
+          where: {
+            cloudServiceId: resource.cloudServiceId,
+            status: "SUCCEEDED",
+            renewedUntil: { gte: new Date(expiresAt.getTime() - 2 * 24 * 60 * 60 * 1000) },
+          },
+          select: { id: true },
+        });
+        renewalCoversProvider = Boolean(renewal);
+      }
       const syncNote =
-        ipv4 !== resource.ipv4 ? note("IPv4 đã cập nhật từ OVHcloud") : null;
+        ipv4 !== resource.ipv4
+          ? note("IPv4 đã cập nhật từ OVHcloud")
+          : providerAhead && !renewalCoversProvider
+            ? note("Hạn OVHcloud lệch hạn KEYON")
+            : null;
 
       await prisma.cloudResource.update({
         where: { id: resource.id },
@@ -177,7 +197,7 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
         },
       });
 
-      if (expiresAt) {
+      if (expiresAt && (!providerAhead || renewalCoversProvider)) {
         await prisma.cloudService.update({
           where: { id: resource.cloudServiceId },
           data: {

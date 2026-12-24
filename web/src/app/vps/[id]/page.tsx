@@ -65,13 +65,25 @@ export default async function VpsPortalDetailPage({
         <p className={`mt-4 ${CARD_META_CLASS}`}>
           Tài khoản và mật khẩu xem trong Tài khoản KEYON sau khi email đã xác thực.
         </p>
+        <p className={`mt-3 ${CARD_META_CLASS}`}>
+          {service.status === "EXPIRED" || service.expiresAt.getTime() < Date.now()
+            ? "Máy đã hết hạn và được dừng. "
+            : ""}
+          Gia hạn tại{" "}
+          <a href={`${cloudOpsStorefrontOrigin()}/account/assets`} className={LINK_ACCENT_CLASS}>
+            Tài khoản KEYON
+          </a>
+          .
+        </p>
       </section>
-      <section className={CARD_PORTAL}>
-        <h2 className={BODY_CLASS}>Điều khiển máy</h2>
-        <div className="mt-3">
-          <VpsPowerActions serviceId={service.id} />
-        </div>
-      </section>
+      {service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now() ? (
+        <section className={CARD_PORTAL}>
+          <h2 className={BODY_CLASS}>Điều khiển máy</h2>
+          <div className="mt-3">
+            <VpsPowerActions serviceId={service.id} />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

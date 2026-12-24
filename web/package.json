@@ -21,6 +21,7 @@
     "test:cloudops-phase5": "tsx --env-file=.env.local --env-file=.env scripts/cloudops-phase5-exit.ts",
     "test:cloudops-phase6": "tsx --env-file=.env.local --env-file=.env scripts/cloudops-phase6-exit.ts",
     "test:cloudops-phase7": "tsx --env-file=.env.local --env-file=.env scripts/cloudops-phase7-exit.ts",
+    "test:cloudops-phase8": "tsx --env-file=.env.local --env-file=.env scripts/cloudops-phase8-exit.ts",
     "test:license-pool": "tsx --env-file=.env.local --env-file=.env scripts/license-pool-exit.ts",
     "test:inventory": "tsx --env-file=.env.local --env-file=.env scripts/inventory-exit.ts",
     "test:sepay": "tsx --env-file=.env.local --env-file=.env scripts/sepay-exit.ts",

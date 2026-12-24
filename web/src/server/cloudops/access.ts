@@ -36,6 +36,7 @@ export async function listAdminCloudServices() {
   return prisma.cloudService.findMany({
     include: {
       resources: { take: 1, orderBy: { createdAt: "asc" } },
+      renewals: { take: 1, orderBy: { createdAt: "desc" } },
       order: { select: { id: true, code: true } },
     },
     orderBy: { createdAt: "desc" },

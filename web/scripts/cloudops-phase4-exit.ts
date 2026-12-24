@@ -195,7 +195,8 @@ async function main() {
   assert(resource?.ipv4 === "203.0.113.10", "IPv4 đồng bộ");
   assert(resource?.providerState === "running", "trạng thái máy");
   assert(resource?.region === "YNM", "datacenter");
-  assert(resource?.cloudService.expiresAt.toISOString().startsWith("2027-06-01"), "hạn dùng");
+  assert(resource?.providerExpiresAt?.toISOString().startsWith("2027-06-01"), "hạn OVHcloud");
+  assert(resource?.cloudService.expiresAt.toISOString().startsWith("2027-01-31"), "hạn KEYON giữ theo đơn đã bán");
 
   const stored = await prisma.cloudProviderCredential.findUnique({
     where: { providerAccountId: "cloudops-ovh-we" },

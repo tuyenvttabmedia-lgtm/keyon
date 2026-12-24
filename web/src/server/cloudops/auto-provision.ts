@@ -38,6 +38,7 @@ export async function runPaidCloudAutoProvisions() {
         include: {
           variant: { select: { sku: true } },
           cloudProvisionAttempt: true,
+          cloudRenewal: { select: { id: true } },
           cloudService: { include: { resources: { take: 1 } } },
         },
       },
@@ -50,6 +51,7 @@ export async function runPaidCloudAutoProvisions() {
   for (const job of jobs) {
     const item = job.orderItem;
     if (!isCloudOpsPilotSku(item.variant.sku) || item.quantity !== 1) continue;
+    if (item.cloudRenewal) continue;
     if (item.cloudService?.resources[0]) continue;
     if (!canAutoStart(item.cloudProvisionAttempt)) continue;
 

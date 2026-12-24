@@ -319,10 +319,14 @@ export async function provisionPaidCloudOrder(orderItemId: string): Promise<Clou
       variant: true,
       cloudService: { include: { resources: true } },
       cloudProvisionAttempt: true,
+      cloudRenewal: { select: { id: true } },
     },
   });
   if (!item || !isCloudOpsPilotSku(item.variant.sku)) {
     throw new Error("Đơn này không thuộc pilot VPS");
+  }
+  if (item.cloudRenewal) {
+    throw new Error("Đơn gia hạn không cấp phát máy mới");
   }
   if (item.quantity !== 1) {
     throw new Error("Pilot chỉ cấp phát một máy mỗi đơn");
@@ -517,7 +521,10 @@ export async function listPendingCloudProvisionJobs() {
   return prisma.fulfillmentJob.findMany({
     where: {
       status: "WAITING_HUMAN",
-      orderItem: { variant: { sku: { startsWith: "KYN-CS-VPS2-" } } },
+      orderItem: {
+        variant: { sku: { startsWith: "KYN-CS-VPS2-" } },
+        cloudRenewal: { is: null },
+      },
     },
     include: {
       order: { select: { id: true, code: true, email: true, status: true } },

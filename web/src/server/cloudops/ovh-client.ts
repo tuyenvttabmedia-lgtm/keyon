@@ -14,6 +14,14 @@ const PROVISION_POST =
 
 const POWER_POST = /^\/vps\/[A-Za-z0-9._-]+\/(?:start|stop|reboot)$/;
 
+const RENEW_GET =
+  /^\/(?:me\/payment\/method(?:\/[0-9]+)?|me\/order\/[0-9]+\/status|service\/[0-9]+\/renew|vps\/[A-Za-z0-9._-]+\/serviceInfos)$/;
+
+const RENEW_POST =
+  /^\/(?:service\/[0-9]+\/renew|me\/order\/[0-9]+\/payWithRegisteredPaymentMean)$/;
+
+const RENEW_PUT = /^\/vps\/[A-Za-z0-9._-]+\/serviceInfos$/;
+
 export class OvhHttpError extends Error {
   constructor(
     public status: number,
@@ -91,7 +99,7 @@ async function loadTimeDelta(endpoint: string) {
 
 async function ovhSigned(
   credentials: OvhCredentials,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
   body: string,
   timeoutMs: number,
@@ -119,7 +127,7 @@ async function ovhSigned(
         "X-Ovh-Timestamp": String(timestamp),
         "X-Ovh-Signature": signature,
       },
-      body: method === "POST" ? body : undefined,
+      body: method === "GET" ? undefined : body,
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
@@ -165,6 +173,25 @@ export async function ovhPowerCall(
 ): Promise<unknown> {
   assertOvhPowerPath(path);
   return ovhSigned(credentials, "POST", path, "", 25_000);
+}
+
+export function assertOvhRenewCall(method: "GET" | "POST" | "PUT", path: string) {
+  const allowed =
+    method === "GET" ? RENEW_GET.test(path) : method === "POST" ? RENEW_POST.test(path) : RENEW_PUT.test(path);
+  if (!allowed) {
+    throw new Error("OVH path is not allowed for CloudOps renew");
+  }
+}
+
+export async function ovhRenewCall(
+  credentials: OvhCredentials,
+  method: "GET" | "POST" | "PUT",
+  path: string,
+  payload?: unknown,
+): Promise<unknown> {
+  assertOvhRenewCall(method, path);
+  const body = method === "GET" ? "" : JSON.stringify(payload ?? {});
+  return ovhSigned(credentials, method, path, body, method === "GET" ? 15_000 : 25_000);
 }
 
 export async function ovhProvisionCall(
