@@ -17,8 +17,12 @@ Giữ thứ tự phase của master plan. Mỗi phase có gate. Không nhảy c�
 
 ## Pilot
 
-- Một sản phẩm: VPS Linux (`cloud-server`), trừ khi Owner chọn plan khác.
-- Một variant, một region, một tài khoản CloudOps.
+- Một sản phẩm: VPS Linux (`cloud-server`).
+- Một plan: `vps-2027-model2`, tên bán `VPS Linux VPS-2`. Ba thời hạn 1 tháng, 6 tháng, 12 tháng của cùng plan đó.
+- Một datacenter: Mumbai (`YNM`). Lần đọc tồn kho Linux ngày 2026-12-24 chỉ Mumbai còn hàng cho plan này. Singapore hết hàng. VPS-1 hết hàng mọi datacenter.
+- Số lượng 1. Khách chọn hệ điều hành Linux/BSD.
+- Giá bán cố định theo bảng trong master plan.
+- Một tài khoản CloudOps, subsidiary `WE`.
 - VPS Windows, Dedicated Server, Public Cloud: audit xong ở Batch 00, chưa provisioning.
 
 ## Phụ thuộc

@@ -1,6 +1,6 @@
 # 01 — Audit hệ thống hiện tại
 
-Batch 00. Chỉ đọc repo. Không đọc database production trong batch này.
+Batch 00 chỉ đọc repo. Phase 0 đã đọc database production, chỉ SELECT.
 
 ## Ứng dụng
 
@@ -15,7 +15,8 @@ Batch 00. Chỉ đọc repo. Không đọc database production trong batch này.
 - PDP Cloud: `web/src/storefront/components/pdp/cloud/CloudPdpView.tsx`, `web/src/storefront/lib/cloud-pdp.ts`.
 - Tên VPS Linux / VPS Windows / Dedicated Server được nhận diện trong `web/src/storefront/components/pdp/PdpView.tsx`.
 - Script cập nhật VPS Windows đặt `fulfillmentStrategy: MANUAL`, `deliverableType: ACCOUNT` — `web/scripts/update-vps-windows-catalog.ts`.
-- Script VPS Linux cập nhật giá và nội dung gói, **không** ghi lại `fulfillmentStrategy` trong file đó. Chiến lược đang chạy trên production phải đọc DB ở Batch 01. Không suy ra từ script.
+- Script VPS Linux cũ không ghi lại `fulfillmentStrategy`. Production trước Phase 1: 16 variant `KYN-CS-*`, tất cả `MANUAL` / `ACCOUNT` / `SELF_SERVE`, `costVnd` 0, giá Basic 149.000 đến Pro 799.000 cho 1 tháng.
+- Phase 1 thay catalog bán bằng 3 variant `KYN-CS-VPS2-*`. Variant cũ bị tắt `active`, không xóa, để đơn cũ vẫn đọc được.
 
 ## Dữ liệu
 

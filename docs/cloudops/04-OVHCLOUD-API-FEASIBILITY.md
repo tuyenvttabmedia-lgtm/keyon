@@ -1,6 +1,6 @@
 # 04 — Khả năng API OVHcloud
 
-Batch 00 chỉ đọc tài liệu công khai. Không gọi API bằng tài khoản CloudOps. Không tạo tài nguyên.
+Batch 00 đọc tài liệu công khai. Phase 0 đã gọi API chỉ đọc bằng tài khoản CloudOps. Không tạo tài nguyên, không checkout.
 
 Phân loại:
 
@@ -15,7 +15,13 @@ Phân loại:
 |---|---|---|
 | API cổ điển | Application Key, Application Secret, Consumer Key, chữ ký request | Verified docs — [First steps](https://docs.ovhcloud.com/en/guides/manage-and-operate/api/first-steps) |
 | Developer Hub hiện tại | Bearer token tạo trong Console | Verified docs — [developers.eu.ovhcloud.com](https://developers.eu.ovhcloud.com/) |
-| Cách tài khoản CloudOps KEYON đang dùng | Chưa kiểm tra | Not verified on account |
+| Cách tài khoản CloudOps KEYON đang dùng | Application Key, Application Secret, Consumer Key. `GET /me` trả 200. | Verified on account |
+| Subsidiary | `WE`, quốc gia `VN`, tiền `USD` | Verified on account |
+| Quyền khóa đọc | `GET /me`, `GET /me/*`, `GET /order/catalog/*`, `GET /vps`, `GET /vps/*` | Verified on account |
+| Danh sách máy | `GET /vps` trả 200, hiện 0 máy | Verified on account |
+| Catalog dùng để bán | `ovhSubsidiary=WE`, thuế 0%, VPS-2 tháng 10 USD | Verified catalog |
+| 2FA | 1 TOTP. SMS 0. U2F 0. | Verified on account |
+| Phương thức thanh toán | `GET /me/payment/method` trả 0 | Verified on account |
 
 Adapter không được hard-code một kiểu xác thực trước khi thử đăng nhập đọc `GET /me` trên tài khoản CloudOps.
 
@@ -37,7 +43,7 @@ Nguồn: [How to order a VPS](https://docs.us.ovhcloud.com/en/bare-metal-cloud/v
 
 Subsidiary và datacenter phụ thuộc tài khoản. Guide US dùng `ovhSubsidiary: US`. Tài khoản KEYON phải xác minh subsidiary thật trước khi map plan.
 
-**Kết luận VPS:** đủ tài liệu để thiết kế pilot. Chưa đủ để bật đặt máy, vì chưa xác minh quyền, giá, planCode và datacenter trên tài khoản CloudOps.
+**Kết luận VPS:** Phase 1 dùng được plan `vps-2027-model2`, datacenter `YNM`, giá catalog `WE`. Chưa bật đặt máy: phương thức thanh toán OVHcloud vẫn 0, và Phase 1 không gọi checkout OVHcloud.
 
 ## Dedicated Server
 

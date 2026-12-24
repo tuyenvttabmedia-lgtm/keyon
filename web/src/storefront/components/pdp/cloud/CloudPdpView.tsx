@@ -52,6 +52,12 @@ import {
   resolvePdpCta,
 } from "@/storefront/lib/pdp-cta";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
+import { quantityRuleForSku } from "@/lib/variant-quantity-rules";
+import {
+  CLOUDOPS_PILOT_DEFAULT_OS,
+  CLOUDOPS_PILOT_OS,
+  isCloudOpsPilotSku,
+} from "@/lib/cloudops-pilot";
 import {
   BADGE_CLASS,
   BODY_CLASS,
@@ -182,6 +188,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const [variantId, setVariantId] = useState(data.initialVariantId);
   const [qty, setQty] = useState(1);
+  const [osImage, setOsImage] = useState<string>(CLOUDOPS_PILOT_DEFAULT_OS);
   const [email, setEmail] = useState(data.defaultEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -190,6 +197,9 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
     () => data.variants.find((item) => item.id === variantId) ?? data.variants[0]!,
     [data.variants, variantId],
   );
+  const qtyRule = quantityRuleForSku(variant.sku);
+  const pilot = isCloudOpsPilotSku(variant.sku);
+  const orderQty = Math.min(Math.max(qty, qtyRule.min), qtyRule.max);
   const cta = useMemo(
     () =>
       resolvePdpCta({
@@ -275,7 +285,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   const categoryHref = `/categories/${data.categoryId}`;
   const visibleFeatures = data.features.map(cloudFeatureParts).filter((item) => item.title);
   const heroPoints = visibleFeatures.slice(0, 4);
-  const lineTotal = variant.priceVnd * qty;
+  const lineTotal = variant.priceVnd * orderQty;
   const productTabs = data.cloudCompare?.columns ?? [
     { slug: data.slug, name: data.name, featured: true, href: `/products/${data.slug}`, features: [] },
   ];
@@ -365,7 +375,8 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
         body: JSON.stringify({
           variantId: variant.id,
           email,
-          quantity: qty,
+          quantity: orderQty,
+          ...(pilot ? { osImage } : {}),
         }),
       });
       const body = await res.json();
@@ -565,54 +576,77 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 </fieldset>
 
                 {cta.primaryKind === "BUY" ? (
-                  <div className="mt-3 grid gap-2 sm:grid-cols-[7rem_minmax(0,1fr)]">
-                    <div>
-                      <p className={FORM_LABEL_CLASS}>Số lượng</p>
-                      <div className="mt-1 flex h-10 items-center rounded-lg border border-border">
-                        <button
-                          type="button"
-                          aria-label="Giảm số lượng"
-                          disabled={qty <= 1}
-                          onClick={() => setQty((value) => Math.max(1, value - 1))}
-                          className="h-full w-9 text-navy disabled:opacity-40"
+                  <div className="mt-3 grid gap-2">
+                    {pilot ? (
+                      <div>
+                        <label className={FORM_LABEL_CLASS} htmlFor="cloud-os">
+                          Hệ điều hành
+                        </label>
+                        <select
+                          id="cloud-os"
+                          value={osImage}
+                          onChange={(event) => setOsImage(event.target.value)}
+                          className={`mt-1 h-10 w-full rounded-lg border border-border bg-white px-3 ${INPUT_TEXT_CLASS}`}
                         >
-                          −
-                        </button>
-                        <span className={`flex-1 text-center ${FIELD_VALUE_CLASS}`}>{qty}</span>
-                        <button
-                          type="button"
-                          aria-label="Tăng số lượng"
-                          disabled={qty >= 5}
-                          onClick={() => setQty((value) => Math.min(5, value + 1))}
-                          className="h-full w-9 text-navy disabled:opacity-40"
-                        >
-                          +
-                        </button>
+                          {CLOUDOPS_PILOT_OS.map((item) => (
+                            <option key={item} value={item}>
+                              {item}
+                            </option>
+                          ))}
+                        </select>
                       </div>
-                    </div>
-                    <div>
-                      <label className={FORM_LABEL_CLASS} htmlFor="cloud-email">
-                        Email nhận tài khoản
-                      </label>
-                      <input
-                        id="cloud-email"
-                        ref={emailRef}
-                        type="email"
-                        required
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                        className={`mt-1 h-10 w-full rounded-lg border border-border px-3 ${INPUT_TEXT_CLASS}`}
-                      />
+                    ) : null}
+                    <div className={`grid gap-2 ${qtyRule.max > 1 ? "sm:grid-cols-[7rem_minmax(0,1fr)]" : ""}`}>
+                      {qtyRule.max > 1 ? (
+                        <div>
+                          <p className={FORM_LABEL_CLASS}>Số lượng</p>
+                          <div className="mt-1 flex h-10 items-center rounded-lg border border-border">
+                            <button
+                              type="button"
+                              aria-label="Giảm số lượng"
+                              disabled={qty <= qtyRule.min}
+                              onClick={() => setQty((value) => Math.max(qtyRule.min, value - 1))}
+                              className="h-full w-9 text-navy disabled:opacity-40"
+                            >
+                              −
+                            </button>
+                            <span className={`flex-1 text-center ${FIELD_VALUE_CLASS}`}>{orderQty}</span>
+                            <button
+                              type="button"
+                              aria-label="Tăng số lượng"
+                              disabled={qty >= qtyRule.max}
+                              onClick={() => setQty((value) => Math.min(qtyRule.max, value + 1))}
+                              className="h-full w-9 text-navy disabled:opacity-40"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                      <div>
+                        <label className={FORM_LABEL_CLASS} htmlFor="cloud-email">
+                          Email nhận tài khoản
+                        </label>
+                        <input
+                          id="cloud-email"
+                          ref={emailRef}
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(event) => setEmail(event.target.value)}
+                          className={`mt-1 h-10 w-full rounded-lg border border-border px-3 ${INPUT_TEXT_CLASS}`}
+                        />
+                      </div>
                     </div>
                   </div>
                 ) : null}
 
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className={FORM_LABEL_CLASS}>{qty > 1 ? "Tổng tạm tính" : "Giá tạm tính"}</p>
+                    <p className={FORM_LABEL_CLASS}>{orderQty > 1 ? "Tổng tạm tính" : "Giá tạm tính"}</p>
                     <p className={PDP_PRICE_CLASS}>
                       {formatVnd(lineTotal)}
-                      {qty === 1 && cycle ? <span className={`ml-1 ${CARD_META_CLASS}`}>{cycle}</span> : null}
+                      {orderQty === 1 && cycle ? <span className={`ml-1 ${CARD_META_CLASS}`}>{cycle}</span> : null}
                     </p>
                     <p className={CARD_META_CLASS}>Đã bao gồm VAT</p>
                   </div>

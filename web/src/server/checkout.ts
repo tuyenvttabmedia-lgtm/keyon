@@ -8,6 +8,11 @@ import { childLogger } from "@/lib/logger";
 import { randomBytes } from "crypto";
 import { variantAllowsCheckout } from "@/lib/variant-checkout";
 import { quantityRuleViolation } from "@/lib/variant-quantity-rules";
+import {
+  cloudOpsPilotOrderTitle,
+  isCloudOpsPilotOs,
+  isCloudOpsPilotSku,
+} from "@/lib/cloudops-pilot";
 import { resolveSupplierApi } from "@/server/supplier/config";
 import { resolvePayment } from "@/server/payment/config";
 import { generateSepayPaymentCode } from "@/server/payment/providers/sepay-types";
@@ -40,6 +45,7 @@ export async function createCheckoutOrder(input: {
   email: string;
   userId?: string;
   quantity?: number;
+  osImage?: string;
 }) {
   const qty = input.quantity ?? 1;
   const variant = await prisma.productVariant.findUnique({
@@ -49,6 +55,11 @@ export async function createCheckoutOrder(input: {
   if (!variant || !variant.active) throw new AppError("Variant not available", 404);
   const quantityError = quantityRuleViolation(variant.sku, qty);
   if (quantityError) throw new AppError(quantityError, 400, "QUANTITY_RULE");
+  const pilot = isCloudOpsPilotSku(variant.sku);
+  const osImage = input.osImage?.trim() ?? "";
+  if (pilot && !isCloudOpsPilotOs(osImage)) {
+    throw new AppError("Chọn hệ điều hành cho VPS.", 400, "OS_REQUIRED");
+  }
   if (!variantAllowsCheckout(variant)) {
     throw new AppError("Sản phẩm này cần nhận báo giá — chưa hỗ trợ mua ngay", 400);
   }
@@ -101,7 +112,9 @@ export async function createCheckoutOrder(input: {
             variantId: variant.id,
             quantity: qty,
             unitPriceVnd: variant.priceVnd,
-            title: `${variant.product.name} — ${variant.name}`,
+            title: pilot
+              ? cloudOpsPilotOrderTitle(variant.product.name, variant.name, osImage)
+              : `${variant.product.name} — ${variant.name}`,
           },
         },
       },

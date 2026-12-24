@@ -1,7 +1,7 @@
 # KEYON CloudOps — Master plan (đã áp dụng vào KEYON)
 
 Nguồn: `KEYON_CLOUDOPS_MASTER_PLAN_v1.2.md` (Owner + GPT).  
-Trạng thái: **Batch 00 only**. Chưa code, chưa migration, chưa gọi API OVHcloud có side effect.
+Trạng thái: **Phase 1**. Catalog pilot và checkout. Chưa migration. Chưa gọi API OVHcloud có side effect.
 
 Tài liệu này giữ các quyết định Owner đã chốt, và ghi những chỗ phải chỉnh khi áp vào repo KEYON hiện tại. Chi tiết bằng chứng nằm ở các file audit cùng thư mục.
 
@@ -17,7 +17,19 @@ Tài liệu này giữ các quyết định Owner đã chốt, và ghi những c
 | CloudOps Admin | `keyon.vn/admin/cloudops` — chưa tạo trong Batch 00 |
 | Portal khách | `vps.keyon.vn` — giai đoạn sau |
 | Tài khoản khách | Dùng chung tài khoản KEYON |
-| Pilot | 1 VPS Linux, 1 plan, 1 region, 1 workflow |
+| Pilot | 1 VPS Linux, plan `vps-2027-model2` (VPS-2 2027), datacenter Mumbai `YNM`, 1 workflow |
+| Subsidiary tài khoản | `WE` — Rest of the world (English). Không dùng catalog `ASIA`. |
+| API | `https://ca.api.ovh.com/1.0`. Xác thực Application Key, Application Secret, Consumer Key. |
+| Tiền catalog | USD. Thuế catalog `WE` là 0%. |
+| Số lượng pilot | 1 máy một đơn |
+| Thời hạn pilot | 1 tháng, 6 tháng, 12 tháng. Không bán mốc 3 tháng vì catalog OVHcloud không có giá riêng. |
+| Hệ điều hành | Khách chọn trên trang sản phẩm, từ danh sách Linux/BSD của catalog |
+| Tỷ giá chốt giá bán | Giá bán USD Vietcombank ngày 2026-12-24: 26.150 VND. Giá bán giữ cố định. |
+| Giá bán pilot | Đã gồm VAT. 1 tháng 454.000; 6 tháng 2.583.000; 12 tháng 4.622.000. Công thức: giá OVHcloud × 1,05 × 1,10 × 1,50 × 26.150, làm tròn lên hàng nghìn. Không cộng 9% vì catalog `WE` thuế 0. |
+| Giá vốn thống kê | Giá OVHcloud × 1,05, đổi sang VND bằng tỷ giá ngày tính. Chưa gồm VAT đầu ra KEYON. Tỷ giá ngày chỉ cập nhật giá vốn, không đổi giá bán. |
+| Xác thực hai lớp | Đã xác minh: 1 ứng dụng xác thực trên tài khoản CloudOps |
+| Phương thức thanh toán OVHcloud | Vẫn 0 tại lần đọc Phase 0. Không chặn Phase 1. Chặn đặt máy ở Phase 2 trở đi. |
+| Partner Program | Vẫn đang chờ. Không phải bằng chứng đủ để coi điều khoản đã xong. |
 | Đích cuối | Tự động cấp phát sau thanh toán, bật theo từng SKU đã kiểm thử |
 
 ## Chỉnh khi áp vào KEYON
@@ -29,7 +41,7 @@ Tài liệu này giữ các quyết định Owner đã chốt, và ghi những c
 5. **Queue fulfillment hiện retry 5 lần.** Lệnh đặt máy OVHcloud không được retry mù. Cloud job cần chính sách retry riêng.
 6. **Cookie phiên hiện không gắn `Domain`.** `vps.keyon.vn` sẽ không nhận cookie `keyon_session` của `keyon.vn`. Cần session exchange, không mở cookie `*.keyon.vn` mặc định.
 7. **Số lượng checkout mặc định 1–5.** Pilot VPS phải khóa số lượng 1 cho đến khi có quy tắc riêng. Một đơn quantity > 1 sẽ tạo nhiều máy nếu không kiểm soát.
-8. **Xác thực OVHcloud chưa được giả định là Bearer.** Developer Hub đang hướng dẫn Bearer token. API cổ điển dùng Application Key, Application Secret, Consumer Key. Phải xác minh trên tài khoản CloudOps thật trước khi code adapter.
+8. **Tài khoản CloudOps đang dùng bộ ba Application Key, Application Secret, Consumer Key.** Không chuyển sang Bearer trong pilot. Secret nằm ngoài repo.
 9. **Dedicated Server và Public Cloud chỉ audit khả năng.** Không live trong pilot. Endpoint đặt hàng Dedicated khác nhau theo khu vực tài khoản.
 10. **Tài khoản CloudOps mới đã tách khỏi production.** Không còn coi việc dùng chung tài khoản là blocker. Trước LIVE vẫn phải xác minh billing, 2FA, quyền API, điều khoản, và quyền đặt hàng. Partner Program không phải bằng chứng đủ.
 
@@ -39,4 +51,8 @@ Tài liệu này giữ các quyết định Owner đã chốt, và ghi những c
 
 Không làm: sửa source nghiệp vụ, schema, migration, ghi DB, deploy, thêm secret, gọi API tạo tài nguyên, đổi worker production.
 
-Sau Batch 00: dừng để Owner duyệt Batch 01.
+## Sau Phase 0
+
+Owner yêu cầu làm theo roadmap. Phase 1 được làm: catalog pilot, giá cố định, quantity 1, chọn hệ điều hành, checkout tạo đơn. Chưa mua máy bằng API.
+
+Phase 2 chỉ bắt đầu khi tài khoản CloudOps có phương thức thanh toán.
