@@ -747,9 +747,11 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   Giá, cấu hình và nhu cầu phù hợp theo thời hạn đang chọn. Thông số theo đúng cấu hình của từng gói.
                 </p>
               </div>
-              <a href="#so-sanh" className={LINK_ACCENT_CLASS}>
-                Xem bảng so sánh →
-              </a>
+              {planCompare ? (
+                <a href="#so-sanh" className={LINK_ACCENT_CLASS}>
+                  Xem bảng so sánh →
+                </a>
+              ) : null}
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {groups.map((group) => {
