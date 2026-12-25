@@ -6,13 +6,13 @@ Không thực hiện: migrate production, restart PM2 production, sửa `.env` p
 
 ## Verdict
 
-**`STAGING_DEPLOYMENT_PARTIAL`**
+**`STAGING_DEPLOYED`**
 
-Migration staging đã chạy đúng phạm vi Owner duyệt. Ứng dụng staging đã build và PM2 staging đang chạy trên loopback. Production không bị ảnh hưởng.
+Public DNS, Nginx staging, HTTPS và smoke hạ tầng đã PASS. Staging storefront và portal public đang chạy tách khỏi production.
 
-Chưa ghi `STAGING_DEPLOYED`. Lượt cấu hình public domain ngày 2026-12-25 dừng ở preflight vì DNS staging vẫn `NXDOMAIN` trên resolver và nameserver authoritative. Không thêm Nginx staging, không reload Nginx, không smoke HTTPS bằng IP trực tiếp. Cookie, ticket, logout và cách ly khách hàng tiếp tục `NOT_VERIFIED`. Không tạo user giả để đánh dấu PASS.
+`STAGING_DEPLOYED` chỉ xác nhận hạ tầng staging public. Không phải `PASS_LIVE`, `RELEASE_READY` hoặc `PRODUCTION_READY`.
 
-Không ghi `PASS_LIVE`, `RELEASE_READY` hoặc `PRODUCTION_READY`.
+Cookie, ticket, logout và cách ly khách hàng vẫn `NOT_VERIFIED` vì staging chưa có tài khoản kiểm thử và Owner chưa cho phép tạo user. Health staging vẫn `degraded` vì payment mặc định `stub` bị runtime production từ chối.
 
 ## Git
 
@@ -31,30 +31,37 @@ Owner duyệt đúng commit `6ab2efa3e81cd6f1b66a5872495e25bd261786e3`. Checkout
 
 ## Domain và HTTPS
 
-Kiểm tra lại lúc `2026-12-25T10:05:52Z`, trước mọi thay đổi Nginx:
+Staging dùng hai hostname mới. `vps.keyon.vn` vẫn là portal production, không dùng cho staging.
 
-| Host | DNS | HTTPS public |
+Kiểm tra lúc `2026-12-25T11:30Z`: cả `staging.keyon.vn`, `vps-staging.keyon.vn` và `vps.keyon.vn` resolve về Cloudflare proxy `104.21.44.150` và `172.67.200.229`, cùng AAAA Cloudflare. Không trỏ public trực tiếp vào IP origin.
+
+Trước khi có server block staging, hai hostname mới rơi vào server mặc định production. `https://staging.keyon.vn/api/health` trả `healthy` của production. Đã thêm Nginx staging lúc `2026-12-25T11:31:29Z` để cắt fallthrough này.
+
+| Host | Vai trò | HTTPS public sau Nginx staging |
 |---|---|---|
-| `staging.keyon.vn` | `NXDOMAIN` trên `1.1.1.1`, `8.8.8.8`, VPS, `alexia.ns.cloudflare.com`, `finley.ns.cloudflare.com` | không resolve, không gọi bằng IP |
-| `vps-staging.keyon.vn` | `NXDOMAIN` trên cùng các nguồn | không resolve, không gọi bằng IP |
-| `keyon.vn` | Cloudflare `104.21.44.150`, `172.67.200.229` | `200`, `/api/health` `healthy` |
-| `www.keyon.vn` | cùng địa chỉ Cloudflare production | không đổi |
-| `vps.keyon.vn` | cùng địa chỉ Cloudflare production | không đổi trong lượt này |
-
-Hai hostname staging chưa resolve về Cloudflare proxy. Điều kiện preflight không đạt. Dừng, không chuyển sang truy cập IP trực tiếp.
+| `staging.keyon.vn` | storefront staging | `200` |
+| `vps-staging.keyon.vn` | portal staging | `307` về login staging |
+| `keyon.vn` | storefront production | `200`, robots `index, follow` |
+| `vps.keyon.vn` | portal production | `307` về `https://keyon.vn/login?next=/portal/vps` |
+| `www.keyon.vn` | production | không đổi |
 
 IP public VPS: `139.99.97.242`.
 
 Origin certificate vẫn có SAN `*.keyon.vn` và `keyon.vn`. UFW chỉ mở `80/443` cho Cloudflare. Bản ghi staging, khi Owner tạo, cần proxy Cloudflare về origin này.
 
-Nginx chưa thêm server block staging. Không reload. Hash production trước và sau preflight giữ nguyên:
+Nginx production không sửa. Hash giữ nguyên trước và sau reload:
 
 - `/etc/nginx/sites-available/keyon.vn` `e90251fefca07ed9cf1d411df1d903198388f5c8b772b01fa30c9ffd27547e8e`
 - `/etc/nginx/sites-available/vps.keyon.vn` `acef5e1a79bbf9733b17d594262472adc6b526f8e1e0cb10e6c4f80618d21e6f`
 
-`sites-enabled` vẫn chỉ có `keyon.vn` và `vps.keyon.vn`. `nginx -t` hiện tại PASS trên cấu hình production đang chạy. Kết quả này không phải xác nhận cấu hình staging, vì file staging chưa được tạo.
+File staging mới:
 
-Production block `keyon.vn` vẫn proxy `127.0.0.1:3000`. Production block `vps.keyon.vn` vẫn proxy `127.0.0.1:3000`.
+- `/etc/nginx/sites-available/staging.keyon.vn` `bf43a1ef38bad3606acd40079941766b40735be649497c617eb943907ebe2e12`
+- `/etc/nginx/sites-available/vps-staging.keyon.vn` `306cf59ef3fcbf7f6bdd7c1a2a8826d2673356f1461db58d0be42e419fdf3b21`
+
+Cả hai proxy `127.0.0.1:3001`, truyền `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, dùng origin certificate hiện có, không dùng cache HTML production. `nginx -t` PASS trước reload. Reload lúc `2026-12-25T11:31:30Z`. Port `3001` vẫn chỉ listen `127.0.0.1`.
+
+Production block `keyon.vn` và `vps.keyon.vn` vẫn proxy `127.0.0.1:3000`.
 
 ## Tài nguyên VPS
 
@@ -162,13 +169,25 @@ Năm cờ live được đặt `0` trong env và được gate trước khi star
 
 Sau migrate, `npm run build` trên `/opt/keyon-staging/web` thành công. `BUILD_ID` là `-UoBO2wyZRjtqEkWQmKCe`. Có `prerender-manifest.json` và `routes-manifest.json`.
 
-## Public domain preflight stop
-
-Lượt cấu hình Nginx public dừng vì DNS chưa hoạt động. Không tạo file Nginx staging. Không reload. Không đổi DB hoặc Redis staging. Không gọi OVHcloud. Không cấu hình payment. Production health public lúc `2026-12-25T10:05:57Z` vẫn `healthy`.
-
 ## Smoke test
 
-Smoke public HTTPS chưa chạy. Lượt `2026-12-25T10:05Z` dừng vì DNS staging `NXDOMAIN`. Không smoke bằng IP. Loopback staging `/` với Host `staging.keyon.vn` vẫn `200`. Production loopback health `200`.
+Smoke public sau Nginx staging:
+
+| URL | Kết quả |
+|---|---|
+| `https://staging.keyon.vn/` | `200`, title staging, meta `noindex, follow`, header `x-robots-tag: noindex, nofollow` |
+| `https://staging.keyon.vn/login` | `200` |
+| `https://staging.keyon.vn/robots.txt` | `200`, `Disallow: /`, `Host: staging.keyon.vn` |
+| `https://staging.keyon.vn/api/health` | `503`, `{"status":"degraded"}` |
+| `https://staging.keyon.vn/admin/cloudops` | `307` tới `https://staging.keyon.vn/login` |
+| `https://vps-staging.keyon.vn/` | `307` tới `https://staging.keyon.vn/login?next=%2Fportal%2Fvps`, noindex |
+| `https://keyon.vn/` | `200`, `index, follow` |
+| `https://keyon.vn/api/health` | `200`, `healthy` sau cửa sổ cache |
+| `https://vps.keyon.vn/` | `307` về login production |
+
+Browser xác nhận storefront staging, trang login staging, và portal staging chuyển về login staging.
+
+Production trước reload: commit `6215f25`, `keyon-web` restart `16` PID `685699`, `keyon-worker` restart `46` PID `685711`. Sau smoke: cùng commit, cùng restart count, cùng PID.
 
 Smoke loopback trên `127.0.0.1:3001`:
 
@@ -192,7 +211,6 @@ Health staging `degraded` vì runtime `NODE_ENV=production` và payment provider
 
 Các mục chưa xác minh:
 
-- HTTPS hai host public: `NOT_VERIFIED`, DNS chưa có
 - Cookie host-only sau đăng nhập: `NOT_VERIFIED`
 - Ticket portal dùng một lần, hết hạn 60 giây: `NOT_VERIFIED`
 - Logout và revocation: `NOT_VERIFIED`
@@ -225,8 +243,8 @@ Nếu cần lùi staging sau migrate:
 3. Restore dump `/var/backups/keyon-staging/keyon_staging-pre-migrate-approved-20261225T092109Z.dump` vào database `keyon_staging` trên container `keyon-staging-postgres` only.
 4. Không restore dump này lên production.
 5. Không chạy `docker compose down` trong `/opt/keyon`.
-6. Nginx production không cần rollback vì chưa sửa.
-7. DNS staging chưa tạo nên chưa cần xóa.
+6. Nếu cần gỡ Nginx staging: xóa symlink và file `staging.keyon.vn`, `vps-staging.keyon.vn`, `nginx -t`, rồi reload. Không sửa `keyon.vn` và `vps.keyon.vn`.
+7. Nếu cần tắt public staging: xóa hoặc disable chỉ DNS `staging.keyon.vn` và `vps-staging.keyon.vn`. Không đổi `vps.keyon.vn`.
 
 Nếu chỉ dừng ứng dụng staging mà giữ schema:
 
@@ -237,16 +255,11 @@ sudo -u keyon pm2 stop keyon-staging-web
 
 ## Việc Owner cần làm
 
-1. Tạo DNS Cloudflare cho `staging.keyon.vn` và `vps-staging.keyon.vn`, origin `139.99.97.242`, proxy bật. Không sửa bản ghi production. Hiện cả hai tên vẫn `NXDOMAIN` trên nameserver authoritative.
-2. Sau khi hai hostname resolve về Cloudflare proxy, chạy lại bước Nginx staging và smoke HTTPS. Không dùng IP trực tiếp để thay DNS.
-3. Tạo tài khoản kiểm thử staging chỉ khi Owner cho phép, để xác minh cookie, ticket, logout và cách ly khách hàng.
-4. Quyết định payment staging riêng nếu cần health `healthy`. Không dùng secret production.
+1. Tạo tài khoản kiểm thử staging chỉ khi Owner cho phép, để xác minh cookie, ticket, logout và cách ly khách hàng.
+2. Quyết định payment staging riêng nếu cần health `healthy`. Không dùng secret production.
+3. Không đổi `vps.keyon.vn`. Portal staging là `vps-staging.keyon.vn`.
 
 ## Các bước chưa hoàn thành
 
-- DNS staging
-- Nginx staging và reload
-- HTTPS public
 - Smoke session, cookie, ticket, logout, cách ly khách hàng: `NOT_VERIFIED`
 - Health staging `healthy` khi chưa có payment provider hợp lệ cho `NODE_ENV=production`
-- Verdict `STAGING_DEPLOYED`
