@@ -49,6 +49,7 @@ export function PortalFamilyBoard({
                 <td className="py-3 pr-3">
                   <p className={TABLE_CELL_CLASS}>{machine.name}</p>
                   <p className={CARD_META_CLASS}>{machine.plan}</p>
+                  <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
                   <p className={CARD_META_CLASS}>{machine.datacenterLabel}</p>
                 </td>
                 <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.spec}</td>

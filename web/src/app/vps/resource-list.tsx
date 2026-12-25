@@ -51,7 +51,9 @@ export function PortalResourceList({
                 <tr key={machine.id} className="border-b border-border/70">
                   <td className="py-3 pr-3">
                     <p className={TABLE_CELL_CLASS}>{machine.name}</p>
-                    <p className={CARD_META_CLASS}>{machine.osImage || machine.plan}</p>
+                    <p className={CARD_META_CLASS}>{machine.plan}</p>
+                    <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
+                    <p className={CARD_META_CLASS}>{machine.osImage}</p>
                     <p className={CARD_META_CLASS}>{machine.datacenterLabel}</p>
                   </td>
                   <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>

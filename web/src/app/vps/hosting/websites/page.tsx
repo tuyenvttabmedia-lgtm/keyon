@@ -35,7 +35,11 @@ export default async function VpsHostingWebsitesPage({
       {recorded.length === 0 ? (
         <PortalEmptyPanel
           title="Chưa có website Hosting"
-          body="Khi đơn Hosting đã thanh toán được ghi nhận, website sẽ hiện tại đây."
+          body={
+            hosting.length > 0
+              ? "Website hiện khi đơn Hosting đã thanh toán. Đơn chờ thanh toán nằm ở danh sách Hosting."
+              : "Khi đơn Hosting đã thanh toán được ghi nhận, website sẽ hiện tại đây."
+          }
           links={[
             { href: "/hosting", label: "Về danh sách Hosting" },
             { href: "/hosting/new", label: "Tạo Hosting mới" },

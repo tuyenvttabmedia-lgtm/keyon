@@ -63,12 +63,16 @@ export function ServersBoard({
   storefront,
   initialQuery,
   initialView = "all",
+  listCapped = false,
+  pendingCapped = false,
 }: {
   machines: PortalMachineRow[];
-  pendingOrders?: { id: string; code: string; statusLabel: string; paid: boolean }[];
+  pendingOrders?: { id: string; code: string; statusLabel: string; paid: boolean; plan?: string; sku?: string }[];
   storefront: string;
   initialQuery: string;
   initialView?: "all" | "active" | "expiring";
+  listCapped?: boolean;
+  pendingCapped?: boolean;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
@@ -201,7 +205,7 @@ export function ServersBoard({
           value={counts.all}
         />
         <Kpi icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang chạy" value={counts.running} />
-        <Kpi icon={Pause} tone="bg-amber-50 text-amber-700" label="Đã tắt" value={counts.stopped} />
+        <Kpi icon={Pause} tone="bg-amber-50 text-amber-700" label="Đã dừng" value={counts.stopped} />
         <Kpi
           icon={CalendarClock}
           tone="bg-violet-50 text-violet-700"
@@ -218,7 +222,9 @@ export function ServersBoard({
               <li key={order.id} className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className={CARD_TITLE_CLASS}>{order.code}</p>
-                  <p className={CARD_META_CLASS}>{order.statusLabel}</p>
+                  <p className={CARD_META_CLASS}>
+                    {[order.plan, order.sku ? `Mã gói ${order.sku}` : "", order.statusLabel].filter(Boolean).join(" · ")}
+                  </p>
                 </div>
                 <a
                   href={order.paid ? `${storefront}/account/orders/${order.id}` : `${storefront}/checkout/${order.id}`}
@@ -229,6 +235,7 @@ export function ServersBoard({
               </li>
             ))}
           </ul>
+          {pendingCapped ? <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các đơn VPS mới nhất.</p> : null}
         </section>
       ) : null}
 
@@ -238,7 +245,7 @@ export function ServersBoard({
             [
               ["all", "Tất cả VPS"],
               ["running", "Đang chạy"],
-              ["stopped", "Đã tắt"],
+              ["stopped", "Đã dừng"],
               ["processing", "Đang xử lý"],
               ["cancelled", "Đã hủy"],
             ] as const
@@ -313,7 +320,7 @@ export function ServersBoard({
           >
             <option value="all">Tất cả trạng thái</option>
             <option value="running">Đang chạy</option>
-            <option value="stopped">Đã tắt</option>
+            <option value="stopped">Đã dừng</option>
             <option value="processing">Đang xử lý</option>
             <option value="cancelled">Đã hủy</option>
           </select>
@@ -554,6 +561,7 @@ export function ServersBoard({
             </select>
           </div>
         </div>
+        {listCapped ? <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các máy VPS mới nhất.</p> : null}
         {error ? <p className={`mt-3 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
       </section>
     </div>

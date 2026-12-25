@@ -73,7 +73,12 @@ export default async function VpsPortalDetailPage({
         tenantRef={service.tenantRef}
         resources={service.resources}
         usageRecords={service.usageRecords}
-        operations={operations}
+        operations={operations.map((row) => ({
+          id: row.id,
+          type: row.type,
+          status: row.status,
+          safeErrorMessage: row.safeErrorMessage,
+        }))}
       />
     );
   }
@@ -89,7 +94,7 @@ export default async function VpsPortalDetailPage({
   const backupFee = await readCloudBackupFee(service.sku);
   const snapshotHistory = operations
     .filter((row) => row.type === "SNAPSHOT_CREATE" || row.type === "SNAPSHOT_REVERT" || row.type === "SNAPSHOT_DELETE")
-    .map((row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)}`);
+    .map((row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)} · ${row.createdAt.toLocaleString("vi-VN")}`);
   const renewPlans = await loadPortalBuyPlans();
   const renewPrices = Object.fromEntries(
     renewPlans
@@ -214,7 +219,15 @@ export default async function VpsPortalDetailPage({
             <dd className={FIELD_VALUE_CLASS}>
               {latestRenewal ? (
                 <>
-                  Đơn{" "}
+                  Đơn gốc{" "}
+                  <a
+                    href={orderPaid ? `${storefront}/account/orders/${service.order.id}` : `${storefront}/checkout/${service.order.id}`}
+                    className={LINK_ACCENT_CLASS}
+                  >
+                    {service.order.code}
+                  </a>
+                  {` · ${cloudOrderPaymentLabel(service.order.status, service.order.paidAt)}. `}
+                  Đơn gia hạn{" "}
                   <a
                     href={
                       latestRenewal.orderItem.order.payments[0]?.status === "SUCCEEDED" || latestRenewal.orderItem.order.paidAt
@@ -230,7 +243,16 @@ export default async function VpsPortalDetailPage({
                     : cloudOrderPaymentLabel(latestRenewal.orderItem.order.status, latestRenewal.orderItem.order.paidAt)}
                 </>
               ) : (
-                cloudOrderPaymentLabel(service.order.status, service.order.paidAt)
+                <>
+                  Đơn{" "}
+                  <a
+                    href={orderPaid ? `${storefront}/account/orders/${service.order.id}` : `${storefront}/checkout/${service.order.id}`}
+                    className={LINK_ACCENT_CLASS}
+                  >
+                    {service.order.code}
+                  </a>{" "}
+                  {cloudOrderPaymentLabel(service.order.status, service.order.paidAt)}
+                </>
               )}
             </dd>
           </div>
@@ -345,12 +367,18 @@ export default async function VpsPortalDetailPage({
         restorePoints={recovery?.restorePoints ?? []}
         backupRetention={recovery?.backupRetention ?? null}
         backupFeeNote={
-          backupFee.status === "RECORDED"
-            ? "Phí sao lưu đã có số liệu xác minh."
+          backupFee.status === "RECORDED" && backupFee.amountCents != null
+            ? `Phí sao lưu đã ghi nhận: ${(backupFee.amountCents / 100).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${backupFee.currency || ""}`.trim()
             : "Phí sao lưu chưa có số liệu xác minh."
         }
         snapshotHistory={snapshotHistory}
       />
+      <p className={CARD_META_CLASS}>
+        Cần hỗ trợ máy này?{" "}
+        <Link href="/support" className={LINK_ACCENT_CLASS}>
+          Gửi yêu cầu hỗ trợ
+        </Link>
+      </p>
     </div>
   );
 }

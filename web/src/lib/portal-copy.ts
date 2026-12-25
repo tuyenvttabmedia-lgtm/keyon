@@ -52,6 +52,8 @@ export const PORTAL_CLOUD_ORDER_TAKE = 120;
 export const PORTAL_TICKET_TAKE = 80;
 export const PORTAL_NOTIFICATION_TAKE = 80;
 export const PORTAL_ACTIVITY_TAKE = 80;
+export const PORTAL_SERVICE_TAKE = 120;
+export const PORTAL_PENDING_TAKE = 40;
 
 export function portalListCapped(count: number, take: number) {
   return count >= take;

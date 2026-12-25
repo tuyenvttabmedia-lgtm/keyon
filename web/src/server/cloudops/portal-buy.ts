@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { CLOUDOPS_PILOT_SKUS } from "@/lib/cloudops-pilot";
 import { cloudTermLabel } from "@/storefront/lib/cloud-pdp";
-import { cloudServiceSpecs } from "@/server/cloudops/portal-view";
+import { cloudServiceSpecs, portalPlanLabel } from "@/server/cloudops/portal-view";
 
 export async function loadPortalBuyPlans() {
   const variants = await prisma.productVariant.findMany({
@@ -23,7 +23,7 @@ export async function loadPortalBuyPlans() {
     return {
       variantId: variant.id,
       sku: variant.sku,
-      name: variant.product.name,
+      name: portalPlanLabel(variant.product.name, variant.name),
       termLabel: cloudTermLabel(variant.licenseTerm) || variant.licenseTerm || "Theo gói",
       priceVnd: variant.priceVnd,
       fit: variant.planFit?.trim() || "",

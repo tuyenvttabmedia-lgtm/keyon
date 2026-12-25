@@ -1,6 +1,6 @@
 import { Bell, Headphones, KeyRound, Shield } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
-import { countPortalUnreadNotifications, loadPortalTickets } from "@/server/cloudops/portal-account";
+import { countPortalOpenTickets, countPortalUnreadNotifications } from "@/server/cloudops/portal-account";
 import { CARD_TITLE_CLASS, FIELD_VALUE_CLASS, FORM_LABEL_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
@@ -10,9 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function VpsAccountPage() {
   const { session, storefront } = await requirePortalPage();
   const displayName = session.name?.trim() || session.email;
-  const actor = { id: session.id, email: session.email };
-  const [tickets, unread] = await Promise.all([loadPortalTickets(actor), countPortalUnreadNotifications(session.id)]);
-  const openTickets = tickets.filter((row) => row.status === "OPEN" || row.status === "IN_PROGRESS").length;
+  const [openTickets, unread] = await Promise.all([countPortalOpenTickets(session.id), countPortalUnreadNotifications(session.id)]);
   return (
     <div className="space-y-5">
       <PortalPageHeader

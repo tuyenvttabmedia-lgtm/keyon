@@ -81,7 +81,7 @@ export function cloudUsageMeterLabel(meter: string) {
 
 export function cloudDedicatedStatusLabel(value: string | null | undefined) {
   const raw = (value ?? "").trim();
-  if (!raw) return "Chưa có dữ liệu xác minh";
+  if (!raw) return "Chưa có trên dịch vụ đã ghi nhận";
   const labels: Record<string, string> = {
     AVAILABLE: "Sẵn sàng",
     UNAVAILABLE: "Chưa sẵn sàng",

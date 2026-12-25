@@ -80,6 +80,7 @@ export default async function VpsBuyPage({
               <section key={plan.sku} className={CARD_PORTAL}>
                 <h3 className={CARD_TITLE_CLASS}>{plan.name}</h3>
                 <p className={`mt-1 ${CARD_META_CLASS}`}>{plan.termLabel}</p>
+                <p className={CARD_META_CLASS}>Mã gói {plan.sku}</p>
                 {plan.spec ? <p className={`mt-2 ${CARD_META_CLASS}`}>{plan.spec}</p> : null}
                 <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{plan.priceVnd.toLocaleString("vi-VN")} ₫</p>
                 {plan.fit ? <p className={`mt-2 ${CARD_META_CLASS}`}>{plan.fit}</p> : null}

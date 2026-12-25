@@ -59,7 +59,13 @@ export default async function VpsBillingPage({
     merged.set(order.id, order);
   }
   for (const row of extra) {
-    if (merged.has(row.orderId)) continue;
+    const existing = merged.get(row.orderId);
+    if (existing) {
+      if (!existing.kind.toLowerCase().includes(row.name.toLowerCase())) {
+        existing.kind = `${existing.kind} · ${row.name}`;
+      }
+      continue;
+    }
     merged.set(row.orderId, {
       id: row.orderId,
       code: row.orderCode,

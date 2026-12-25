@@ -20,6 +20,8 @@ import {
   TABLE_HEADER_CLASS,
 } from "@/storefront/typography";
 import { CARD_PORTAL, CTA_PRIMARY_EFFECT, ELEVATION_NONE } from "@/storefront/effects";
+import { portalPlanLabel } from "@/server/cloudops/portal-view";
+import { PORTAL_PENDING_TAKE, PORTAL_SERVICE_TAKE, portalListCapped } from "@/lib/portal-copy";
 import { VpsPowerActions } from "./[id]/power-actions";
 
 export const dynamic = "force-dynamic";
@@ -84,7 +86,11 @@ export default async function VpsPortalHomePage() {
                 <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className={CARD_TITLE_CLASS}>{item.order.code}</p>
-                    <p className={CARD_META_CLASS}>{paid ? "Đã thanh toán, đang chờ ghi nhận máy" : "Chờ thanh toán"}</p>
+                    <p className={CARD_META_CLASS}>
+                      {portalPlanLabel(item.variant.product.name, item.variant.name)} · Mã gói {item.variant.sku}
+                      {" · "}
+                      {paid ? "Đã thanh toán, đang chờ ghi nhận máy" : "Chờ thanh toán"}
+                    </p>
                   </div>
                   <a
                     href={paid ? `${storefront}/account/orders/${item.order.id}` : `${storefront}/checkout/${item.order.id}`}
@@ -96,6 +102,9 @@ export default async function VpsPortalHomePage() {
               );
             })}
           </ul>
+          {portalListCapped(pending.length, PORTAL_PENDING_TAKE) ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các đơn VPS mới nhất.</p>
+          ) : null}
         </section>
       ) : null}
 
@@ -195,6 +204,7 @@ export default async function VpsPortalHomePage() {
                       <td className="py-3 pr-3">
                         <p className={TABLE_CELL_CLASS}>{machine.name}</p>
                         <p className={CARD_META_CLASS}>{machine.plan}</p>
+                        <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
                       </td>
                       <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.spec}</td>
                       <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>
@@ -218,6 +228,9 @@ export default async function VpsPortalHomePage() {
               </table>
             </div>
           )}
+          {portalListCapped(data.services.length, PORTAL_SERVICE_TAKE) ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các dịch vụ cloud mới nhất.</p>
+          ) : null}
         </section>
 
         <section className={CARD_PORTAL}>
@@ -330,7 +343,7 @@ export default async function VpsPortalHomePage() {
 
 function stateTone(label: string) {
   if (label === "Đang chạy") return "bg-emerald-50 text-emerald-700";
-  if (label === "Đã dừng") return "bg-slate-100 text-slate-600";
+  if (label === "Đã dừng") return "bg-amber-50 text-amber-700";
   return "bg-amber-50 text-amber-700";
 }
 

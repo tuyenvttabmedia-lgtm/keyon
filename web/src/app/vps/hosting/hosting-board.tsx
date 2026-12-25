@@ -326,8 +326,8 @@ export function HostingBoard({
           <h2 className={CARD_TITLE_CLASS}>Thao tác nhanh</h2>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Quick href="/hosting/new" icon={Plus} label="Tạo Hosting mới" />
-            <Quick href="/hosting/websites" icon={HardDrive} label="Quản lý website" />
-            <Quick href="/hosting/websites" icon={Database} label="Website đã ghi nhận" />
+            <Quick href="/hosting/websites" icon={HardDrive} label="Website đã ghi nhận" />
+            <Quick href="/domains" icon={Database} label="Tên miền" />
             <Quick href={`${storefront}/services/microsoft-365-email-deployment`} icon={Mail} label="Email doanh nghiệp" external />
           </div>
         </section>

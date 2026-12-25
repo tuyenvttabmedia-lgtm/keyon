@@ -309,3 +309,9 @@ export async function countPortalUnreadNotifications(userId: string) {
     where: { userId, readAt: null },
   });
 }
+
+export async function countPortalOpenTickets(userId: string) {
+  return prisma.supportTicket.count({
+    where: { userId, status: { in: ["OPEN", "IN_PROGRESS"] } },
+  });
+}

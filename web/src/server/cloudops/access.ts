@@ -4,6 +4,7 @@ import {
   customerOrderWhere,
   type CustomerActor,
 } from "@/server/org/customer-order-access";
+import { PORTAL_PENDING_TAKE, PORTAL_SERVICE_TAKE } from "@/lib/portal-copy";
 
 export async function listCustomerCloudServices(actor: CustomerActor) {
   const orderWhere = await customerOrderWhere(actor);
@@ -33,7 +34,7 @@ export async function listCustomerCloudServices(actor: CustomerActor) {
       },
     },
     orderBy: { createdAt: "desc" },
-    take: 100,
+    take: PORTAL_SERVICE_TAKE,
   });
 }
 
@@ -105,9 +106,10 @@ export async function listCustomerPendingCloudOrders(actor: CustomerActor) {
           resources: { select: { status: true, providerState: true, ipv4: true }, take: 1 },
         },
       },
+      variant: { select: { sku: true, name: true, product: { select: { name: true } } } },
     },
     orderBy: { order: { createdAt: "desc" } },
-    take: 40,
+    take: PORTAL_PENDING_TAKE,
   });
 }
 
