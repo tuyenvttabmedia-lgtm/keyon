@@ -375,7 +375,7 @@ export function ServersBoard({
                 <Link href="/buy" className={LINK_ACCENT_CLASS}>
                   Đặt mua dịch vụ
                 </Link>
-                <Link href="/support" className={LINK_ACCENT_CLASS}>
+                <Link href="/support?topic=vps" className={LINK_ACCENT_CLASS}>
                   Hỗ trợ kỹ thuật
                 </Link>
               </div>
@@ -420,6 +420,7 @@ export function ServersBoard({
                       </Link>
                       <p className={CARD_META_CLASS}>{machine.plan}</p>
                       <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
+                      <p className={CARD_META_CLASS}>Đơn {machine.orderCode}</p>
                       <p className={CARD_META_CLASS}>{machine.osImage}</p>
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
@@ -479,6 +480,7 @@ export function ServersBoard({
                     </Link>
                     <p className={CARD_META_CLASS}>{machine.plan}</p>
                     <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
+                    <p className={CARD_META_CLASS}>Đơn {machine.orderCode}</p>
                     <p className={CARD_META_CLASS}>{machine.osImage}</p>
                   </div>
                   <span className={`inline-flex rounded-full px-2 py-1 ${stateTone(machine.stateLabel)} ${BADGE_CLASS}`}>

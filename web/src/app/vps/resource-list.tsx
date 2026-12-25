@@ -55,6 +55,7 @@ export function PortalResourceList({
                     <p className={TABLE_CELL_CLASS}>{machine.name}</p>
                     <p className={CARD_META_CLASS}>{machine.plan}</p>
                     <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
+                    <p className={CARD_META_CLASS}>Đơn {machine.orderCode}</p>
                     <p className={CARD_META_CLASS}>{machine.osImage}</p>
                     <p className={CARD_META_CLASS}>{machine.datacenterLabel}</p>
                   </td>

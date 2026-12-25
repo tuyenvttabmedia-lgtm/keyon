@@ -46,7 +46,7 @@ export default async function VpsConsolePage({
         emptyBody={vpsTotal === 0 ? "Console hiện khi tài khoản đã có VPS được ghi nhận." : "Thử lại với tên máy, IP, mã gói hoặc mã đơn khác."}
         actionLabel="Mở console"
         hash="console"
-        emptyLinks={vpsTotal === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/console", label: "Xem tất cả máy" }]}
+        emptyLinks={vpsTotal === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support?topic=vps", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/console", label: "Xem tất cả máy" }]}
         listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       />
       <PortalQuickGrid

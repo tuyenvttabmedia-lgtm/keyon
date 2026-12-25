@@ -52,6 +52,7 @@ export function PortalFamilyBoard({
                   <p className={TABLE_CELL_CLASS}>{machine.name}</p>
                   <p className={CARD_META_CLASS}>{machine.plan}</p>
                   <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
+                  <p className={CARD_META_CLASS}>Đơn {machine.orderCode}</p>
                   <p className={CARD_META_CLASS}>{machine.datacenterLabel}</p>
                 </td>
                 <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.spec}</td>
@@ -65,9 +66,14 @@ export function PortalFamilyBoard({
                   <p className={CARD_META_CLASS}>{machine.daysLeft >= 0 ? `Còn ${machine.daysLeft} ngày` : "Đã tới hạn"}</p>
                 </td>
                 <td className="py-3">
-                  <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
-                    Xem chi tiết
-                  </Link>
+                  <div className="flex flex-wrap gap-3">
+                    <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
+                      Xem chi tiết
+                    </Link>
+                    <Link href={`/${machine.id}#request`} className={LINK_ACCENT_CLASS}>
+                      Gửi yêu cầu
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}

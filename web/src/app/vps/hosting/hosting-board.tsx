@@ -114,7 +114,7 @@ export function HostingBoard({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số Hosting" value={String(counts.all)} />
         <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={String(counts.paid)} />
-        <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Tài nguyên Hosting" value="Gửi yêu cầu" />
+        <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Tài nguyên Hosting" value="Gửi yêu cầu" href="/hosting/websites#hosting-request" />
         <Kpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={String(counts.pending)} />
       </div>
 
@@ -216,7 +216,7 @@ export function HostingBoard({
                 <Link href="/hosting/new" className={LINK_ACCENT_CLASS}>
                   Tạo Hosting mới
                 </Link>
-                <Link href="/support" className={LINK_ACCENT_CLASS}>
+                <Link href="/support?topic=hosting" className={LINK_ACCENT_CLASS}>
                   Hỗ trợ kỹ thuật
                 </Link>
               </div>
@@ -246,12 +246,12 @@ export function HostingBoard({
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.plan}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
-                      <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                      <Link href={service.paid ? `/hosting/websites?order=${encodeURIComponent(service.orderId)}#hosting-request` : "/hosting/websites"} className={LINK_ACCENT_CLASS}>
                         {service.domain}
                       </Link>
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
-                      <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                      <Link href={service.paid ? `/hosting/websites?order=${encodeURIComponent(service.orderId)}#hosting-request` : "/hosting/websites"} className={LINK_ACCENT_CLASS}>
                         Gửi yêu cầu tại Website của tôi
                       </Link>
                     </td>
@@ -266,7 +266,7 @@ export function HostingBoard({
                           {service.paid ? "Xem đơn" : "Thanh toán"}
                         </a>
                         {service.paid ? (
-                          <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                          <Link href={`/hosting/websites?order=${encodeURIComponent(service.orderId)}#hosting-request`} className={LINK_ACCENT_CLASS}>
                             Yêu cầu Hosting
                           </Link>
                         ) : null}
@@ -286,7 +286,7 @@ export function HostingBoard({
                 <p className={CARD_META_CLASS}>Mã gói {service.sku}</p>
                 <p className={CARD_META_CLASS}>{service.code}</p>
                 <p className={CARD_META_CLASS}>
-                  <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                  <Link href={service.paid ? `/hosting/websites?order=${encodeURIComponent(service.orderId)}#hosting-request` : "/hosting/websites"} className={LINK_ACCENT_CLASS}>
                     {service.domain}
                   </Link>
                 </p>
@@ -300,7 +300,7 @@ export function HostingBoard({
                     {service.paid ? "Xem đơn" : "Thanh toán"}
                   </a>
                   {service.paid ? (
-                    <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                    <Link href={`/hosting/websites?order=${encodeURIComponent(service.orderId)}#hosting-request`} className={LINK_ACCENT_CLASS}>
                       Yêu cầu Hosting
                     </Link>
                   ) : null}
@@ -385,7 +385,7 @@ export function HostingBoard({
             </Link>
           ) : (
             <Link
-              href="/support"
+              href="/support?topic=hosting"
               className={`mt-4 inline-flex h-10 items-center rounded-xl bg-white px-3 text-navy ${CTA_COMPACT_CLASS}`}
             >
               Liên hệ hỗ trợ
@@ -402,25 +402,33 @@ function Kpi({
   tone,
   label,
   value,
+  href,
 }: {
   icon: typeof Server;
   tone: string;
   label: string;
   value: string;
+  href?: string;
 }) {
-  return (
-    <section className={CARD_PORTAL}>
-      <div className="flex items-center gap-3">
-        <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
-          <Icon className="h-5 w-5" aria-hidden />
-        </span>
-        <div>
-          <p className={CARD_META_CLASS}>{label}</p>
-          <p className={`mt-1 ${/^\d/.test(value) ? STAT_VALUE_CLASS : CARD_TITLE_CLASS}`}>{value}</p>
-        </div>
+  const body = (
+    <div className="flex items-center gap-3">
+      <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <div>
+        <p className={CARD_META_CLASS}>{label}</p>
+        <p className={`mt-1 ${/^\d/.test(value) ? STAT_VALUE_CLASS : CARD_TITLE_CLASS}`}>{value}</p>
       </div>
-    </section>
+    </div>
   );
+  if (href) {
+    return (
+      <Link href={href} className={`${CARD_PORTAL} block`}>
+        {body}
+      </Link>
+    );
+  }
+  return <section className={CARD_PORTAL}>{body}</section>;
 }
 
 function Quick({

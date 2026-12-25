@@ -17,17 +17,20 @@ export function PortalServiceRequest({
   orders,
   fields,
   submitLabel,
+  initialOrderId = "",
 }: {
   subjectPrefix: string;
   defaultSubject: string;
   orders: { id: string; label: string }[];
   fields: { name: string; label: string; placeholder?: string; required?: boolean; multiline?: boolean; defaultValue?: string }[];
   submitLabel: string;
+  initialOrderId?: string;
 }) {
   const router = useRouter();
   const initialValues = Object.fromEntries(fields.filter((field) => field.defaultValue).map((field) => [field.name, field.defaultValue ?? ""]));
+  const preferredOrderId = orders.some((order) => order.id === initialOrderId) ? initialOrderId : (orders[0]?.id ?? "");
   const [values, setValues] = useState<Record<string, string>>(initialValues);
-  const [orderId, setOrderId] = useState(orders[0]?.id ?? "");
+  const [orderId, setOrderId] = useState(preferredOrderId);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
@@ -67,6 +70,7 @@ export function PortalServiceRequest({
         return;
       }
       setValues(initialValues);
+      setOrderId(preferredOrderId);
       setDone(true);
       router.refresh();
     } catch {

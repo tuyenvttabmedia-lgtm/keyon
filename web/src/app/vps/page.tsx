@@ -32,7 +32,7 @@ import {
 } from "@/storefront/typography";
 import { CARD_PORTAL, CTA_PRIMARY_EFFECT, ELEVATION_NONE } from "@/storefront/effects";
 import { portalPlanLabel } from "@/server/cloudops/portal-view";
-import { PORTAL_PENDING_TAKE, PORTAL_PURCHASE_TAKE, PORTAL_SERVICE_TAKE, portalListCapped } from "@/lib/portal-copy";
+import { PORTAL_PENDING_TAKE, PORTAL_PURCHASE_TAKE, PORTAL_SERVICE_TAKE, portalListCapped, portalTicketSupportHref } from "@/lib/portal-copy";
 import { VpsPowerActions } from "./[id]/power-actions";
 
 export const dynamic = "force-dynamic";
@@ -251,6 +251,7 @@ export default async function VpsPortalHomePage() {
                         <p className={TABLE_CELL_CLASS}>{machine.name}</p>
                         <p className={CARD_META_CLASS}>{machine.plan}</p>
                         <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
+                        <p className={CARD_META_CLASS}>Đơn {machine.orderCode}</p>
                       </td>
                       <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.spec}</td>
                       <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>
@@ -398,7 +399,7 @@ export default async function VpsPortalHomePage() {
               <ul className="mt-3 space-y-3">
                 {ticketPreview.map((ticket) => (
                   <li key={ticket.id}>
-                    <Link href="/support" className={BODY_CLASS}>
+                    <Link href={portalTicketSupportHref(ticket.orderId)} className={BODY_CLASS}>
                       {ticket.subject}
                     </Link>
                     <p className={CARD_META_CLASS}>

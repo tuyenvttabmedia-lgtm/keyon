@@ -7,7 +7,7 @@ import { PortalFamilyBoard } from "../family-board";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 import { CARD_META_CLASS, CARD_TITLE_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
-import { PORTAL_SERVICE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_SERVICE_TAKE, portalListCapped, portalQueryMatch, portalSafeOrderId } from "@/lib/portal-copy";
 import { PortalServiceRequest } from "../service-request";
 import { PortalRequestHistory } from "../request-history";
 
@@ -16,10 +16,12 @@ export const dynamic = "force-dynamic";
 export default async function VpsDedicatedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; order?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const query = ((await searchParams).q ?? "").trim();
+  const params = await searchParams;
+  const query = (params.q ?? "").trim();
+  const requestedOrder = portalSafeOrderId(params.order);
   const actor = { id: session.id, email: session.email };
   const [data, dedicatedTotal, dedicatedActive, dedicatedExpiring, tickets, ticketTotal] = await Promise.all([
     loadPortalDashboard(actor),
@@ -38,6 +40,8 @@ export default async function VpsDedicatedPage({
     label: `${machine.orderCode} · ${machine.plan} · Mã gói ${machine.sku}`,
   }));
   const visibleTickets = tickets.filter((ticket) => portalQueryMatch(query, ticket.subject, ticket.body, ticket.statusLabel));
+  const initialOrderId = orders.some((order) => order.id === requestedOrder) ? requestedOrder : "";
+  const selectedOrder = orders.find((order) => order.id === initialOrderId);
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -59,18 +63,21 @@ export default async function VpsDedicatedPage({
             ? "Khi máy Dedicated Server được ghi nhận, danh sách sẽ hiện tại đây. Gửi yêu cầu nếu cần đặt máy hoặc hỗ trợ cấu hình."
             : "Thử lại với tên máy, mã gói hoặc mã đơn khác."
         }
-        supportHref="/support"
+        supportHref="/support?topic=dedicated"
         listHref={dedicatedTotal === 0 ? undefined : "/dedicated"}
         listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       />
-      <section className={CARD_PORTAL}>
+      <section id="dedicated-request" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Yêu cầu Dedicated Server</h2>
         <p className={`mt-2 ${CARD_META_CLASS}`}>Ghi tên máy, IP và việc cần KEYON xử lý. KEYON phản hồi trong giờ làm việc.</p>
+        {selectedOrder ? <p className={`mt-2 ${CARD_META_CLASS}`}>Đang gắn yêu cầu với {selectedOrder.label}.</p> : null}
         <PortalServiceRequest
+          key={initialOrderId || "dedicated-request"}
           subjectPrefix="[Dedicated]"
           defaultSubject="Yêu cầu Dedicated Server"
           submitLabel="Gửi yêu cầu Dedicated"
           orders={orders}
+          initialOrderId={initialOrderId}
           fields={[
             { name: "machine", label: "Máy hoặc IP", placeholder: "Tên máy hoặc IPv4", required: dedicatedTotal > 0 },
             { name: "action", label: "Việc cần làm", placeholder: "Khởi động lại, mạng, cài đặt hoặc hỗ trợ phần cứng", required: true },

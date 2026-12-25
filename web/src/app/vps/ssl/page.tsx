@@ -3,21 +3,24 @@ import { requirePortalPage } from "../portal-gate";
 import { countPortalSslPurchases, countPortalTicketsByPrefix, loadPortalCatalogOffers, loadPortalSslPurchases, loadPortalTicketsByPrefix } from "@/server/cloudops/portal-account";
 import { PortalRequestHistory } from "../request-history";
 import { PortalServiceRequest } from "../service-request";
+import Link from "next/link";
 import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
 import { Globe, Headphones } from "lucide-react";
-import { PORTAL_PURCHASE_TAKE, portalListCapped, portalProductHref, portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_PURCHASE_TAKE, portalListCapped, portalProductHref, portalQueryMatch, portalSafeOrderId } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
 export default async function VpsSslPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; order?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const query = ((await searchParams).q ?? "").trim();
+  const params = await searchParams;
+  const query = (params.q ?? "").trim();
+  const requestedOrder = portalSafeOrderId(params.order);
   const actor = { id: session.id, email: session.email };
   const [allPurchases, offers, sslTotal, paid, pending, sslTickets, sslTicketTotal] = await Promise.all([
     loadPortalSslPurchases(actor),
@@ -35,6 +38,8 @@ export default async function VpsSslPage({
     label: `${row.orderCode} · ${row.plan} · Mã gói ${row.sku}`,
   }));
   const visibleTickets = sslTickets.filter((ticket) => portalQueryMatch(query, ticket.subject, ticket.body, ticket.statusLabel));
+  const initialOrderId = orders.some((order) => order.id === requestedOrder) ? requestedOrder : "";
+  const selectedOrder = orders.find((order) => order.id === initialOrderId);
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -54,7 +59,7 @@ export default async function VpsSslPage({
           body="Đơn SSL sẽ hiện tại đây sau khi bạn đặt trên KEYON. Sau khi thanh toán, gửi yêu cầu cài đặt chứng chỉ trên trang này."
           links={[
             { href: "/buy", label: "Đặt mua dịch vụ" },
-            { href: "/support", label: "Hỗ trợ kỹ thuật" },
+            { href: "/support?topic=ssl", label: "Hỗ trợ kỹ thuật" },
             { href: "/domains", label: "Xem tên miền" },
           ]}
         />
@@ -87,12 +92,19 @@ export default async function VpsSslPage({
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.statusLabel}</td>
                     <td className={`py-3 pr-3 ${INLINE_PRICE_CLASS}`}>{row.lineVnd.toLocaleString("vi-VN")} ₫</td>
                     <td className="py-3">
-                      <a
-                        href={row.paid ? `${storefront}/account/orders/${row.orderId}` : `${storefront}/checkout/${row.orderId}`}
-                        className={LINK_ACCENT_CLASS}
-                      >
-                        {row.paid ? "Xem đơn" : "Thanh toán"}
-                      </a>
+                      <div className="flex flex-wrap gap-3">
+                        <a
+                          href={row.paid ? `${storefront}/account/orders/${row.orderId}` : `${storefront}/checkout/${row.orderId}`}
+                          className={LINK_ACCENT_CLASS}
+                        >
+                          {row.paid ? "Xem đơn" : "Thanh toán"}
+                        </a>
+                        {row.paid ? (
+                          <Link href={`/ssl?order=${encodeURIComponent(row.orderId)}#ssl-request`} className={LINK_ACCENT_CLASS}>
+                            Yêu cầu SSL
+                          </Link>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -123,14 +135,17 @@ export default async function VpsSslPage({
       ) : query && offers.length > 0 ? (
         <PortalEmptyPanel title="Không có chứng chỉ SSL khớp từ khóa" body="Thử lại với tên gói hoặc mã gói khác." links={[{ href: "/ssl", label: "Xem tất cả đơn SSL" }]} />
       ) : null}
-      <section className={CARD_PORTAL}>
+      <section id="ssl-request" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Yêu cầu chứng chỉ SSL</h2>
         <p className={`mt-2 ${CARD_META_CLASS}`}>Ghi tên miền và việc cần làm. KEYON cài đặt hoặc gia hạn chứng chỉ sau khi đối chiếu đơn đã thanh toán.</p>
+        {selectedOrder ? <p className={`mt-2 ${CARD_META_CLASS}`}>Đang gắn yêu cầu với {selectedOrder.label}.</p> : null}
         <PortalServiceRequest
+          key={initialOrderId || "ssl-request"}
           subjectPrefix="[SSL]"
           defaultSubject="Yêu cầu chứng chỉ SSL"
           submitLabel="Gửi yêu cầu SSL"
           orders={orders}
+          initialOrderId={initialOrderId}
           fields={[
             { name: "domain", label: "Tên miền", placeholder: "tenmien.vn", required: true },
             { name: "action", label: "Việc cần làm", placeholder: "Cài đặt, cấp lại hoặc gia hạn", required: true },
@@ -142,7 +157,7 @@ export default async function VpsSslPage({
         <PortalEmptyPanel
           title="Chưa có yêu cầu SSL"
           body="Yêu cầu cài đặt, cấp lại hoặc gia hạn chứng chỉ sẽ hiện tại đây cùng trạng thái xử lý."
-          links={[{ href: "/support", label: "Hỗ trợ kỹ thuật" }]}
+          links={[{ href: "/support?topic=ssl", label: "Hỗ trợ kỹ thuật" }]}
         />
       ) : visibleTickets.length === 0 ? (
         <PortalEmptyPanel
@@ -167,7 +182,7 @@ export default async function VpsSslPage({
         items={[
           { href: "/domains", label: "Tên miền", icon: Globe },
           { href: "/dns", label: "Quản lý DNS", icon: Globe },
-          { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Headphones },
+          { href: "/support?topic=ssl", label: "Hỗ trợ kỹ thuật", icon: Headphones },
         ]}
       />
     </div>

@@ -81,6 +81,32 @@ export function portalSafeOrderId(value: string | null | undefined) {
   return /^[a-z0-9_-]{8,64}$/i.test(raw) ? raw : "";
 }
 
+export function portalSupportPrefix(topic: string | null | undefined) {
+  if (topic === "dns") return "[DNS]";
+  if (topic === "ssl") return "[SSL]";
+  if (topic === "hosting") return "[Hosting]";
+  if (topic === "dedicated") return "[Dedicated]";
+  if (topic === "public-cloud") return "[Public Cloud]";
+  if (topic === "vps" || topic === "reinstall") return "[VPS]";
+  return "";
+}
+
+export function portalTicketServiceHref(subject: string | null | undefined) {
+  const value = (subject ?? "").trim();
+  if (value.startsWith("[DNS]")) return "/dns";
+  if (value.startsWith("[SSL]")) return "/ssl";
+  if (value.startsWith("[Hosting]")) return "/hosting/websites";
+  if (value.startsWith("[Dedicated]")) return "/dedicated";
+  if (value.startsWith("[Public Cloud]")) return "/public-cloud";
+  if (value.startsWith("[VPS]")) return "/servers";
+  return "/support";
+}
+
+export function portalTicketSupportHref(orderId: string | null | undefined) {
+  const order = portalSafeOrderId(orderId);
+  return order ? `/support?order=${encodeURIComponent(order)}` : "/support";
+}
+
 export function portalListHref(
   path: string,
   opts?: { view?: string | null; q?: string | null; topic?: string | null; order?: string | null },
@@ -109,6 +135,10 @@ export function portalNotificationTarget(href: string | null | undefined, storef
     } catch {
       return { href: "/support", external: false };
     }
+  }
+  if (value.startsWith("/account/orders/")) {
+    const orderId = portalSafeOrderId(value.slice("/account/orders/".length).split(/[/?#]/)[0]);
+    return { href: orderId ? `/billing?order=${encodeURIComponent(orderId)}` : "/billing", external: false };
   }
   if (value.startsWith("/account/orders")) return { href: "/billing", external: false };
   if (value.startsWith("/account/notifications")) return { href: "/notifications", external: false };

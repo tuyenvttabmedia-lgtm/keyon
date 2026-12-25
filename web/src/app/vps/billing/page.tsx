@@ -10,7 +10,7 @@ import {
   sumPortalPaidBilling,
 } from "@/server/cloudops/portal-account";
 import { cloudOrderPaymentLabel } from "@/lib/cloudops-labels";
-import { PORTAL_CLOUD_ORDER_TAKE, PORTAL_PURCHASE_TAKE, portalListCapped } from "@/lib/portal-copy";
+import { PORTAL_CLOUD_ORDER_TAKE, PORTAL_PURCHASE_TAKE, portalListCapped, portalSafeOrderId } from "@/lib/portal-copy";
 import {
   CARD_META_CLASS,
   EMPTY_BODY_CLASS,
@@ -30,11 +30,12 @@ export const dynamic = "force-dynamic";
 export default async function VpsBillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; view?: string }>;
+  searchParams: Promise<{ q?: string; view?: string; order?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const { q, view } = await searchParams;
+  const { q, view, order } = await searchParams;
   const query = (q ?? "").trim().toLowerCase();
+  const requestedOrder = portalSafeOrderId(order);
   const actor = { id: session.id, email: session.email };
   const [cloudOrders, hosting, domains, ssl, orderTotal, paid, unpaid, paidTotal] = await Promise.all([
     loadPortalCloudOrders(actor),
@@ -88,15 +89,17 @@ export default async function VpsBillingPage({
   const allOrders = [...merged.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const viewed =
     view === "paid" ? allOrders.filter((order) => order.paid) : view === "unpaid" ? allOrders.filter((order) => !order.paid) : allOrders;
-  const orders = viewed.filter((order) => {
+  const scoped = requestedOrder ? viewed.filter((row) => row.id === requestedOrder) : viewed;
+  const orders = scoped.filter((row) => {
     if (!query) return true;
-    const payment = cloudOrderPaymentLabel(order.status, order.paid ? order.paidAt : null).toLowerCase();
-    return order.code.toLowerCase().includes(query) || order.kind.toLowerCase().includes(query) || payment.includes(query);
+    const payment = cloudOrderPaymentLabel(row.status, row.paid ? row.paidAt : null).toLowerCase();
+    return row.code.toLowerCase().includes(query) || row.kind.toLowerCase().includes(query) || payment.includes(query);
   });
   const tabHref = (next?: "paid" | "unpaid") => {
     const params = new URLSearchParams();
     if (next) params.set("view", next);
     if (query) params.set("q", q?.trim() ?? "");
+    if (requestedOrder) params.set("order", requestedOrder);
     const suffix = params.toString();
     return suffix ? `/billing?${suffix}` : "/billing";
   };
@@ -114,6 +117,14 @@ export default async function VpsBillingPage({
         <PortalKpi icon={CreditCard} tone="bg-amber-50 text-amber-700" label="Chưa thanh toán" value={unpaid} />
         <PortalKpi icon={Wallet} tone="bg-violet-50 text-violet-700" label="Giá trị đã thanh toán" value={`${paidTotal.toLocaleString("vi-VN")} ₫`} />
       </div>
+      {requestedOrder ? (
+        <p className={CARD_META_CLASS}>
+          Đang xem đơn đã chọn.{" "}
+          <Link href="/billing" className={LINK_ACCENT_CLASS}>
+            Xem tất cả đơn
+          </Link>
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-3">
         <Link href={tabHref()} className={view !== "paid" && view !== "unpaid" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
           Tất cả
@@ -141,8 +152,10 @@ export default async function VpsBillingPage({
           </>
         ) : orders.length === 0 ? (
           <>
-            <p className={EMPTY_TITLE_CLASS}>Không có đơn khớp bộ lọc</p>
-            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thử lại với mã đơn, tên dịch vụ, mã gói hoặc nhóm thanh toán khác.</p>
+            <p className={EMPTY_TITLE_CLASS}>{requestedOrder && !query ? "Không tìm thấy đơn đã chọn" : "Không có đơn khớp bộ lọc"}</p>
+            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>
+              {requestedOrder && !query ? "Đơn đã chọn sẽ hiện tại đây nếu thuộc tài khoản đang đăng nhập." : "Thử lại với mã đơn, tên dịch vụ, mã gói hoặc nhóm thanh toán khác."}
+            </p>
             <Link href="/billing" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
               Xem tất cả đơn
             </Link>

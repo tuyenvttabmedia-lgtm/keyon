@@ -416,6 +416,21 @@ export async function loadPortalTickets(actor: CustomerActor) {
   return rows.map(mapPortalTicket);
 }
 
+export async function loadPortalRelatedTickets(
+  actor: CustomerActor,
+  opts: { orderId: string; prefix: string },
+) {
+  const rows = await prisma.supportTicket.findMany({
+    where: {
+      userId: actor.id,
+      OR: [{ orderId: opts.orderId }, { subject: { startsWith: opts.prefix } }],
+    },
+    orderBy: { createdAt: "desc" },
+    take: PORTAL_TICKET_TAKE,
+  });
+  return rows.map(mapPortalTicket);
+}
+
 export async function loadPortalNotifications(actor: CustomerActor) {
   const rows = await prisma.userNotification.findMany({
     where: { userId: actor.id },

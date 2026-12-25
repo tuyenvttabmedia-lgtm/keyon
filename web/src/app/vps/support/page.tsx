@@ -10,7 +10,7 @@ import {
   countPortalTickets,
   loadPortalTickets,
 } from "@/server/cloudops/portal-account";
-import { PORTAL_TICKET_TAKE, portalListCapped, portalListHref, portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_TICKET_TAKE, portalListCapped, portalListHref, portalQueryMatch, portalSafeOrderId, portalSupportPrefix, portalTicketServiceHref } from "@/lib/portal-copy";
 import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
@@ -27,7 +27,7 @@ export default async function VpsSupportPage({
   const params = await searchParams;
   const query = (params.q ?? "").trim();
   const topic = (params.topic ?? "").trim();
-  const requestedOrder = (params.order ?? "").trim();
+  const requestedOrder = portalSafeOrderId(params.order);
   const view = (params.view ?? "").trim();
   const actor = { id: session.id, email: session.email };
   const [allTickets, ticketTotal, openTickets, cloudOrders, hosting, domains, ssl] = await Promise.all([
@@ -73,8 +73,14 @@ export default async function VpsSupportPage({
                   ? "Yêu cầu Public Cloud"
                   : "";
   const initialOrderId = requestedOrder && orderChoices.has(requestedOrder) ? requestedOrder : "";
-  const viewedTickets = view === "open" ? allTickets.filter((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS") : allTickets;
-  const tickets = viewedTickets.filter((ticket) =>
+  const viewedTickets =
+    view === "open"
+      ? allTickets.filter((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS")
+      : view === "done"
+        ? allTickets.filter((ticket) => ticket.status === "RESOLVED" || ticket.status === "CLOSED")
+        : allTickets;
+  const orderTickets = requestedOrder ? viewedTickets.filter((ticket) => ticket.orderId === requestedOrder) : viewedTickets;
+  const tickets = orderTickets.filter((ticket) =>
     portalQueryMatch(
       query,
       ticket.subject,
@@ -84,6 +90,7 @@ export default async function VpsSupportPage({
       ticket.orderId ? orderChoices.get(ticket.orderId)?.label : "",
     ),
   );
+  const subjectPrefix = portalSupportPrefix(topic);
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -100,25 +107,51 @@ export default async function VpsSupportPage({
         <h2 className={CARD_TITLE_CLASS}>Tạo yêu cầu</h2>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Mô tả máy chủ, tên miền hoặc lỗi đang gặp. Ghi mã đơn nếu yêu cầu liên quan đến thanh toán.</p>
         <PortalSupportForm
+          key={`${topic}:${initialOrderId}`}
           orders={[...orderChoices.entries()].map(([id, order]) => ({ id, code: order.code, label: order.label }))}
-          initialSubject={topicSubject}
+          initialSubject={topicSubject ? (subjectPrefix ? `${subjectPrefix} ${topicSubject}` : topicSubject) : ""}
           initialOrderId={initialOrderId}
+          subjectPrefix={subjectPrefix}
         />
+        {requestedOrder && orderChoices.get(requestedOrder) ? (
+          <p className={`mt-3 ${CARD_META_CLASS}`}>Đang xem yêu cầu gắn với đơn {orderChoices.get(requestedOrder)?.code}.</p>
+        ) : requestedOrder ? (
+          <p className={`mt-3 ${CARD_META_CLASS}`}>Đang xem yêu cầu gắn với đơn đã chọn.</p>
+        ) : null}
       </section>
       <div className="flex flex-wrap gap-3">
-        <Link href={portalListHref("/support", { q: query, topic, order: requestedOrder })} className={view !== "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+        <Link href={portalListHref("/support", { q: query, topic, order: requestedOrder })} className={view !== "open" && view !== "done" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
           Tất cả
         </Link>
         <Link href={portalListHref("/support", { view: "open", q: query, topic, order: requestedOrder })} className={view === "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
           Đang mở
+        </Link>
+        <Link href={portalListHref("/support", { view: "done", q: query, topic, order: requestedOrder })} className={view === "done" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+          Đã xử lý
         </Link>
       </div>
       {ticketTotal === 0 ? (
         <PortalEmptyPanel title="Chưa có yêu cầu hỗ trợ" body="Yêu cầu đã gửi sẽ hiện tại đây cùng trạng thái xử lý." />
       ) : tickets.length === 0 ? (
         <PortalEmptyPanel
-          title={view === "open" && !query ? "Không có yêu cầu đang mở" : "Không có yêu cầu khớp từ khóa"}
-          body={view === "open" && !query ? "Yêu cầu đang mở sẽ hiện tại đây khi KEYON còn đang xử lý." : "Thử lại với tiêu đề, nội dung hoặc mã đơn khác."}
+          title={
+            requestedOrder && !query
+              ? "Không có yêu cầu gắn với đơn này"
+              : view === "open" && !query
+                ? "Không có yêu cầu đang mở"
+                : view === "done" && !query
+                  ? "Không có yêu cầu đã xử lý"
+                  : "Không có yêu cầu khớp từ khóa"
+          }
+          body={
+            requestedOrder && !query
+              ? "Yêu cầu gắn với đơn đã chọn sẽ hiện tại đây sau khi được gửi."
+              : view === "open" && !query
+                ? "Yêu cầu đang mở sẽ hiện tại đây khi KEYON còn đang xử lý."
+                : view === "done" && !query
+                  ? "Yêu cầu đã xử lý hoặc đã đóng sẽ hiện tại đây."
+                  : "Thử lại với tiêu đề, nội dung hoặc mã đơn khác."
+          }
           links={[{ href: "/support", label: "Xem tất cả yêu cầu" }]}
         />
       ) : (
@@ -128,7 +161,14 @@ export default async function VpsSupportPage({
             {tickets.map((ticket) => (
               <li key={ticket.id} className="border-b border-border/70 pb-4 last:border-0 last:pb-0">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className={CARD_TITLE_CLASS}>{ticket.subject}</p>
+                  <div>
+                    <p className={CARD_TITLE_CLASS}>{ticket.subject}</p>
+                    {portalTicketServiceHref(ticket.subject) !== "/support" ? (
+                      <Link href={portalTicketServiceHref(ticket.subject)} className={`mt-1 inline-flex ${LINK_ACCENT_CLASS}`}>
+                        Mở trang dịch vụ
+                      </Link>
+                    ) : null}
+                  </div>
                   <p className={CARD_META_CLASS}>{ticket.statusLabel}</p>
                 </div>
                 <p className={`mt-2 whitespace-pre-wrap ${SECTION_LEAD_CLASS}`}>{ticket.body}</p>

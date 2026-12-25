@@ -113,6 +113,14 @@ export function PortalChrome({
                     path === "/notifications"
                   }
                   keepSupportContext={path === "/support"}
+                  keepOrder={
+                    path === "/billing" ||
+                    path === "/dns" ||
+                    path === "/ssl" ||
+                    path === "/hosting/websites" ||
+                    path === "/dedicated" ||
+                    path === "/public-cloud"
+                  }
                 />
               </Suspense>
               <Link
@@ -191,11 +199,13 @@ function PortalSearch({
   placeholder,
   keepView,
   keepSupportContext = false,
+  keepOrder = false,
 }: {
   action: string;
   placeholder: string;
   keepView: boolean;
   keepSupportContext?: boolean;
+  keepOrder?: boolean;
 }) {
   const params = useSearchParams();
   const query = params.get("q") ?? "";
@@ -205,13 +215,13 @@ function PortalSearch({
   return (
     <form action={action} method="get" className="relative min-w-[12rem] flex-1">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-      {keepView && view && ["active", "expiring", "expired", "open", "failed", "paid", "unpaid", "unread", "read"].includes(view) ? (
+      {keepView && view && ["active", "expiring", "expired", "open", "failed", "paid", "unpaid", "unread", "read", "done"].includes(view) ? (
         <input type="hidden" name="view" value={view} />
       ) : null}
       {keepSupportContext && ["dns", "ssl", "hosting", "reinstall", "vps", "dedicated", "public-cloud"].includes(topic) ? (
         <input type="hidden" name="topic" value={topic} />
       ) : null}
-      {keepSupportContext && /^[a-z0-9_-]{8,64}$/i.test(order) ? <input type="hidden" name="order" value={order} /> : null}
+      {(keepSupportContext || keepOrder) && /^[a-z0-9_-]{8,64}$/i.test(order) ? <input type="hidden" name="order" value={order} /> : null}
       <input
         name="q"
         defaultValue={query}

@@ -299,7 +299,7 @@ export function CloudFamilyDetail({
           </ul>
         )}
       </section>
-      <section className={CARD_PORTAL}>
+      <section id="request" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Yêu cầu hỗ trợ dịch vụ</h2>
         <p className={`mt-2 ${CARD_META_CLASS}`}>
           Ghi việc cần KEYON xử lý trên dịch vụ này. KEYON phản hồi trong giờ làm việc.

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Database, Globe, HardDrive, Mail } from "lucide-react";
 import { requirePortalPage } from "../../portal-gate";
 import { countPortalHostingPurchases, countPortalTicketsByPrefix, loadPortalHostingPurchases, loadPortalTicketsByPrefix } from "@/server/cloudops/portal-account";
@@ -5,7 +6,7 @@ import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS,
 import { PortalRequestHistory } from "../../request-history";
 import { PortalServiceRequest } from "../../service-request";
 import { CARD_PORTAL } from "@/storefront/effects";
-import { PORTAL_PURCHASE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_PURCHASE_TAKE, portalListCapped, portalQueryMatch, portalSafeOrderId } from "@/lib/portal-copy";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../../portal-ui";
 
 export const dynamic = "force-dynamic";
@@ -13,10 +14,12 @@ export const dynamic = "force-dynamic";
 export default async function VpsHostingWebsitesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; order?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const query = ((await searchParams).q ?? "").trim();
+  const params = await searchParams;
+  const query = (params.q ?? "").trim();
+  const requestedOrder = portalSafeOrderId(params.order);
   const actor = { id: session.id, email: session.email };
   const [hosting, hostingTotal, hostingPaid, tickets, ticketTotal] = await Promise.all([
     loadPortalHostingPurchases(actor),
@@ -28,6 +31,12 @@ export default async function VpsHostingWebsitesPage({
   const recorded = hosting.filter((row) => row.paid);
   const websites = recorded.filter((row) => portalQueryMatch(query, row.name, row.plan, row.orderCode, row.sku));
   const visibleTickets = tickets.filter((ticket) => portalQueryMatch(query, ticket.subject, ticket.body, ticket.statusLabel));
+  const requestOrders = [...new Map(recorded.map((row) => [row.orderId, row])).values()].map((row) => ({
+    id: row.orderId,
+    label: `${row.orderCode} · ${row.plan} · Mã gói ${row.sku}`,
+  }));
+  const initialOrderId = requestOrders.some((order) => order.id === requestedOrder) ? requestedOrder : "";
+  const selectedOrder = requestOrders.find((order) => order.id === initialOrderId);
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -38,8 +47,8 @@ export default async function VpsHostingWebsitesPage({
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Globe} tone="bg-sky-50 text-sky-700" label="Website đã ghi nhận" value={hostingPaid} />
-        <PortalKpi icon={Database} tone="bg-emerald-50 text-emerald-700" label="Cơ sở dữ liệu" value="Gửi yêu cầu Hosting" />
-        <PortalKpi icon={Mail} tone="bg-amber-50 text-amber-700" label="Hộp thư" value="Gửi yêu cầu Hosting" />
+        <PortalKpi icon={Database} tone="bg-emerald-50 text-emerald-700" label="Cơ sở dữ liệu" value="Gửi yêu cầu Hosting" href="#hosting-request" />
+        <PortalKpi icon={Mail} tone="bg-amber-50 text-amber-700" label="Hộp thư" value="Gửi yêu cầu Hosting" href="#hosting-request" />
         <PortalKpi icon={HardDrive} tone="bg-violet-50 text-violet-700" label="Yêu cầu Hosting" value={ticketTotal} />
       </div>
       {hostingPaid === 0 ? (
@@ -53,7 +62,7 @@ export default async function VpsHostingWebsitesPage({
           links={[
             { href: "/hosting", label: "Về danh sách Hosting" },
             { href: "/hosting/new", label: "Tạo Hosting mới" },
-            { href: "/support", label: "Hỗ trợ kỹ thuật" },
+            { href: "/support?topic=hosting", label: "Hỗ trợ kỹ thuật" },
           ]}
         />
       ) : websites.length === 0 ? (
@@ -86,9 +95,14 @@ export default async function VpsHostingWebsitesPage({
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.orderCode}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Gửi tên miền qua yêu cầu Hosting bên dưới</td>
                     <td className="py-3">
-                      <a href={`${storefront}/account/orders/${row.orderId}`} className={LINK_ACCENT_CLASS}>
-                        Xem đơn
-                      </a>
+                      <div className="flex flex-wrap gap-3">
+                        <a href={`${storefront}/account/orders/${row.orderId}`} className={LINK_ACCENT_CLASS}>
+                          Xem đơn
+                        </a>
+                        <Link href={`/hosting/websites?order=${encodeURIComponent(row.orderId)}#hosting-request`} className={LINK_ACCENT_CLASS}>
+                          Yêu cầu Hosting
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -100,17 +114,17 @@ export default async function VpsHostingWebsitesPage({
           ) : null}
         </section>
       )}
-      <section className={CARD_PORTAL}>
+      <section id="hosting-request" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Yêu cầu Hosting</h2>
         <p className={`mt-2 ${CARD_META_CLASS}`}>Ghi tên website, tên miền và việc cần KEYON xử lý sau khi đơn Hosting đã thanh toán.</p>
+        {selectedOrder ? <p className={`mt-2 ${CARD_META_CLASS}`}>Đang gắn yêu cầu với {selectedOrder.label}.</p> : null}
         <PortalServiceRequest
+          key={initialOrderId || "hosting-request"}
           subjectPrefix="[Hosting]"
           defaultSubject="Yêu cầu Hosting"
           submitLabel="Gửi yêu cầu Hosting"
-          orders={[...new Map(recorded.map((row) => [row.orderId, row])).values()].map((row) => ({
-            id: row.orderId,
-            label: `${row.orderCode} · ${row.plan} · Mã gói ${row.sku}`,
-          }))}
+          orders={requestOrders}
+          initialOrderId={initialOrderId}
           fields={[
             { name: "site", label: "Tên website", placeholder: "Tên website của bạn", required: true },
             { name: "domain", label: "Tên miền", placeholder: "tenmien.vn", required: true },
@@ -149,7 +163,7 @@ export default async function VpsHostingWebsitesPage({
           { href: "/hosting", label: "Danh sách Hosting", icon: HardDrive },
           { href: "/hosting/new", label: "Tạo Hosting mới", icon: Globe },
           { href: "/dns", label: "Quản lý DNS", icon: Globe },
-          { href: "/support", label: "Hỗ trợ website", icon: Mail },
+          { href: "/support?topic=hosting", label: "Hỗ trợ website", icon: Mail },
         ]}
       />
     </div>

@@ -16,11 +16,13 @@ export function PortalSupportForm({
   initialSubject = "",
   initialBody = "",
   initialOrderId = "",
+  subjectPrefix = "",
 }: {
   orders: { id: string; code: string; label?: string }[];
   initialSubject?: string;
   initialBody?: string;
   initialOrderId?: string;
+  subjectPrefix?: string;
 }) {
   const router = useRouter();
   const [subject, setSubject] = useState(initialSubject);
@@ -36,11 +38,14 @@ export function PortalSupportForm({
     setError("");
     setDone(false);
     try {
+      const prefix = subjectPrefix.trim();
+      const subjectCore = subject.trim();
+      const nextSubject = prefix && !subjectCore.startsWith(prefix) ? `${prefix} ${subjectCore}`.slice(0, 200) : subjectCore;
       const response = await fetch("/api/vps/support", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          subject,
+          subject: nextSubject,
           body,
           ...(orderId ? { orderId } : {}),
         }),
@@ -50,9 +55,9 @@ export function PortalSupportForm({
         setError(payload.error || "Chưa gửi được yêu cầu hỗ trợ");
         return;
       }
-      setSubject("");
-      setBody("");
-      setOrderId("");
+      setSubject(initialSubject);
+      setBody(initialBody);
+      setOrderId(initialOrderId);
       setDone(true);
       router.refresh();
     } catch {

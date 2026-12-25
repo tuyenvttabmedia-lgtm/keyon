@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CalendarClock, Globe, Shield } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { countPortalDomainPurchases, countPortalTicketsByPrefix, loadPortalCatalogOffers, loadPortalDomainPurchases } from "@/server/cloudops/portal-account";
@@ -80,12 +81,19 @@ export default async function VpsDomainsPage({
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.statusLabel}</td>
                     <td className={`py-3 pr-3 ${INLINE_PRICE_CLASS}`}>{row.lineVnd.toLocaleString("vi-VN")} ₫</td>
                     <td className="py-3">
-                      <a
-                        href={row.paid ? `${storefront}/account/orders/${row.orderId}` : `${storefront}/checkout/${row.orderId}`}
-                        className={LINK_ACCENT_CLASS}
-                      >
-                        {row.paid ? "Xem đơn" : "Thanh toán"}
-                      </a>
+                      <div className="flex flex-wrap gap-3">
+                        <a
+                          href={row.paid ? `${storefront}/account/orders/${row.orderId}` : `${storefront}/checkout/${row.orderId}`}
+                          className={LINK_ACCENT_CLASS}
+                        >
+                          {row.paid ? "Xem đơn" : "Thanh toán"}
+                        </a>
+                        {row.paid ? (
+                          <Link href={`/dns?order=${encodeURIComponent(row.orderId)}#dns-request`} className={LINK_ACCENT_CLASS}>
+                            Yêu cầu DNS
+                          </Link>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -121,7 +129,7 @@ export default async function VpsDomainsPage({
         items={[
           { href: "/dns", label: "Quản lý DNS", icon: Globe },
           { href: "/ssl", label: "Chứng chỉ SSL", icon: Lock },
-          { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Headphones },
+          { href: "/support?topic=dns", label: "Hỗ trợ kỹ thuật", icon: Headphones },
         ]}
       />
     </div>

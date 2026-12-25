@@ -7,7 +7,7 @@ import { PortalFamilyBoard } from "../family-board";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 import { CARD_META_CLASS, CARD_TITLE_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
-import { PORTAL_SERVICE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_SERVICE_TAKE, portalListCapped, portalQueryMatch, portalSafeOrderId } from "@/lib/portal-copy";
 import { PortalServiceRequest } from "../service-request";
 import { PortalRequestHistory } from "../request-history";
 
@@ -16,10 +16,12 @@ export const dynamic = "force-dynamic";
 export default async function VpsPublicCloudPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; order?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const query = ((await searchParams).q ?? "").trim();
+  const params = await searchParams;
+  const query = (params.q ?? "").trim();
+  const requestedOrder = portalSafeOrderId(params.order);
   const actor = { id: session.id, email: session.email };
   const [data, publicTotal, publicActive, resourceCount, tickets, ticketTotal] = await Promise.all([
     loadPortalDashboard(actor),
@@ -38,6 +40,8 @@ export default async function VpsPublicCloudPage({
     label: `${machine.orderCode} · ${machine.plan} · Mã gói ${machine.sku}`,
   }));
   const visibleTickets = tickets.filter((ticket) => portalQueryMatch(query, ticket.subject, ticket.body, ticket.statusLabel));
+  const initialOrderId = orders.some((order) => order.id === requestedOrder) ? requestedOrder : "";
+  const selectedOrder = orders.find((order) => order.id === initialOrderId);
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -59,18 +63,21 @@ export default async function VpsPublicCloudPage({
             ? "Khi dịch vụ Public Cloud được ghi nhận, danh sách sẽ hiện tại đây. Gửi yêu cầu nếu cần tạo tài nguyên hoặc hỗ trợ dự án."
             : "Thử lại với tên dịch vụ, mã gói hoặc mã đơn khác."
         }
-        supportHref="/support"
+        supportHref="/support?topic=public-cloud"
         listHref={publicTotal === 0 ? undefined : "/public-cloud"}
         listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       />
-      <section className={CARD_PORTAL}>
+      <section id="public-cloud-request" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Yêu cầu Public Cloud</h2>
         <p className={`mt-2 ${CARD_META_CLASS}`}>Ghi dự án và tài nguyên cần hỗ trợ. KEYON phản hồi trong giờ làm việc.</p>
+        {selectedOrder ? <p className={`mt-2 ${CARD_META_CLASS}`}>Đang gắn yêu cầu với {selectedOrder.label}.</p> : null}
         <PortalServiceRequest
+          key={initialOrderId || "public-cloud-request"}
           subjectPrefix="[Public Cloud]"
           defaultSubject="Yêu cầu Public Cloud"
           submitLabel="Gửi yêu cầu Public Cloud"
           orders={orders}
+          initialOrderId={initialOrderId}
           fields={[
             { name: "project", label: "Dự án hoặc mã dịch vụ", placeholder: "Tên dự án hoặc mã đơn", required: publicTotal > 0 },
             { name: "action", label: "Việc cần làm", placeholder: "Instance, volume, mạng, IP hoặc hỗ trợ dự án", required: true },

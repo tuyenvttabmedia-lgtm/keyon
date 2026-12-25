@@ -13,6 +13,7 @@ import {
   portalListCapped,
   portalListHref,
   portalQueryMatch,
+  portalTicketSupportHref,
 } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
@@ -145,7 +146,7 @@ export default async function VpsActivityPage({
               {visibleTickets.map((ticket) => (
                 <li key={ticket.id} className="border-b border-border/70 pb-4 last:border-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <Link href="/support" className={CARD_TITLE_CLASS}>
+                    <Link href={portalTicketSupportHref(ticket.orderId)} className={CARD_TITLE_CLASS}>
                       {ticket.subject}
                     </Link>
                     <p className={CARD_META_CLASS}>{ticket.statusLabel}</p>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { requirePortalPage } from "../portal-gate";
-import { loadPortalTicketsByPrefix } from "@/server/cloudops/portal-account";
+import { loadPortalRelatedTickets } from "@/server/cloudops/portal-account";
 import { PortalRequestHistory } from "../request-history";
 import { PortalServiceRequest } from "../service-request";
 import { CopyValue } from "../copy-value";
@@ -55,16 +55,20 @@ export default async function VpsPortalDetailPage({
   const service = await getCustomerCloudService(actor, id);
   if (!service) notFound();
   if (service.family !== "VPS") {
+    const prefix = service.family === "DEDICATED" ? "[Dedicated]" : "[Public Cloud]";
     const [operations, tickets] = await Promise.all([
       listCloudOperations({ cloudServiceId: service.id }, 8),
-      loadPortalTicketsByPrefix(actor, service.family === "DEDICATED" ? "[Dedicated]" : "[Public Cloud]"),
+      loadPortalRelatedTickets(actor, { orderId: service.order.id, prefix }),
     ]);
-    const relatedTickets = tickets.filter((ticket) =>
-      portalTicketRelatedToService(ticket, {
-        orderId: service.order.id,
-        name: service.resources[0]?.hostname || service.resources[0]?.providerResourceId || service.sku,
-        sku: service.sku,
-      }),
+    const relatedTickets = tickets.filter(
+      (ticket) =>
+        ticket.orderId === service.order.id ||
+        (ticket.subject.startsWith(prefix) &&
+          portalTicketRelatedToService(ticket, {
+            orderId: service.order.id,
+            name: service.resources[0]?.hostname || service.resources[0]?.providerResourceId || service.sku,
+            sku: service.sku,
+          })),
     );
     return (
       <CloudFamilyDetail
@@ -101,14 +105,17 @@ export default async function VpsPortalDetailPage({
   const recovery = resource ? await readCustomerCloudRecovery(actor, service.id) : null;
   const [operations, vpsTickets] = await Promise.all([
     listCloudOperations({ cloudServiceId: service.id }, 8),
-    loadPortalTicketsByPrefix(actor, "[VPS]"),
+    loadPortalRelatedTickets(actor, { orderId: service.order.id, prefix: "[VPS]" }),
   ]);
-  const relatedVpsTickets = vpsTickets.filter((ticket) =>
-    portalTicketRelatedToService(ticket, {
-      orderId: service.order.id,
-      name: service.resources.find((row) => row.kind === "VPS")?.hostname || service.resources[0]?.hostname || service.sku,
-      sku: service.sku,
-    }),
+  const relatedVpsTickets = vpsTickets.filter(
+    (ticket) =>
+      ticket.orderId === service.order.id ||
+      (ticket.subject.startsWith("[VPS]") &&
+        portalTicketRelatedToService(ticket, {
+          orderId: service.order.id,
+          name: service.resources.find((row) => row.kind === "VPS")?.hostname || service.resources[0]?.hostname || service.sku,
+          sku: service.sku,
+        })),
   );
   const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
   const ipv6 = resource?.providerResourceId ? await readCustomerCloudIpv6(resource.providerResourceId) : null;

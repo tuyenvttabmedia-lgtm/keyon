@@ -43,7 +43,8 @@ export function safePortalReturnPath(value: string | null | undefined) {
       view === "paid" ||
       view === "unpaid" ||
       view === "unread" ||
-      view === "read"
+      view === "read" ||
+      view === "done"
     ) {
       params.set("view", view);
     }

@@ -55,25 +55,33 @@ export function PortalKpi({
   tone,
   label,
   value,
+  href,
 }: {
   icon: LucideIcon;
   tone: string;
   label: string;
   value: string | number;
+  href?: string;
 }) {
-  return (
-    <section className={CARD_PORTAL}>
-      <div className="flex items-center gap-3">
-        <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
-          <Icon className="h-5 w-5" aria-hidden />
-        </span>
-        <div>
-          <p className={CARD_META_CLASS}>{label}</p>
-          <p className={`mt-1 ${typeof value === "number" || /^\d/.test(String(value)) ? STAT_VALUE_CLASS : CARD_TITLE_CLASS}`}>{value}</p>
-        </div>
+  const body = (
+    <div className="flex items-center gap-3">
+      <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <div>
+        <p className={CARD_META_CLASS}>{label}</p>
+        <p className={`mt-1 ${typeof value === "number" || /^\d/.test(String(value)) ? STAT_VALUE_CLASS : CARD_TITLE_CLASS}`}>{value}</p>
       </div>
-    </section>
+    </div>
   );
+  if (href) {
+    return (
+      <Link href={href} className={`${CARD_PORTAL} block`}>
+        {body}
+      </Link>
+    );
+  }
+  return <section className={CARD_PORTAL}>{body}</section>;
 }
 
 export function PortalEmptyPanel({

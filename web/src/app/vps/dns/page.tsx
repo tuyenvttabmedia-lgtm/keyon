@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CalendarClock, Globe, Headphones, Lock, Network, Shield } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import {
@@ -8,7 +9,7 @@ import {
 } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, CARD_TITLE_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
-import { PORTAL_PURCHASE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_PURCHASE_TAKE, portalListCapped, portalQueryMatch, portalSafeOrderId } from "@/lib/portal-copy";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
 import { PortalServiceRequest } from "../service-request";
 import { PortalRequestHistory } from "../request-history";
@@ -18,10 +19,12 @@ export const dynamic = "force-dynamic";
 export default async function VpsDnsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; order?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const query = ((await searchParams).q ?? "").trim();
+  const params = await searchParams;
+  const query = (params.q ?? "").trim();
+  const requestedOrder = portalSafeOrderId(params.order);
   const actor = { id: session.id, email: session.email };
   const [purchases, domainTotal, paid, pending, tickets, ticketTotal] = await Promise.all([
     loadPortalDomainPurchases(actor),
@@ -37,6 +40,8 @@ export default async function VpsDnsPage({
   }));
   const visiblePurchases = purchases.filter((row) => portalQueryMatch(query, row.name, row.plan, row.orderCode, row.sku));
   const dnsTickets = tickets.filter((ticket) => portalQueryMatch(query, ticket.subject, ticket.body, ticket.statusLabel));
+  const initialOrderId = orders.some((order) => order.id === requestedOrder) ? requestedOrder : "";
+  const selectedOrder = orders.find((order) => order.id === initialOrderId);
   const orderLinks = [...new Map(purchases.map((row) => [row.orderId, row])).values()].map((row) => ({
     id: row.orderId,
     code: row.orderCode,
@@ -96,12 +101,19 @@ export default async function VpsDnsPage({
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.statusLabel}</td>
                     <td className={`py-3 pr-3 ${INLINE_PRICE_CLASS}`}>{row.lineVnd.toLocaleString("vi-VN")} ₫</td>
                     <td className="py-3">
-                      <a
-                        href={row.paid ? `${storefront}/account/orders/${row.orderId}` : `${storefront}/checkout/${row.orderId}`}
-                        className={LINK_ACCENT_CLASS}
-                      >
-                        {row.paid ? "Xem đơn" : "Thanh toán"}
-                      </a>
+                      <div className="flex flex-wrap gap-3">
+                        <a
+                          href={row.paid ? `${storefront}/account/orders/${row.orderId}` : `${storefront}/checkout/${row.orderId}`}
+                          className={LINK_ACCENT_CLASS}
+                        >
+                          {row.paid ? "Xem đơn" : "Thanh toán"}
+                        </a>
+                        {row.paid ? (
+                          <Link href={`/dns?order=${encodeURIComponent(row.orderId)}#dns-request`} className={LINK_ACCENT_CLASS}>
+                            Gửi yêu cầu DNS
+                          </Link>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -113,16 +125,19 @@ export default async function VpsDnsPage({
           ) : null}
         </section>
       )}
-      <section className={CARD_PORTAL}>
+      <section id="dns-request" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Gửi yêu cầu DNS</h2>
         <p className={`mt-2 ${CARD_META_CLASS}`}>
           Ghi tên miền, loại bản ghi và giá trị cần trỏ. KEYON đối chiếu đơn đã thanh toán trước khi cập nhật.
         </p>
+        {selectedOrder ? <p className={`mt-2 ${CARD_META_CLASS}`}>Đang gắn yêu cầu với {selectedOrder.label}.</p> : null}
         <PortalServiceRequest
+          key={initialOrderId || "dns-request"}
           subjectPrefix="[DNS]"
           defaultSubject="Yêu cầu cập nhật DNS"
           submitLabel="Gửi yêu cầu DNS"
           orders={orders}
+          initialOrderId={initialOrderId}
           fields={[
             { name: "domain", label: "Tên miền", placeholder: "tenmien.vn", required: true },
             { name: "recordType", label: "Loại bản ghi", placeholder: "A, AAAA, CNAME, MX, TXT hoặc NS", required: true },
@@ -139,7 +154,7 @@ export default async function VpsDnsPage({
           body="Yêu cầu DNS đã gửi sẽ hiện tại đây cùng trạng thái xử lý."
           links={[
             { href: "/domains", label: "Xem đơn tên miền" },
-            { href: "/support", label: "Hỗ trợ kỹ thuật" },
+            { href: "/support?topic=dns", label: "Hỗ trợ kỹ thuật" },
           ]}
         />
       ) : dnsTickets.length === 0 ? (
@@ -157,7 +172,7 @@ export default async function VpsDnsPage({
           { href: "/domains", label: "Tên miền", icon: Globe },
           { href: "/ssl", label: "Chứng chỉ SSL", icon: Lock },
           { href: "/hosting", label: "Web Hosting", icon: Globe },
-          { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Headphones },
+          { href: "/support?topic=dns", label: "Hỗ trợ kỹ thuật", icon: Headphones },
         ]}
       />
     </div>

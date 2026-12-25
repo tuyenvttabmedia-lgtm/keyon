@@ -1,6 +1,6 @@
-import { Bell, Headphones, KeyRound, Shield } from "lucide-react";
+import { Bell, Headphones, KeyRound, MessageSquare, Shield } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
-import { countPortalOpenTickets, countPortalUnreadNotifications } from "@/server/cloudops/portal-account";
+import { countPortalOpenTickets, countPortalTickets, countPortalUnreadNotifications } from "@/server/cloudops/portal-account";
 import { CARD_TITLE_CLASS, FIELD_VALUE_CLASS, FORM_LABEL_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
@@ -10,7 +10,11 @@ export const dynamic = "force-dynamic";
 export default async function VpsAccountPage() {
   const { session, storefront } = await requirePortalPage();
   const displayName = session.name?.trim() || session.email;
-  const [openTickets, unread] = await Promise.all([countPortalOpenTickets(session.id), countPortalUnreadNotifications(session.id)]);
+  const [openTickets, unread, ticketTotal] = await Promise.all([
+    countPortalOpenTickets(session.id),
+    countPortalUnreadNotifications(session.id),
+    countPortalTickets(session.id),
+  ]);
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -22,7 +26,7 @@ export default async function VpsAccountPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <PortalKpi icon={Headphones} tone="bg-sky-50 text-sky-700" label="Yêu cầu hỗ trợ đang mở" value={openTickets} />
         <PortalKpi icon={Bell} tone="bg-emerald-50 text-emerald-700" label="Thông báo chưa đọc" value={unread} />
-        <PortalKpi icon={Shield} tone="bg-violet-50 text-violet-700" label="Bảo mật" value="Trên KEYON" />
+        <PortalKpi icon={MessageSquare} tone="bg-violet-50 text-violet-700" label="Yêu cầu đã gửi" value={ticketTotal} href="/support" />
       </div>
       <section className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Tài khoản đang đăng nhập</h2>
