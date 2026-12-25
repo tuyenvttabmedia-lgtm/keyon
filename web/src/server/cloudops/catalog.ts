@@ -62,13 +62,15 @@ export async function syncCloudOpsCatalog() {
         const amountCents = units == null ? null : Math.round(units / 1_000_000);
         await prisma.cloudCatalogPlan.upsert({
           where: {
-            planCode_datacenter_duration: {
+            family_planCode_datacenter_duration: {
+              family: "VPS",
               planCode,
               datacenter,
               duration: normalizedDuration,
             },
           },
           create: {
+            family: "VPS",
             planCode,
             datacenter,
             duration: normalizedDuration,

@@ -78,7 +78,7 @@ export async function readCloudOpsConnection(): Promise<{
 export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
   const credentials = await resolveOvhCredentials();
   const resources = await prisma.cloudResource.findMany({
-    where: { providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID },
+    where: { providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID, kind: "VPS" },
     include: { cloudService: true },
   });
 

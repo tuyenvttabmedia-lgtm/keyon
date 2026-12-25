@@ -50,6 +50,18 @@ Kiểm tra tập trung: `scripts/cloudops-batch6-exit.ts` PASS trên mock local.
 
 BLOCKED_EXTERNAL: thao tác máy trên OVHcloud live, console live, reinstall live, phí Backup Standard.
 
+## Batch 07 — Product Family Expansion
+
+Đã hoàn thành trên local, baseline trước đó `98e2fab`.
+
+- CloudService có family VPS, Dedicated Server và Public Cloud. Một dịch vụ Public Cloud gắn nhiều CloudResource.
+- Mapping và catalog provider tách family. Giá bán VPS không đổi.
+- Usage lưu lịch sử, dedupe, không ghi đè và không thu tiền khách.
+- Workflow VPS không chạy trên Dedicated hoặc Public Cloud.
+- Capability Dedicated và Public Cloud live vẫn BLOCKED_EXTERNAL hoặc NOT_SUPPORTED.
+
+Kiểm tra tập trung: `scripts/cloudops-batch7-exit.ts` PASS. `npx tsc --noEmit` PASS. Migration local `20261225140000_cloudops_product_families`. Production chưa deploy, chưa migrate.
+
 Baseline: `docs/cloudops/reports/CLOUDOPS_FEATURE_BY_FEATURE_AUDIT.md`.
 
 ## Đã làm

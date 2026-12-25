@@ -4,6 +4,8 @@ import { staffHasCapability } from "@/lib/staff-access";
 import { AdminPageHeader } from "@/app/admin/ui/AdminPageHeader";
 import { AdminStatCard } from "@/app/admin/ui/AdminStatCard";
 import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
+import { cloudFamilyLabel, cloudFamilyLifecycleLabel, cloudResourceKindLabel } from "@/server/cloudops/family";
+import { cloudCapabilityStatusLabel } from "@/server/cloudops/capabilities";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { cloudOpsAutoProvisionEnabled, cloudOpsLiveProvisionEnabled } from "@/server/cloudops/gates";
 import {
@@ -49,7 +51,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminCloudOpsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string; q?: string; status?: string; type?: string; page?: string }>;
+  searchParams: Promise<{ section?: string; q?: string; status?: string; type?: string; family?: string; page?: string }>;
 }) {
   const session = await readSession();
   const query = parseCloudOpsAdminQuery(await searchParams);
@@ -61,7 +63,7 @@ export default async function AdminCloudOpsPage({
       <div className="space-y-4">
         <AdminPageHeader
           title="CloudOps"
-          lead="Bàn vận hành VPS. Cấp phát live và cấp phát tự động chỉ chạy khi đã được bật riêng. Mật khẩu không hiện ở đây."
+          lead="Bàn vận hành VPS, Dedicated Server và Public Cloud. Cấp phát live và cấp phát tự động chỉ chạy khi đã được bật riêng. Mật khẩu không hiện ở đây."
           crumbs={[{ label: "CloudOps" }]}
         />
         <CloudOpsSectionNav section={query.section} />
@@ -278,6 +280,7 @@ async function Services({
               <tr className={CARD_META_CLASS}>
                 <th className="px-3 py-2 font-medium">Dịch vụ</th>
                 <th className="px-3 py-2 font-medium">Khách</th>
+                <th className="px-3 py-2 font-medium">Dòng</th>
                 <th className="px-3 py-2 font-medium">SKU</th>
                 <th className="px-3 py-2 font-medium">Vòng đời</th>
                 <th className="px-3 py-2 font-medium">Bắt đầu</th>
@@ -296,9 +299,15 @@ async function Services({
                     </Link>
                   </td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.customerEmail}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{cloudFamilyLabel(row.family)}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.sku}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                    {cloudServiceLifecycleLabel({
+                    {cloudFamilyLifecycleLabel({
+                      family: row.family,
+                      status: row.status,
+                      lifecyclePhase: row.lifecyclePhase,
+                      expiresAt: row.expiresAt,
+                    }) ?? cloudServiceLifecycleLabel({
                       status: row.status,
                       expiresAt: row.expiresAt,
                       renewalStatus: row.renewals[0]?.status,
@@ -346,7 +355,8 @@ async function Resources({ query }: { query: ReturnType<typeof parseCloudOpsAdmi
           <table className="min-w-full text-left">
             <thead>
               <tr className={CARD_META_CLASS}>
-                <th className="px-3 py-2 font-medium">Máy</th>
+                <th className="px-3 py-2 font-medium">Tài nguyên</th>
+                <th className="px-3 py-2 font-medium">Loại</th>
                 <th className="px-3 py-2 font-medium">Hostname</th>
                 <th className="px-3 py-2 font-medium">IP</th>
                 <th className="px-3 py-2 font-medium">Region</th>
@@ -364,6 +374,7 @@ async function Resources({ query }: { query: ReturnType<typeof parseCloudOpsAdmi
                       {row.providerResourceId}
                     </Link>
                   </td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{cloudResourceKindLabel(row.kind)}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.hostname ?? "—"}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.ipv4}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.region}</td>
@@ -560,6 +571,30 @@ async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
         </table>
       </div>
 
+      <h2 className={SECTION_LEAD_CLASS}>Capability theo dòng sản phẩm</h2>
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="min-w-full text-left">
+          <thead>
+            <tr className={CARD_META_CLASS}>
+              <th className="px-3 py-2 font-medium">Dòng</th>
+              <th className="px-3 py-2 font-medium">Capability</th>
+              <th className="px-3 py-2 font-medium">Trạng thái</th>
+              <th className="px-3 py-2 font-medium">Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.capabilities.map((row) => (
+              <tr key={`${row.family}-${row.id}`} className="border-t border-border">
+                <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{cloudFamilyLabel(row.family)}</td>
+                <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.label}</td>
+                <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{cloudCapabilityStatusLabel(row.status)}</td>
+                <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       <h2 className={SECTION_LEAD_CLASS}>Catalog provider</h2>
       {data.catalog.length === 0 ? <CloudOpsEmpty text="Chưa đồng bộ catalog OVHcloud." /> : null}
       {data.catalog.length > 0 ? (
@@ -598,7 +633,8 @@ async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
         <table className="min-w-full text-left">
           <thead>
             <tr className={CARD_META_CLASS}>
-              <th className="px-3 py-2 font-medium">SKU</th>
+                <th className="px-3 py-2 font-medium">SKU</th>
+              <th className="px-3 py-2 font-medium">Dòng</th>
               <th className="px-3 py-2 font-medium">Plan</th>
               <th className="px-3 py-2 font-medium">Region</th>
               <th className="px-3 py-2 font-medium">Kỳ hạn</th>
@@ -618,6 +654,10 @@ async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
               return (
                 <tr key={row.id} className="border-t border-border">
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.sku}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                    {cloudFamilyLabel(row.family)}
+                    {row.enabled ? "" : " · tắt"}
+                  </td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.planCode}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.datacenter}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.durationMonths} tháng</td>
@@ -642,7 +682,7 @@ async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
 
       {canSeeCost ? (
         <div className="grid gap-3 lg:grid-cols-3">
-          {data.mappings.map((row) => (
+          {data.mappings.filter((row) => row.family === "VPS").map((row) => (
             <CloudOpsMappingForm
               key={row.id}
               sku={row.sku}

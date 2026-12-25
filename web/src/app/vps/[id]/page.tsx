@@ -19,6 +19,7 @@ import {
 import { VpsPowerActions } from "./power-actions";
 import { VpsRecoveryActions } from "./recovery-actions";
 import { VpsRenewActions } from "./renew-actions";
+import { CloudFamilyDetail } from "./family-detail";
 import {
   BODY_CLASS,
   CARD_META_CLASS,
@@ -45,7 +46,28 @@ export default async function VpsPortalDetailPage({
   const actor = { id: session.id, email: session.email };
   const service = await getCustomerCloudService(actor, id);
   if (!service) notFound();
-  const resource = service.resources[0];
+  if (service.family !== "VPS") {
+    const operations = await listCloudOperations({ cloudServiceId: service.id }, 8);
+    return (
+      <CloudFamilyDetail
+        family={service.family}
+        orderCode={service.order.code}
+        sku={service.sku}
+        planCode={service.planCode}
+        datacenter={service.datacenter}
+        osImage={service.osImage}
+        status={service.status}
+        lifecyclePhase={service.lifecyclePhase}
+        expiresAt={service.expiresAt}
+        projectRef={service.projectRef}
+        tenantRef={service.tenantRef}
+        resources={service.resources}
+        usageRecords={service.usageRecords}
+        operations={operations}
+      />
+    );
+  }
+  const resource = service.resources.find((row) => row.kind === "VPS") ?? service.resources[0];
   const recovery = resource ? await readCustomerCloudRecovery(actor, service.id) : null;
   const operations = await listCloudOperations({ cloudServiceId: service.id }, 8);
   const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);

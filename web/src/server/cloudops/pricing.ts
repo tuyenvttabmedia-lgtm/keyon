@@ -136,6 +136,15 @@ export async function updateCloudPlanMapping(input: {
   });
 }
 
+export async function setCloudPlanMappingEnabled(sku: string, enabled: boolean) {
+  const row = await prisma.cloudPlanMapping.findUnique({ where: { sku } });
+  if (!row) throw new Error("Chưa có mapping cho SKU này");
+  return prisma.cloudPlanMapping.update({
+    where: { sku },
+    data: { enabled },
+  });
+}
+
 export async function recordVerifiedBackupFee(input: {
   sku: string;
   amountCents: number;

@@ -76,6 +76,19 @@ export function CloudOpsFilterForm({
           </select>
         </label>
       ) : null}
+      <label className={CARD_META_CLASS}>
+        Dòng sản phẩm
+        <select
+          name="family"
+          defaultValue={query.family}
+          className={`mt-1 block rounded-xl border border-border bg-card px-3 py-2 ${BODY_CLASS}`}
+        >
+          <option value="">Tất cả</option>
+          <option value="VPS">VPS</option>
+          <option value="DEDICATED">Dedicated Server</option>
+          <option value="PUBLIC_CLOUD">Public Cloud</option>
+        </select>
+      </label>
       {typeOptions ? (
         <label className={CARD_META_CLASS}>
           Loại

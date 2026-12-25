@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { cloudOpsGraceMs } from "@/server/cloudops/gates";
 import { cloudFxProviderStatus, readLatestCloudFx } from "@/server/cloudops/fx";
 import { mappingOsImages } from "@/server/cloudops/pricing";
+import { isCloudProductFamily } from "@/server/cloudops/family";
+import { CLOUDOPS_CAPABILITIES } from "@/server/cloudops/capabilities";
 
 export const CLOUDOPS_ADMIN_PAGE_SIZE = 25;
 const CLOUD_SKU_PREFIX = "KYN-CS-";
@@ -28,6 +30,7 @@ export type CloudOpsAdminQuery = {
   q: string;
   status: string;
   type: string;
+  family: string;
   page: number;
 };
 
@@ -42,6 +45,7 @@ export function parseCloudOpsAdminQuery(input: {
   q?: string;
   status?: string;
   type?: string;
+  family?: string;
   page?: string;
 }): CloudOpsAdminQuery {
   const section = CLOUDOPS_ADMIN_SECTIONS.some(([id]) => id === input.section)
@@ -52,18 +56,20 @@ export function parseCloudOpsAdminQuery(input: {
     q: (input.q ?? "").trim(),
     status: (input.status ?? "").trim(),
     type: (input.type ?? "").trim(),
+    family: isCloudProductFamily((input.family ?? "").trim()) ? (input.family ?? "").trim() : "",
     page: pageNumber(input.page),
   };
 }
 
 export function cloudOpsAdminHref(
   section: CloudOpsAdminSection,
-  extra?: { q?: string; status?: string; type?: string; page?: number },
+  extra?: { q?: string; status?: string; type?: string; family?: string; page?: number },
 ) {
   const params = new URLSearchParams({ section });
   if (extra?.q) params.set("q", extra.q);
   if (extra?.status) params.set("status", extra.status);
   if (extra?.type) params.set("type", extra.type);
+  if (extra?.family) params.set("family", extra.family);
   if (extra?.page && extra.page > 1) params.set("page", String(extra.page));
   return `/admin/cloudops?${params.toString()}`;
 }
@@ -232,6 +238,7 @@ export async function loadCloudOpsServices(query: CloudOpsAdminQuery) {
       : query.status
         ? { status: query.status as Prisma.EnumCloudServiceStatusFilter["equals"] }
         : {}),
+    ...(query.family ? { family: query.family as "VPS" | "DEDICATED" | "PUBLIC_CLOUD" } : {}),
   };
   const [total, rows] = await Promise.all([
     prisma.cloudService.count({ where }),
@@ -281,13 +288,14 @@ export async function loadCloudOpsResources(query: CloudOpsAdminQuery) {
         }
       : {}),
     ...(query.status ? { status: query.status as Prisma.EnumCloudResourceStatusFilter["equals"] } : {}),
+    ...(query.family ? { cloudService: { family: query.family as "VPS" | "DEDICATED" | "PUBLIC_CLOUD" } } : {}),
   };
   const [total, rows] = await Promise.all([
     prisma.cloudResource.count({ where }),
     prisma.cloudResource.findMany({
       where,
       include: {
-        cloudService: { select: { id: true, customerEmail: true, status: true, expiresAt: true, sku: true } },
+        cloudService: { select: { id: true, customerEmail: true, status: true, expiresAt: true, sku: true, family: true } },
         providerAccount: { select: { label: true, provider: true } },
       },
       orderBy: { updatedAt: "desc" },
@@ -409,6 +417,7 @@ export async function loadCloudOpsPricing() {
     snapshots,
     variants,
     backupFees,
+    capabilities: CLOUDOPS_CAPABILITIES,
   };
 }
 
@@ -517,7 +526,8 @@ export async function loadCloudOpsServiceDetail(id: string) {
     where: { id },
     include: {
       order: { select: { id: true, code: true, status: true, email: true, paidAt: true } },
-      resources: { orderBy: { createdAt: "asc" } },
+      resources: { orderBy: { createdAt: "asc" }, include: { dedicatedSpec: true } },
+      usageRecords: { orderBy: { periodStart: "desc" }, take: 40 },
       renewals: {
         orderBy: { createdAt: "desc" },
         include: {

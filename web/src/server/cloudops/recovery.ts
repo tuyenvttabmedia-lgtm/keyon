@@ -9,6 +9,7 @@ import {
 } from "@/server/cloudops/resource-lock";
 import type { CustomerActor } from "@/server/org/customer-order-access";
 import { prisma } from "@/lib/db";
+import { cloudOpsFamilyAllowsVpsWorkflow } from "@/server/cloudops/family";
 
 async function prismaResourceState(resourceId: string | undefined, state: string) {
   if (!resourceId) return;
@@ -79,7 +80,10 @@ async function readOptional(credentials: OvhCredentials, path: string) {
 async function ownedMachine(actor: CustomerActor, serviceId: string) {
   const service = await getCustomerCloudService(actor, serviceId);
   if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
-  const serviceName = serviceNameOf(service.resources[0]?.providerResourceId);
+  if (!cloudOpsFamilyAllowsVpsWorkflow(service.family)) {
+    return { ok: false as const, status: 409, error: "Thao tác này chỉ áp dụng cho VPS." };
+  }
+  const serviceName = serviceNameOf(service.resources.find((row) => row.kind === "VPS")?.providerResourceId ?? service.resources[0]?.providerResourceId);
   if (!serviceName) return { ok: false as const, status: 409, error: "Máy chưa sẵn sàng" };
   return { ok: true as const, service, serviceName };
 }

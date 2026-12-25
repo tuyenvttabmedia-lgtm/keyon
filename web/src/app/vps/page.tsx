@@ -6,6 +6,7 @@ import { readPortalSession } from "@/server/cloudops/portal-session";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
 import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
+import { cloudFamilyLabel, cloudFamilyLifecycleLabel } from "@/server/cloudops/family";
 import {
   BODY_CLASS,
   CARD_META_CLASS,
@@ -31,9 +32,9 @@ export default async function VpsPortalHomePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className={PAGE_TITLE_CLASS}>Máy VPS</h1>
+        <h1 className={PAGE_TITLE_CLASS}>Dịch vụ cloud</h1>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-          Xem trạng thái máy, mở console, quản lý ảnh chụp và sao lưu.
+          Xem VPS, Dedicated Server và Public Cloud thuộc tài khoản của bạn.
         </p>
       </div>
       {services.length === 0 ? (
@@ -47,7 +48,26 @@ export default async function VpsPortalHomePage() {
       ) : (
         <div className="space-y-3">
           {services.map((service) => {
-            const resource = service.resources[0];
+            const resource = service.resources.find((row) => row.kind === "VPS" || row.kind === "DEDICATED_SERVER" || row.kind === "PROJECT") ?? service.resources[0];
+            if (service.family !== "VPS") {
+              return (
+                <Link key={service.id} href={`/${service.id}`} className={`block ${CARD_PORTAL}`}>
+                  <p className={CARD_TITLE_CLASS}>{cloudFamilyLabel(service.family)}</p>
+                  <p className={`mt-1 ${BODY_CLASS}`}>{resource?.hostname || resource?.providerResourceId || service.planCode}</p>
+                  <p className={CARD_META_CLASS}>
+                    {service.sku} · {service.datacenter}
+                  </p>
+                  <p className={CARD_META_CLASS}>
+                    {cloudFamilyLifecycleLabel({
+                      family: service.family,
+                      status: service.status,
+                      lifecyclePhase: service.lifecyclePhase,
+                      expiresAt: service.expiresAt,
+                    })}
+                  </p>
+                </Link>
+              );
+            }
             return (
               <Link key={service.id} href={`/${service.id}`} className={`block ${CARD_PORTAL}`}>
                 <p className={CARD_TITLE_CLASS}>{resource?.hostname || service.osImage}</p>

@@ -266,6 +266,7 @@ export async function createCloudRenewalOrder(input: {
   if (!duration) throw new AppError("Chọn thời hạn gia hạn.", 400, "RENEW_SKU");
   const service = await getCustomerCloudService(input.actor, input.serviceId);
   if (!service) throw new AppError("Không tìm thấy máy", 404, "SERVICE_NOT_FOUND");
+  if (service.family !== "VPS") throw new AppError("Gia hạn VPS không áp dụng cho dòng sản phẩm này.", 409, "FAMILY_NOT_VPS");
   if (service.status === "CANCELLED") throw new AppError("Máy đã hủy, không gia hạn được.", 409, "SERVICE_CANCELLED");
   if (!isCloudOpsPilotOs(service.osImage)) {
     throw new AppError("Máy thiếu hệ điều hành để gia hạn.", 409, "OS_REQUIRED");
@@ -599,7 +600,7 @@ export async function runPaidCloudRenewals() {
 
 export async function expireOverdueCloudServices() {
   const rows = await prisma.cloudService.findMany({
-    where: { status: "ACTIVE", expiresAt: { lt: new Date(Date.now() - cloudOpsGraceMs()) } },
+    where: { family: "VPS", status: "ACTIVE", expiresAt: { lt: new Date(Date.now() - cloudOpsGraceMs()) } },
     include: {
       resources: { take: 1 },
       renewals: {
@@ -714,6 +715,7 @@ export async function sendCloudRenewalReminders() {
 
   const upcoming = await prisma.cloudService.findMany({
     where: {
+      family: "VPS",
       status: "ACTIVE",
       expiresAt: { gt: new Date(now), lte: new Date(now + 7 * DAY_MS) },
     },
@@ -741,6 +743,7 @@ export async function sendCloudRenewalReminders() {
   if (graceMs > 0) {
     const inGrace = await prisma.cloudService.findMany({
       where: {
+        family: "VPS",
         status: "ACTIVE",
         expiresAt: { lt: new Date(now), gte: new Date(now - graceMs) },
       },
@@ -798,7 +801,7 @@ export async function sendCloudRenewalReminders() {
   }
 
   const expired = await prisma.cloudService.findMany({
-    where: { status: "EXPIRED" },
+    where: { family: "VPS", status: "EXPIRED" },
     take: 50,
   });
   for (const service of expired) {

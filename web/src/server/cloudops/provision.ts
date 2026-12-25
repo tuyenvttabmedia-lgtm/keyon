@@ -470,6 +470,9 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
   if (item.cloudRenewal) {
     throw new Error("Đơn gia hạn không cấp phát máy mới");
   }
+  if (item.cloudService && item.cloudService.family !== "VPS") {
+    throw new Error("Provisioner VPS không dùng cho dòng sản phẩm này");
+  }
   if (item.quantity !== 1) {
     throw new Error("Pilot chỉ cấp phát một máy mỗi đơn");
   }

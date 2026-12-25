@@ -4,6 +4,8 @@ import { readSession } from "@/lib/auth";
 import { staffHasCapability } from "@/lib/staff-access";
 import { AdminPageHeader } from "@/app/admin/ui/AdminPageHeader";
 import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
+import { cloudFamilyLabel, cloudFamilyLifecycleLabel, cloudResourceKindLabel } from "@/server/cloudops/family";
+import { cloudCapabilitiesFor, cloudCapabilityStatusLabel } from "@/server/cloudops/capabilities";
 import { loadCloudOpsServiceDetail } from "@/server/cloudops/admin-query";
 import { formatWhen, moneyVnd } from "../../cloudops-chrome";
 import { CloudOpsRenewalActionButton } from "../../cloudops-actions";
@@ -32,20 +34,36 @@ export default async function CloudOpsServiceDetailPage({ params }: { params: Pr
       />
       <section className="rounded-xl border border-border bg-card px-4 py-3 space-y-1">
         <p className={BODY_CLASS}>
-          {cloudServiceLifecycleLabel({
+          {cloudFamilyLabel(service.family)}
+          {" · "}
+          {cloudFamilyLifecycleLabel({
+            family: service.family,
             status: service.status,
+            lifecyclePhase: service.lifecyclePhase,
             expiresAt: service.expiresAt,
-            renewalStatus: service.renewals[0]?.status,
-            resourceState: resource?.providerState,
-          })}
+          }) ??
+            cloudServiceLifecycleLabel({
+              status: service.status,
+              expiresAt: service.expiresAt,
+              renewalStatus: service.renewals[0]?.status,
+              resourceState: resource?.providerState,
+            })}
         </p>
         <p className={CARD_META_CLASS}>Bắt đầu {formatWhen(service.startsAt)}</p>
         <p className={CARD_META_CLASS}>Hết hạn {formatWhen(service.expiresAt)}</p>
         <p className={CARD_META_CLASS}>
           Plan {service.planCode} · {service.datacenter} · {service.osImage}
         </p>
+        {service.projectRef ? <p className={CARD_META_CLASS}>Project {service.projectRef}</p> : null}
+        {service.tenantRef ? <p className={CARD_META_CLASS}>Tenant {service.tenantRef}</p> : null}
         <p className={CARD_META_CLASS}>Giá bán {moneyVnd(service.salePriceVnd)}</p>
-        {canSeeCost ? <p className={CARD_META_CLASS}>Giá vốn đã ghi {moneyVnd(service.costVnd)}</p> : null}
+        {canSeeCost ? (
+          <p className={CARD_META_CLASS}>
+            {service.family === "VPS" || service.costVnd > 0
+              ? `Giá vốn đã ghi ${moneyVnd(service.costVnd)}`
+              : "Giá vốn chưa có dữ liệu xác minh"}
+          </p>
+        ) : null}
         <p className={CARD_META_CLASS}>
           Đơn{" "}
           <Link href={`/admin/orders/${service.order.id}`} className={LINK_ACCENT_CLASS}>
@@ -57,18 +75,59 @@ export default async function CloudOpsServiceDetailPage({ params }: { params: Pr
       </section>
       <section className="space-y-2">
         <h2 className={SECTION_LEAD_CLASS}>Tài nguyên</h2>
-        {resource ? (
-          <p className={BODY_CLASS}>
-            <Link href={`/admin/cloudops/resources/${resource.id}`} className={LINK_ACCENT_CLASS}>
-              {resource.providerResourceId}
-            </Link>
-            {" · "}
-            {resource.ipv4} · {resource.hostname ?? "chưa có hostname"} · {resource.providerState ?? resource.status}
-          </p>
-        ) : (
-          <p className={BODY_CLASS}>Chưa gắn máy.</p>
-        )}
+        {service.resources.length === 0 ? <p className={BODY_CLASS}>Chưa gắn tài nguyên.</p> : null}
+        {service.resources.map((row) => (
+          <div key={row.id} className="space-y-1">
+            <p className={BODY_CLASS}>
+              <Link href={`/admin/cloudops/resources/${row.id}`} className={LINK_ACCENT_CLASS}>
+                {row.providerResourceId}
+              </Link>
+              {" · "}
+              {cloudResourceKindLabel(row.kind)}
+              {row.ipv4 ? ` · ${row.ipv4}` : ""}
+              {row.hostname ? ` · ${row.hostname}` : ""}
+              {" · "}
+              {row.providerState ?? row.status}
+            </p>
+            {row.dedicatedSpec ? (
+              <p className={CARD_META_CLASS}>
+                {[
+                  row.dedicatedSpec.serverModel,
+                  row.dedicatedSpec.cpu,
+                  row.dedicatedSpec.ram,
+                  row.dedicatedSpec.storage,
+                  row.dedicatedSpec.raid,
+                  row.dedicatedSpec.bandwidth,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Thông số phần cứng chưa có dữ liệu xác minh"}
+              </p>
+            ) : null}
+          </div>
+        ))}
       </section>
+      {service.family !== "VPS" ? (
+        <section className="space-y-2">
+          <h2 className={SECTION_LEAD_CLASS}>Capability</h2>
+          {cloudCapabilitiesFor(service.family).map((row) => (
+            <p key={row.id} className={CARD_META_CLASS}>
+              {row.label} · {cloudCapabilityStatusLabel(row.status)} · {row.note}
+            </p>
+          ))}
+        </section>
+      ) : null}
+      {service.family === "PUBLIC_CLOUD" ? (
+        <section className="space-y-2">
+          <h2 className={SECTION_LEAD_CLASS}>Usage</h2>
+          {service.usageRecords.length === 0 ? <p className={BODY_CLASS}>Chưa có bản ghi usage.</p> : null}
+          {service.usageRecords.map((row) => (
+            <p key={row.id} className={CARD_META_CLASS}>
+              {row.meter} · {row.quantity.toString()} {row.unit} · {row.reconcileStatus}
+              {row.unitCostCents == null ? " · chưa có đơn giá xác minh" : ""}
+            </p>
+          ))}
+        </section>
+      ) : null}
       <section className="space-y-2">
         <h2 className={SECTION_LEAD_CLASS}>Gia hạn</h2>
         {service.renewals.length === 0 ? <p className={BODY_CLASS}>Chưa có lần gia hạn.</p> : null}
@@ -81,10 +140,10 @@ export default async function CloudOpsServiceDetailPage({ params }: { params: Pr
               {row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""}
               {row.errorNote ? ` · ${row.errorNote}` : ""}
             </p>
-            {canOperate && (row.status === "UNKNOWN" || row.status === "RENEWING") ? (
+            {canOperate && service.family === "VPS" && (row.status === "UNKNOWN" || row.status === "RENEWING") ? (
               <CloudOpsRenewalActionButton renewalId={row.id} action="reconcile" />
             ) : null}
-            {canOperate && row.status === "FAILED" ? (
+            {canOperate && service.family === "VPS" && row.status === "FAILED" ? (
               <CloudOpsRenewalActionButton renewalId={row.id} action="retry" />
             ) : null}
           </div>

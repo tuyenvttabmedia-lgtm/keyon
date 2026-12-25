@@ -775,6 +775,40 @@ enum CloudServiceStatus {
   CANCELLED
 }
 
+enum CloudProductFamily {
+  VPS
+  DEDICATED
+  PUBLIC_CLOUD
+}
+
+enum CloudResourceKind {
+  VPS
+  DEDICATED_SERVER
+  PROJECT
+  INSTANCE
+  VOLUME
+  NETWORK
+  PUBLIC_IP
+  SNAPSHOT
+  BACKUP
+}
+
+enum CloudUsageMeter {
+  COMPUTE
+  STORAGE
+  NETWORK
+  PUBLIC_IP
+  SNAPSHOT
+  BACKUP
+}
+
+enum CloudUsageReconcileStatus {
+  IMPORTED
+  RECONCILED
+  MISMATCH
+  BLOCKED
+}
+
 enum CloudResourceStatus {
   RECORDED
   SYNCED
@@ -871,15 +905,25 @@ model CloudProviderCredential {
 
 /// KEYON pilot SKU mapped to the OVHcloud plan used for that term.
 model CloudPlanMapping {
-  id             String   @id @default(cuid())
-  sku            String   @unique
+  id             String             @id @default(cuid())
+  sku            String             @unique
+  family         CloudProductFamily @default(VPS)
+  enabled        Boolean            @default(true)
+  providerProduct String?
   planCode       String
   datacenter     String
+  region         String?
   durationMonths Int
+  billingModel   String             @default("TERM")
+  setupFeeCents  Int?
+  recurringFeeCents Int?
+  usageBased     Boolean            @default(false)
   /// Allowed OS labels for this SKU. Empty means the KEYON Linux pilot list.
   osImages       Json?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([family, enabled])
 }
 
 /// Commercial VPS sold to one customer. Status here does not change Order.status.
@@ -893,9 +937,14 @@ model CloudService {
   user          User?              @relation(fields: [userId], references: [id])
   customerEmail String
   sku           String
+  family        CloudProductFamily @default(VPS)
   planCode      String
   osImage       String
   datacenter    String
+  providerRef   String?
+  tenantRef     String?
+  projectRef    String?
+  lifecyclePhase String?
   status        CloudServiceStatus @default(ACTIVE)
   salePriceVnd  Int
   costVnd       Int
@@ -910,10 +959,12 @@ model CloudService {
   operations CloudOperation[]
   alerts    CloudOpsAlert[]
   costSnapshots CloudCostSnapshot[]
+  usageRecords CloudUsageRecord[]
 
   @@index([customerEmail])
   @@index([userId])
   @@index([status, expiresAt])
+  @@index([family, status])
 }
 
 /// Paid KEYON renewal for one existing VPS. Does not provision a second machine.
@@ -962,6 +1013,11 @@ model CloudResource {
   providerAccountId  String
   providerAccount    CloudProviderAccount @relation(fields: [providerAccountId], references: [id])
   providerResourceId String
+  kind               CloudResourceKind   @default(VPS)
+  parentResourceId   String?
+  parentResource     CloudResource?      @relation("CloudResourceTree", fields: [parentResourceId], references: [id])
+  children           CloudResource[]     @relation("CloudResourceTree")
+  providerProjectId  String?
   hostname           String?
   ipv4               String
   region             String
@@ -974,9 +1030,63 @@ model CloudResource {
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
+  dedicatedSpec CloudDedicatedSpec?
+
   @@unique([providerAccountId, providerResourceId])
   @@index([cloudServiceId])
   @@index([ipv4])
+  @@index([kind])
+  @@index([parentResourceId])
+}
+
+/// Verified Dedicated Server hardware. Empty fields mean the source is not verified.
+model CloudDedicatedSpec {
+  id                 String        @id @default(cuid())
+  cloudResourceId    String        @unique
+  cloudResource      CloudResource @relation(fields: [cloudResourceId], references: [id], onDelete: Cascade)
+  serverModel        String?
+  cpu                String?
+  ram                String?
+  storage            String?
+  raid               String?
+  network            String?
+  bandwidth          String?
+  osOptions          Json?
+  setupFeeCents      Int?
+  monthlyCostCents   Int?
+  currency           String?
+  contractTerm       String?
+  availabilityStatus String?
+  installationStatus String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+}
+
+/// Historical provider usage. Rows are appended and never overwritten.
+model CloudUsageRecord {
+  id                  String                     @id @default(cuid())
+  cloudServiceId      String
+  cloudService        CloudService               @relation(fields: [cloudServiceId], references: [id], onDelete: Cascade)
+  cloudResourceId     String?
+  source              String
+  providerResourceId  String
+  meter               CloudUsageMeter
+  quantity            Decimal                    @db.Decimal(18, 6)
+  unit                String
+  periodStart         DateTime
+  periodEnd           DateTime
+  unitCostCents       Int?
+  currency            String?
+  fxRateVnd           Int?
+  fxCapturedAt        DateTime?
+  importedAt          DateTime                   @default(now())
+  reconcileStatus     CloudUsageReconcileStatus  @default(IMPORTED)
+  providerInvoiceRef  String?
+  dedupeKey           String                     @unique
+  createdAt           DateTime                   @default(now())
+
+  @@index([cloudServiceId, periodStart])
+  @@index([reconcileStatus, importedAt])
 }
 
 /// One admin-triggered provision intent per order item. Checkout is never retried blindly.
@@ -1086,7 +1196,8 @@ model CloudFxSnapshot {
 
 /// Provider catalog cache. Separate from the KEYON sellable catalog.
 model CloudCatalogPlan {
-  id           String   @id @default(cuid())
+  id           String             @id @default(cuid())
+  family       CloudProductFamily @default(VPS)
   planCode     String
   datacenter   String
   duration     String
@@ -1095,10 +1206,10 @@ model CloudCatalogPlan {
   priceText    String?
   osImages     Json?
   syncedAt     DateTime
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
-  @@unique([planCode, datacenter, duration])
+  @@unique([family, planCode, datacenter, duration])
 }
 
 /// Backup Standard fee. Amount stays null until a verified source is recorded.

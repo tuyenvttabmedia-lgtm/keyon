@@ -10,7 +10,11 @@ export async function listCustomerCloudServices(actor: CustomerActor) {
   return prisma.cloudService.findMany({
     where: { order: orderWhere },
     include: {
-      resources: { take: 1, orderBy: { createdAt: "asc" } },
+      resources: {
+        orderBy: { createdAt: "asc" },
+        include: { dedicatedSpec: true },
+      },
+      usageRecords: { orderBy: { periodStart: "desc" }, take: 40 },
       order: { select: { code: true, status: true } },
       orderItem: { select: { variant: { select: { planSpecs: true } } } },
       renewals: {
@@ -32,7 +36,11 @@ export async function getCustomerCloudService(actor: CustomerActor, id: string) 
   const service = await prisma.cloudService.findUnique({
     where: { id },
     include: {
-      resources: { take: 1, orderBy: { createdAt: "asc" } },
+      resources: {
+        orderBy: { createdAt: "asc" },
+        include: { dedicatedSpec: true },
+      },
+      usageRecords: { orderBy: { periodStart: "desc" }, take: 40 },
       order: { select: { id: true, userId: true, email: true, code: true, status: true } },
       orderItem: { select: { variant: { select: { planSpecs: true, name: true } } } },
       renewals: {

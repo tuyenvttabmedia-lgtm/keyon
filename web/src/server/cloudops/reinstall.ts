@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { finishCloudOperation } from "@/server/cloudops/operations";
 import { beginLockedCloudOperation, findConflictingCloudOperation } from "@/server/cloudops/resource-lock";
 import type { CustomerActor } from "@/server/org/customer-order-access";
+import { cloudOpsFamilyAllowsVpsWorkflow } from "@/server/cloudops/family";
 
 export async function readCustomerCloudReinstallOffer(actor: CustomerActor, serviceId: string) {
   const service = await getCustomerCloudService(actor, serviceId);
@@ -26,6 +27,9 @@ export async function requestCustomerCloudReinstall(input: {
 }) {
   const service = await getCustomerCloudService(input.actor, input.serviceId);
   if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
+  if (!cloudOpsFamilyAllowsVpsWorkflow(service.family)) {
+    return { ok: false as const, status: 409, error: "Cài lại máy chỉ áp dụng cho VPS." };
+  }
   if (!cloudOpsReinstallEnabled()) {
     return { ok: false as const, status: 409, error: "Cài lại máy đang tắt." };
   }

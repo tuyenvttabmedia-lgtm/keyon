@@ -7,6 +7,7 @@ import {
   finishCloudOperation,
 } from "@/server/cloudops/operations";
 import { beginLockedCloudOperation, cloudOpsIdempotencyKey } from "@/server/cloudops/resource-lock";
+import { cloudOpsFamilyAllowsVpsWorkflow } from "@/server/cloudops/family";
 import type { CustomerActor } from "@/server/org/customer-order-access";
 import type { CloudOperationType } from "@prisma/client";
 
@@ -92,10 +93,13 @@ export async function runCustomerCloudPower(input: {
 }) {
   const service = await getCustomerCloudService(input.actor, input.serviceId);
   if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
+  if (!cloudOpsFamilyAllowsVpsWorkflow(service.family)) {
+    return { ok: false as const, status: 409, error: "Thao tác này chỉ áp dụng cho VPS." };
+  }
   if (service.status !== "ACTIVE" || service.expiresAt.getTime() < Date.now()) {
     return { ok: false as const, status: 409, error: "Máy đã hết hạn. Gia hạn để dùng tiếp." };
   }
-  const resource = service.resources[0];
+  const resource = service.resources.find((row) => row.kind === "VPS") ?? service.resources[0];
   const serviceName = resource?.providerResourceId?.trim() ?? "";
   if (!resource || !/^[A-Za-z0-9._-]+$/.test(serviceName)) {
     return { ok: false as const, status: 409, error: "Máy chưa sẵn sàng" };
