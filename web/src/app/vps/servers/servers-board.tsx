@@ -273,7 +273,7 @@ export function ServersBoard({
                 setQuery(event.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm theo tên VPS, IP hoặc mã dịch vụ..."
+              placeholder="Tìm theo tên VPS, IP, mã gói hoặc mã đơn..."
               className={`h-10 w-full rounded-xl border border-border bg-navy-soft pl-9 pr-3 ${INPUT_TEXT_CLASS}`}
             />
           </label>

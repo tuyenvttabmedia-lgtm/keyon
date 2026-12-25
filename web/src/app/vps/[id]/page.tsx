@@ -77,6 +77,7 @@ export default async function VpsPortalDetailPage({
           id: row.id,
           type: row.type,
           status: row.status,
+          createdAt: row.createdAt,
           safeErrorMessage: row.safeErrorMessage,
         }))}
       />
@@ -350,7 +351,7 @@ export default async function VpsPortalDetailPage({
           <ul className="mt-3 space-y-2">
             {operations.map((row) => (
               <li key={row.id} className={CARD_META_CLASS}>
-                {cloudOperationLabel(row.type)} · {cloudOperationStatusLabel(row.status)}
+                {row.createdAt.toLocaleString("vi-VN")} · {cloudOperationLabel(row.type)} · {cloudOperationStatusLabel(row.status)}
                 {row.status === "UNKNOWN" || row.status === "RUNNING" ? " · Đang xử lý, chưa gửi lại" : ""}
                 {row.safeErrorMessage ? ` · ${portalCustomerActionError(row.safeErrorMessage)}` : ""}
               </li>

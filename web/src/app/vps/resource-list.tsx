@@ -10,6 +10,7 @@ export function PortalResourceList({
   actionLabel,
   hash,
   emptyLinks,
+  listCapped = false,
 }: {
   machines: PortalMachineRow[];
   emptyTitle: string;
@@ -17,6 +18,7 @@ export function PortalResourceList({
   actionLabel: string;
   hash: string;
   emptyLinks?: { href: string; label: string }[];
+  listCapped?: boolean;
 }) {
   return (
     <section className={CARD_PORTAL}>
@@ -76,6 +78,9 @@ export function PortalResourceList({
           </table>
         </div>
       )}
+      {listCapped && machines.length > 0 ? (
+        <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các máy VPS mới nhất.</p>
+      ) : null}
     </section>
   );
 }

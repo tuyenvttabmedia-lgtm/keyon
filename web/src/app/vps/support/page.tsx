@@ -5,6 +5,8 @@ import {
   loadPortalDomainPurchases,
   loadPortalHostingPurchases,
   loadPortalSslPurchases,
+  countPortalOpenTickets,
+  countPortalTickets,
   loadPortalTickets,
 } from "@/server/cloudops/portal-account";
 import { PORTAL_TICKET_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
@@ -23,14 +25,16 @@ export default async function VpsSupportPage({
   const { session, storefront } = await requirePortalPage();
   const query = ((await searchParams).q ?? "").trim();
   const actor = { id: session.id, email: session.email };
-  const [allTickets, cloudOrders, hosting, domains, ssl] = await Promise.all([
+  const [allTickets, ticketTotal, openTickets, cloudOrders, hosting, domains, ssl] = await Promise.all([
     loadPortalTickets(actor),
+    countPortalTickets(session.id),
+    countPortalOpenTickets(session.id),
     loadPortalCloudOrders(actor),
     loadPortalHostingPurchases(actor),
     loadPortalDomainPurchases(actor),
     loadPortalSslPurchases(actor),
   ]);
-  const open = allTickets.filter((row) => row.status === "OPEN" || row.status === "IN_PROGRESS").length;
+  const open = openTickets;
   const orderChoices = new Map<string, { code: string; paid: boolean }>();
   for (const order of cloudOrders) orderChoices.set(order.id, { code: order.code, paid: order.paid });
   for (const row of [...hosting, ...domains, ...ssl]) {
@@ -47,7 +51,7 @@ export default async function VpsSupportPage({
         lead="Gửi yêu cầu hỗ trợ và theo dõi trạng thái ngay trên portal. Đội ngũ KEYON phản hồi trong giờ làm việc."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <PortalKpi icon={Headphones} tone="bg-sky-50 text-sky-700" label="Yêu cầu đã gửi" value={allTickets.length} />
+        <PortalKpi icon={Headphones} tone="bg-sky-50 text-sky-700" label="Yêu cầu đã gửi" value={ticketTotal} />
         <PortalKpi icon={MessageSquare} tone="bg-amber-50 text-amber-700" label="Đang mở" value={open} />
         <PortalKpi icon={LifeBuoy} tone="bg-emerald-50 text-emerald-700" label="Thời gian phản hồi" value="Giờ làm việc" />
       </div>
@@ -56,7 +60,7 @@ export default async function VpsSupportPage({
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Mô tả máy chủ, tên miền hoặc lỗi đang gặp. Ghi mã đơn nếu yêu cầu liên quan đến thanh toán.</p>
         <PortalSupportForm orders={[...orderChoices.entries()].map(([id, order]) => ({ id, code: order.code }))} />
       </section>
-      {allTickets.length === 0 ? (
+      {ticketTotal === 0 ? (
         <PortalEmptyPanel title="Chưa có yêu cầu hỗ trợ" body="Yêu cầu đã gửi sẽ hiện tại đây cùng trạng thái xử lý." />
       ) : tickets.length === 0 ? (
         <PortalEmptyPanel

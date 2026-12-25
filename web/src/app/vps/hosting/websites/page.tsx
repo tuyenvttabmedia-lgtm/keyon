@@ -49,7 +49,7 @@ export default async function VpsHostingWebsitesPage({
       ) : websites.length === 0 ? (
         <PortalEmptyPanel
           title="Không có website khớp từ khóa"
-          body="Thử lại với tên gói hoặc mã đơn khác."
+          body="Thử lại với tên gói, mã gói hoặc mã đơn khác."
           links={[{ href: "/hosting/websites", label: "Xem tất cả website" }]}
         />
       ) : (
@@ -69,7 +69,10 @@ export default async function VpsHostingWebsitesPage({
                 {websites.map((row) => (
                   <tr key={row.id} className="border-b border-border/70">
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.name}</td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.plan}</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
+                      {row.plan}
+                      <span className="mt-1 block">Mã gói {row.sku}</span>
+                    </td>
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.orderCode}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Thông tin tên miền hiện sau khi cấp phát</td>
                     <td className="py-3">

@@ -4,7 +4,7 @@ import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { PortalResourceList } from "../resource-list";
 import { PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
 import { LifeBuoy, Monitor } from "lucide-react";
-import { portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_SERVICE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -36,10 +36,11 @@ export default async function VpsSnapshotsPage({
       <PortalResourceList
         machines={machines}
         emptyTitle={recorded.length === 0 ? "Chưa có VPS để quản lý ảnh chụp" : "Không có máy khớp từ khóa"}
-        emptyBody={recorded.length === 0 ? "Ảnh chụp hiện khi tài khoản đã có VPS được ghi nhận." : "Thử lại với tên máy, IP hoặc mã đơn khác."}
+        emptyBody={recorded.length === 0 ? "Ảnh chụp hiện khi tài khoản đã có VPS được ghi nhận." : "Thử lại với tên máy, IP, mã gói hoặc mã đơn khác."}
         actionLabel="Quản lý ảnh chụp"
         hash="snapshot"
         emptyLinks={recorded.length === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/snapshots", label: "Xem tất cả máy" }]}
+        listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       />
       <PortalQuickGrid
         title="Thao tác liên quan"

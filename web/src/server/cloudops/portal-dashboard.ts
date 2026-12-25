@@ -80,7 +80,7 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
         providerState === "running"
           ? `Hoạt động ${runningDays} ngày`
           : providerState === "stopped"
-            ? "Đã tắt"
+            ? "Đã dừng"
             : cloudOpsProviderStateLabel(providerState) ?? "Đã ghi nhận",
       expiresLabel: service.expiresAt.toLocaleDateString("vi-VN"),
       daysLeft,

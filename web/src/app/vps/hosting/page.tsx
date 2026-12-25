@@ -28,6 +28,7 @@ export default async function VpsHostingPage({
         name: row.name,
         code: row.orderCode,
         plan: row.plan,
+        sku: row.sku,
         domain: "Thông tin tên miền hiện sau khi cấp phát",
         status: row.paid ? "paid" : "pending",
         statusLabel: row.paid ? "Đã thanh toán" : row.statusLabel,

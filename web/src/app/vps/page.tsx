@@ -122,7 +122,7 @@ export default async function VpsPortalHomePage() {
                 <div>
                   <p className={CARD_TITLE_CLASS}>{row.orderCode}</p>
                   <p className={CARD_META_CLASS}>
-                    {row.name} · {row.statusLabel}
+                    {row.name} · Mã gói {row.sku} · {row.statusLabel}
                   </p>
                 </div>
                 <a href={`${storefront}/checkout/${row.orderId}`} className={LINK_ACCENT_CLASS}>

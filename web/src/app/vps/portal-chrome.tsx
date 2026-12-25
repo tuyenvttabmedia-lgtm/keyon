@@ -19,14 +19,14 @@ import { ELEVATION_NONE, TRANSITION_UI } from "@/storefront/effects";
 
 function portalSearchTarget(path: string) {
   if (path === "/hosting/websites") {
-    return { action: "/hosting/websites", placeholder: "Tìm website hoặc mã đơn Hosting..." };
+    return { action: "/hosting/websites", placeholder: "Tìm website, mã gói hoặc mã đơn Hosting..." };
   }
   if (path === "/hosting" || path.startsWith("/hosting/")) {
-    return { action: "/hosting", placeholder: "Tìm hosting, gói hoặc mã đơn..." };
+    return { action: "/hosting", placeholder: "Tìm hosting, gói, mã gói hoặc mã đơn..." };
   }
-  if (path === "/billing") return { action: "/billing", placeholder: "Tìm theo mã đơn, tên dịch vụ hoặc thanh toán..." };
-  if (path === "/domains") return { action: "/domains", placeholder: "Tìm đơn tên miền..." };
-  if (path === "/ssl") return { action: "/ssl", placeholder: "Tìm đơn chứng chỉ SSL..." };
+  if (path === "/billing") return { action: "/billing", placeholder: "Tìm theo mã đơn, tên dịch vụ, mã gói hoặc thanh toán..." };
+  if (path === "/domains") return { action: "/domains", placeholder: "Tìm tên miền, mã gói hoặc mã đơn..." };
+  if (path === "/ssl") return { action: "/ssl", placeholder: "Tìm chứng chỉ SSL, mã gói hoặc mã đơn..." };
   if (path === "/renewals") return { action: "/renewals", placeholder: "Tìm máy cần gia hạn..." };
   if (path === "/console") return { action: "/console", placeholder: "Tìm VPS để mở console..." };
   if (path === "/snapshots") return { action: "/snapshots", placeholder: "Tìm VPS để quản lý ảnh chụp..." };
@@ -38,8 +38,8 @@ function portalSearchTarget(path: string) {
   if (path === "/public-cloud") return { action: "/public-cloud", placeholder: "Tìm dịch vụ Public Cloud..." };
   if (path === "/dedicated") return { action: "/dedicated", placeholder: "Tìm Dedicated Server..." };
   if (path === "/account") return { action: "/support", placeholder: "Tìm yêu cầu hỗ trợ..." };
-  if (path === "/") return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã dịch vụ..." };
-  return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã dịch vụ..." };
+  if (path === "/") return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã gói hoặc mã đơn..." };
+  return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã gói hoặc mã đơn..." };
 }
 
 export function PortalChrome({

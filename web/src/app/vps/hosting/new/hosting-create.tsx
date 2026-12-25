@@ -170,6 +170,7 @@ export function HostingCreate({
                           {row.plan.fit || row.plan.summary ? (
                             <p className={`mt-1 ${CARD_META_CLASS}`}>{row.plan.fit || row.plan.summary}</p>
                           ) : null}
+                          {price?.sku ? <p className={`mt-1 ${CARD_META_CLASS}`}>Mã gói {price.sku}</p> : null}
                           {price ? (
                             <p className={`mt-3 ${CARD_PRICE_CLASS}`}>
                               {formatVnd(price.priceVnd)}
@@ -227,6 +228,7 @@ export function HostingCreate({
                             <p className={CARD_TITLE_CLASS}>{item.termLabel}</p>
                             {save ? <span className={`rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 ${BADGE_CLASS}`}>Tiết kiệm {save}%</span> : null}
                           </div>
+                          {item.sku ? <p className={`mt-1 ${CARD_META_CLASS}`}>Mã gói {item.sku}</p> : null}
                           <p className={`mt-2 ${CARD_PRICE_CLASS}`}>{formatVnd(item.priceVnd)}</p>
                           {item.compareAtPriceVnd && save ? <p className={`mt-1 ${COMPARE_PRICE_CLASS}`}>{formatVnd(item.compareAtPriceVnd)}</p> : null}
                         </button>
@@ -269,6 +271,7 @@ export function HostingCreate({
               {selected && variant ? (
                 <dl className="mt-4 space-y-2">
                   <Row label="Gói dịch vụ" value={selected.plan.name} />
+                  <Row label="Mã gói" value={variant.sku || "Chưa có"} />
                   <Row label="Thời hạn" value={variant.termLabel} />
                   <Row label="Giá gói" value={formatVnd(variant.priceVnd)} price />
                   <Row label="Tên website" value={siteName.trim() || "Chưa nhập"} />
@@ -312,6 +315,7 @@ export function HostingCreate({
             </h2>
             <dl className="mt-4 space-y-2">
               <Row label="Gói dịch vụ" value={selected?.plan.name || "Chưa chọn"} />
+              <Row label="Mã gói" value={variant?.sku || "Chưa chọn"} />
               <Row label="Thời hạn" value={variant?.termLabel || "Chưa chọn"} />
               <Row
                 label="Giá gói"

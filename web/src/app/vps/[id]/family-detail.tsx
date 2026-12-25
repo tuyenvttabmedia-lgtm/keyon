@@ -91,7 +91,7 @@ export function CloudFamilyDetail({
   tenantRef: string | null;
   resources: FamilyResource[];
   usageRecords: FamilyUsage[];
-  operations: Array<{ id: string; type: string; status: string; safeErrorMessage?: string | null }>;
+  operations: Array<{ id: string; type: string; status: string; createdAt?: Date; safeErrorMessage?: string | null }>;
 }) {
   const dedicated = resources.find((row) => row.kind === "DEDICATED_SERVER") ?? resources[0];
   const spec = dedicated?.dedicatedSpec;
@@ -273,6 +273,7 @@ export function CloudFamilyDetail({
           <ul className="mt-3 space-y-2">
             {operations.map((row) => (
               <li key={row.id} className={CARD_META_CLASS}>
+                {row.createdAt ? `${row.createdAt.toLocaleString("vi-VN")} · ` : ""}
                 {cloudOperationLabel(row.type)} · {cloudOperationStatusLabel(row.status)}
                 {row.safeErrorMessage ? ` · ${portalCustomerActionError(row.safeErrorMessage)}` : ""}
               </li>

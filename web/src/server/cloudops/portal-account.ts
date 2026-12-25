@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { customerOrderWhere, type CustomerActor } from "@/server/org/customer-order-access";
 import { cloudOrderPaymentLabel } from "@/lib/cloudops-labels";
+import { portalPlanLabel } from "@/server/cloudops/portal-view";
 import {
   PORTAL_CLOUD_ORDER_TAKE,
   PORTAL_NOTIFICATION_TAKE,
@@ -175,17 +176,25 @@ export async function loadPortalCloudOrders(actor: CustomerActor) {
       createdAt: true,
       totalVnd: true,
       items: {
-        take: 4,
+        take: 8,
         select: {
           cloudRenewal: { select: { id: true } },
-          variant: { select: { sku: true, product: { select: { name: true } } } },
+          variant: { select: { sku: true, name: true, product: { select: { name: true } } } },
         },
       },
     },
   });
   return orders.map((order) => {
     const renewal = order.items.some((item) => item.cloudRenewal);
-    const productName = order.items[0]?.variant.product.name;
+    const first = order.items[0]?.variant;
+    const plan = portalPlanLabel(first?.product.name, first?.name);
+    const sku = first?.sku?.trim();
+    const extra = order.items
+      .slice(1)
+      .map((item) => portalPlanLabel(item.variant.product.name, item.variant.name))
+      .filter((name, index, rows) => name && rows.indexOf(name) === index && name !== plan);
+    const base = renewal ? "Gia hạn VPS" : plan || "VPS / cloud";
+    const withSku = sku ? `${base} · Mã gói ${sku}` : base;
     return {
       id: order.id,
       code: order.code,
@@ -195,7 +204,7 @@ export async function loadPortalCloudOrders(actor: CustomerActor) {
       createdAt: order.createdAt,
       createdLabel: order.createdAt.toLocaleDateString("vi-VN"),
       totalVnd: order.totalVnd,
-      kind: renewal ? "Gia hạn VPS" : productName || "VPS / cloud",
+      kind: extra.length > 0 ? `${withSku} · ${extra.join(" · ")}` : withSku,
     } satisfies PortalCloudOrderRow;
   });
 }
@@ -255,7 +264,7 @@ export async function loadPortalCatalogOffers(kind: "domain" | "ssl") {
         where: { active: true },
         orderBy: { priceVnd: "asc" },
         take: 1,
-        select: { id: true, priceVnd: true },
+        select: { id: true, sku: true, priceVnd: true },
       },
     },
   });
@@ -266,8 +275,17 @@ export async function loadPortalCatalogOffers(kind: "domain" | "ssl") {
       slug: product.slug,
       name: product.name,
       variantId: product.variants[0]?.id ?? "",
+      sku: product.variants[0]?.sku ?? "",
       priceVnd: product.variants[0]?.priceVnd ?? 0,
     }));
+}
+
+export async function countPortalTickets(userId: string) {
+  return prisma.supportTicket.count({ where: { userId } });
+}
+
+export async function countPortalNotifications(userId: string) {
+  return prisma.userNotification.count({ where: { userId } });
 }
 
 export async function loadPortalTickets(actor: CustomerActor) {

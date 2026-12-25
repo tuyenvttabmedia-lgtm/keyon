@@ -38,6 +38,7 @@ type HostingRow = {
   name: string;
   code: string;
   plan: string;
+  sku: string;
   domain: string;
   status: "paid" | "pending";
   statusLabel: string;
@@ -80,7 +81,7 @@ export function HostingBoard({
     if (tab !== "all" && service.status !== tab) return false;
     if (status !== "all" && service.status !== status) return false;
     if (plan !== "all" && service.plan !== plan) return false;
-    return [service.name, service.code, service.plan].join(" ").toLowerCase().includes(query.trim().toLowerCase());
+    return [service.name, service.code, service.plan, service.sku].join(" ").toLowerCase().includes(query.trim().toLowerCase());
   });
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -147,7 +148,7 @@ export function HostingBoard({
                 setQuery(event.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm theo tên gói hoặc mã đơn..."
+              placeholder="Tìm theo tên gói, mã gói hoặc mã đơn..."
               className={`h-10 w-full rounded-xl border border-border bg-navy-soft pl-9 pr-3 ${INPUT_TEXT_CLASS}`}
             />
           </label>
@@ -239,6 +240,7 @@ export function HostingBoard({
                     <td className="py-3 pr-3">
                       <p className={CARD_TITLE_CLASS}>{service.name}</p>
                       <p className={CARD_META_CLASS}>{service.code}</p>
+                      <p className={CARD_META_CLASS}>Mã gói {service.sku}</p>
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.plan}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.domain}</td>
@@ -264,7 +266,10 @@ export function HostingBoard({
               <article key={service.id} className={`rounded-2xl border border-border p-4 ${ELEVATION_NONE}`}>
                 <p className={CARD_TITLE_CLASS}>{service.name}</p>
                 <p className={CARD_META_CLASS}>{service.plan}</p>
+                <p className={CARD_META_CLASS}>Mã gói {service.sku}</p>
                 <p className={CARD_META_CLASS}>{service.code}</p>
+                <p className={CARD_META_CLASS}>{service.domain}</p>
+                <p className={CARD_META_CLASS}>{service.expiresLabel}</p>
                 <p className={CARD_META_CLASS}>{service.statusLabel}</p>
                 <a
                   href={service.paid ? `${storefront}/account/orders/${service.orderId}` : `${storefront}/checkout/${service.orderId}`}

@@ -4,6 +4,7 @@ import { LICENSE_TERMS } from "@/storefront/lib/license-catalog";
 
 export type HostingCatalogVariant = {
   id: string;
+  sku: string;
   term: string;
   termLabel: string;
   priceVnd: number;
@@ -68,6 +69,7 @@ export async function loadHostingCatalog(): Promise<HostingCatalogProduct[]> {
         orderBy: { priceVnd: "asc" },
         select: {
           id: true,
+          sku: true,
           name: true,
           priceVnd: true,
           compareAtPriceVnd: true,
@@ -95,6 +97,7 @@ export async function loadHostingCatalog(): Promise<HostingCatalogProduct[]> {
         };
         current.variants.push({
           id: variant.id,
+          sku: variant.sku,
           term: variant.licenseTerm || "",
           termLabel: cloudTermLabel(variant.licenseTerm) || variant.licenseTerm || "Theo gói",
           priceVnd: variant.priceVnd,

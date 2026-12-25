@@ -3,7 +3,7 @@ import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { PortalFamilyBoard } from "../family-board";
 import { PortalKpi, PortalPageHeader } from "../portal-ui";
-import { portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_SERVICE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -38,10 +38,11 @@ export default async function VpsDedicatedPage({
         emptyBody={
           recorded.length === 0
             ? "Quản lý Dedicated Server trên portal chưa khả dụng. Khi máy được ghi nhận, danh sách sẽ hiện tại đây."
-            : "Thử lại với tên máy hoặc mã đơn khác."
+            : "Thử lại với tên máy, mã gói hoặc mã đơn khác."
         }
         supportHref="/support"
         listHref={recorded.length === 0 ? undefined : "/dedicated"}
+        listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       />
     </div>
   );

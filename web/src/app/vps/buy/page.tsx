@@ -32,6 +32,7 @@ export default async function VpsBuyPage({
         name: plan.name,
         slug: product.slug,
         variantId: price?.id ?? "",
+        sku: price?.sku ?? "",
         fit: plan.fit || plan.summary,
         spec: plan.specs.map((spec) => `${spec.label}: ${spec.value}`).join(" · "),
         priceVnd: price?.priceVnd ?? 0,
@@ -40,9 +41,9 @@ export default async function VpsBuyPage({
     }),
   );
   const plans = allPlans.filter((plan) => portalQueryMatch(query, plan.name, plan.sku, plan.termLabel, plan.spec, plan.fit));
-  const visibleHosting = hostingPlans.filter((plan) => portalQueryMatch(query, plan.name, plan.fit, plan.spec, plan.termLabel));
-  const visibleDomains = domainOffers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug));
-  const visibleSsl = sslOffers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug));
+  const visibleHosting = hostingPlans.filter((plan) => portalQueryMatch(query, plan.name, plan.sku, plan.fit, plan.spec, plan.termLabel));
+  const visibleDomains = domainOffers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug, offer.sku));
+  const visibleSsl = sslOffers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug, offer.sku));
   const productSlug = allPlans[0]?.hrefSlug || "cloud-server";
   return (
     <div className="space-y-5">
@@ -117,6 +118,7 @@ export default async function VpsBuyPage({
               <section key={plan.key} className={CARD_PORTAL}>
                 <h3 className={CARD_TITLE_CLASS}>{plan.name}</h3>
                 <p className={`mt-1 ${CARD_META_CLASS}`}>{plan.termLabel}</p>
+                {plan.sku ? <p className={CARD_META_CLASS}>Mã gói {plan.sku}</p> : null}
                 {plan.spec ? <p className={`mt-2 ${CARD_META_CLASS}`}>{plan.spec}</p> : null}
                 <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{plan.priceVnd.toLocaleString("vi-VN")} ₫</p>
                 {plan.fit ? <p className={`mt-2 ${CARD_META_CLASS}`}>{plan.fit}</p> : null}
@@ -176,8 +178,8 @@ function CatalogOfferSection({
   emptyAll: string;
   emptyAllBody: string;
   emptyQuery: string;
-  offers: { slug: string; name: string; variantId: string; priceVnd: number }[];
-  visible: { slug: string; name: string; variantId: string; priceVnd: number }[];
+  offers: { slug: string; name: string; variantId: string; sku: string; priceVnd: number }[];
+  visible: { slug: string; name: string; variantId: string; sku: string; priceVnd: number }[];
   storefront: string;
 }) {
   return (
@@ -202,6 +204,7 @@ function CatalogOfferSection({
           {visible.map((offer) => (
             <section key={offer.slug} className={CARD_PORTAL}>
               <h3 className={CARD_TITLE_CLASS}>{offer.name}</h3>
+              {offer.sku ? <p className={`mt-1 ${CARD_META_CLASS}`}>Mã gói {offer.sku}</p> : null}
               <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{offer.priceVnd.toLocaleString("vi-VN")} ₫</p>
               <a
                 href={portalProductHref(storefront, offer.slug, offer.variantId)}

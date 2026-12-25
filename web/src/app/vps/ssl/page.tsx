@@ -19,7 +19,7 @@ export default async function VpsSslPage({
   const actor = { id: session.id, email: session.email };
   const [allPurchases, offers] = await Promise.all([loadPortalSslPurchases(actor), loadPortalCatalogOffers("ssl")]);
   const purchases = allPurchases.filter((row) => portalQueryMatch(query, row.name, row.plan, row.orderCode, row.sku));
-  const visibleOffers = offers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug));
+  const visibleOffers = offers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug, offer.sku));
   const paid = allPurchases.filter((row) => row.paid).length;
   return (
     <div className="space-y-5">
@@ -45,7 +45,7 @@ export default async function VpsSslPage({
           ]}
         />
       ) : purchases.length === 0 ? (
-        <PortalEmptyPanel title="Không có đơn khớp từ khóa" body="Thử lại với tên dịch vụ hoặc mã đơn khác." links={[{ href: "/ssl", label: "Xem tất cả đơn SSL" }]} />
+        <PortalEmptyPanel title="Không có đơn khớp từ khóa" body="Thử lại với tên dịch vụ, mã gói hoặc mã đơn khác." links={[{ href: "/ssl", label: "Xem tất cả đơn SSL" }]} />
       ) : (
         <section className={CARD_PORTAL}>
           <div className="overflow-x-auto">
@@ -66,6 +66,7 @@ export default async function VpsSslPage({
                     <td className="py-3 pr-3">
                       <p className={TABLE_CELL_CLASS}>{row.name}</p>
                       <p className={CARD_META_CLASS}>{row.plan}</p>
+                      <p className={CARD_META_CLASS}>Mã gói {row.sku}</p>
                     </td>
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.orderCode}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.createdLabel}</td>
@@ -94,6 +95,7 @@ export default async function VpsSslPage({
           {visibleOffers.map((offer) => (
             <section key={offer.slug} className={CARD_PORTAL}>
               <h2 className={CARD_TITLE_CLASS}>{offer.name}</h2>
+              {offer.sku ? <p className={`mt-1 ${CARD_META_CLASS}`}>Mã gói {offer.sku}</p> : null}
               <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{offer.priceVnd.toLocaleString("vi-VN")} ₫</p>
               <a
                 href={portalProductHref(storefront, offer.slug, offer.variantId)}

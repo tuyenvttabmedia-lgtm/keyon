@@ -10,12 +10,14 @@ export function PortalFamilyBoard({
   emptyBody,
   supportHref,
   listHref,
+  listCapped = false,
 }: {
   machines: PortalMachineRow[];
   emptyTitle: string;
   emptyBody: string;
   supportHref: string;
   listHref?: string;
+  listCapped?: boolean;
 }) {
   if (machines.length === 0) {
     return (
@@ -58,7 +60,10 @@ export function PortalFamilyBoard({
                   <p className={TABLE_CELL_CLASS}>{machine.lifecycleLabel}</p>
                   {machine.stateLabel !== machine.lifecycleLabel ? <p className={CARD_META_CLASS}>{machine.stateLabel}</p> : null}
                 </td>
-                <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.expiresLabel}</td>
+                <td className="py-3 pr-3">
+                  <p className={TABLE_CELL_CLASS}>{machine.expiresLabel}</p>
+                  <p className={CARD_META_CLASS}>{machine.daysLeft >= 0 ? `Còn ${machine.daysLeft} ngày` : "Đã tới hạn"}</p>
+                </td>
                 <td className="py-3">
                   <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
                     Xem chi tiết
@@ -69,6 +74,7 @@ export function PortalFamilyBoard({
           </tbody>
         </table>
       </div>
+      {listCapped ? <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các dịch vụ cloud mới nhất.</p> : null}
     </section>
   );
 }

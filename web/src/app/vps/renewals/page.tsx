@@ -6,7 +6,7 @@ import { loadPortalCloudOrders } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
-import { portalListHref, portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_CLOUD_ORDER_TAKE, PORTAL_SERVICE_TAKE, portalListCapped, portalListHref, portalQueryMatch } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,10 @@ export default async function VpsRenewalsPage({
   const actor = { id: session.id, email: session.email };
   const [data, cloudOrders] = await Promise.all([loadPortalDashboard(actor), loadPortalCloudOrders(actor)]);
   const unpaidRenewals = cloudOrders.filter(
-    (order) => !order.paid && order.kind === "Gia hạn VPS" && portalQueryMatch(query, order.code, order.kind, order.createdLabel),
+    (order) =>
+      !order.paid &&
+      order.kind.startsWith("Gia hạn VPS") &&
+      portalQueryMatch(query, order.code, order.kind, order.createdLabel),
   );
   const all = data.machines.filter((machine) => machine.family === "VPS");
   const viewed =
@@ -54,7 +57,9 @@ export default async function VpsRenewalsPage({
               <li key={order.id} className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className={CARD_TITLE_CLASS}>{order.code}</p>
-                  <p className={CARD_META_CLASS}>Chờ thanh toán · {order.createdLabel}</p>
+                  <p className={CARD_META_CLASS}>
+                    {order.kind} · Chờ thanh toán · {order.createdLabel}
+                  </p>
                 </div>
                 <a href={`${storefront}/checkout/${order.id}`} className={LINK_ACCENT_CLASS}>
                   Thanh toán
@@ -81,7 +86,7 @@ export default async function VpsRenewalsPage({
       ) : rows.length === 0 ? (
         <PortalEmptyPanel
           title={query ? "Không có máy khớp từ khóa" : "Không có máy trong nhóm này"}
-          body={query ? "Thử lại với tên máy, IP hoặc mã đơn khác." : "Chọn Tất cả để xem toàn bộ VPS đã ghi nhận."}
+          body={query ? "Thử lại với tên máy, IP, mã gói hoặc mã đơn khác." : "Chọn Tất cả để xem toàn bộ VPS đã ghi nhận."}
           links={[{ href: "/renewals", label: "Xem tất cả" }]}
         />
       ) : (
@@ -120,8 +125,14 @@ export default async function VpsRenewalsPage({
               </tbody>
             </table>
           </div>
+          {portalListCapped(data.services.length, PORTAL_SERVICE_TAKE) ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các máy VPS mới nhất.</p>
+          ) : null}
         </section>
       )}
+      {portalListCapped(cloudOrders.length, PORTAL_CLOUD_ORDER_TAKE) && unpaidRenewals.length > 0 ? (
+        <p className={CARD_META_CLASS}>Đang hiện các đơn gia hạn mới nhất.</p>
+      ) : null}
     </div>
   );
 }

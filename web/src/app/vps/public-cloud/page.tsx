@@ -3,7 +3,7 @@ import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { PortalFamilyBoard } from "../family-board";
 import { PortalKpi, PortalPageHeader } from "../portal-ui";
-import { portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_SERVICE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -42,10 +42,11 @@ export default async function VpsPublicCloudPage({
         emptyBody={
           recorded.length === 0
             ? "Quản lý Public Cloud trên portal chưa khả dụng. Khi dịch vụ được ghi nhận, danh sách sẽ hiện tại đây."
-            : "Thử lại với tên dịch vụ hoặc mã đơn khác."
+            : "Thử lại với tên dịch vụ, mã gói hoặc mã đơn khác."
         }
         supportHref="/support"
         listHref={recorded.length === 0 ? undefined : "/public-cloud"}
+        listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       />
     </div>
   );

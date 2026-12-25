@@ -29,6 +29,7 @@ export default async function VpsActivityPage({
   const actor = { id: session.id, email: session.email };
   const [services, data] = await Promise.all([listCustomerCloudServices(actor), loadPortalDashboard(actor)]);
   const names = new Map(data.machines.map((machine) => [machine.id, machine.name]));
+  const machines = new Map(data.machines.map((machine) => [machine.id, machine]));
   const ids = services.map((service) => service.id);
   const operations = ids.length === 0 ? [] : await listCloudOperations({ cloudServiceId: { in: ids } }, PORTAL_ACTIVITY_TAKE);
   const openStatuses = new Set(["RUNNING", "UNKNOWN", "PENDING"]);
@@ -44,6 +45,9 @@ export default async function VpsActivityPage({
       cloudOperationLabel(row.type),
       cloudOperationStatusLabel(row.status),
       row.cloudServiceId ? names.get(row.cloudServiceId) : "",
+      row.cloudServiceId ? machines.get(row.cloudServiceId)?.sku : "",
+      row.cloudServiceId ? machines.get(row.cloudServiceId)?.ipv4 : "",
+      row.cloudServiceId ? machines.get(row.cloudServiceId)?.orderCode : "",
       row.safeErrorMessage,
     ),
   );
@@ -70,7 +74,7 @@ export default async function VpsActivityPage({
       ) : visible.length === 0 ? (
         <PortalEmptyPanel
           title={query ? "Không có thao tác khớp từ khóa" : "Không có thao tác trong nhóm này"}
-          body={query ? "Thử lại với tên thao tác hoặc tên máy khác." : "Chọn Tất cả để xem nhật ký đầy đủ."}
+          body={query ? "Thử lại với tên thao tác, tên máy, mã gói hoặc mã đơn khác." : "Chọn Tất cả để xem nhật ký đầy đủ."}
           links={[{ href: "/activity", label: "Xem tất cả" }]}
         />
       ) : (
@@ -90,7 +94,12 @@ export default async function VpsActivityPage({
                 {visible.map((row) => (
                   <tr key={row.id} className="border-b border-border/70">
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{cloudOperationLabel(row.type)}</td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.cloudServiceId ? names.get(row.cloudServiceId) || "Dịch vụ cloud" : "—"}</td>
+                    <td className="py-3 pr-3">
+                      <p className={CARD_META_CLASS}>{row.cloudServiceId ? names.get(row.cloudServiceId) || "Dịch vụ cloud" : "—"}</p>
+                      {row.cloudServiceId && machines.get(row.cloudServiceId)?.sku ? (
+                        <p className={CARD_META_CLASS}>Mã gói {machines.get(row.cloudServiceId)?.sku}</p>
+                      ) : null}
+                    </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
                       {cloudOperationStatusLabel(row.status)}
                       {row.safeErrorMessage ? ` · ${portalCustomerActionError(row.safeErrorMessage)}` : ""}
