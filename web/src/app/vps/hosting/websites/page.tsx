@@ -3,14 +3,21 @@ import { requirePortalPage } from "../../portal-gate";
 import { loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
+import { portalQueryMatch } from "@/lib/portal-copy";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../../portal-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function VpsHostingWebsitesPage() {
+export default async function VpsHostingWebsitesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   const { session, storefront } = await requirePortalPage();
+  const query = ((await searchParams).q ?? "").trim();
   const hosting = await loadPortalHostingPurchases({ id: session.id, email: session.email });
   const recorded = hosting.filter((row) => row.paid);
+  const websites = recorded.filter((row) => portalQueryMatch(query, row.name, row.plan, row.orderCode, row.sku));
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -35,6 +42,12 @@ export default async function VpsHostingWebsitesPage() {
             { href: "/support", label: "Hỗ trợ kỹ thuật" },
           ]}
         />
+      ) : websites.length === 0 ? (
+        <PortalEmptyPanel
+          title="Không có website khớp từ khóa"
+          body="Thử lại với tên gói hoặc mã đơn khác."
+          links={[{ href: "/hosting/websites", label: "Xem tất cả website" }]}
+        />
       ) : (
         <section className={CARD_PORTAL}>
           <div className="overflow-x-auto">
@@ -49,7 +62,7 @@ export default async function VpsHostingWebsitesPage() {
                 </tr>
               </thead>
               <tbody>
-                {recorded.map((row) => (
+                {websites.map((row) => (
                   <tr key={row.id} className="border-b border-border/70">
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.name}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.plan}</td>

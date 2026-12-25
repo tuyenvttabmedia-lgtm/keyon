@@ -128,7 +128,7 @@ export function CloudFamilyDetail({
           <div>
             <dt className={FORM_LABEL_CLASS}>Trạng thái</dt>
             <dd className={FIELD_VALUE_CLASS}>
-              {cloudFamilyLifecycleLabel({ family, status, lifecyclePhase, expiresAt }) ?? status}
+              {cloudFamilyLifecycleLabel({ family, status, lifecyclePhase, expiresAt }) ?? "Đã ghi nhận"}
             </dd>
           </div>
           {family === "DEDICATED" ? (
@@ -169,12 +169,12 @@ export function CloudFamilyDetail({
           ) : (
             <>
               <div>
-                <dt className={FORM_LABEL_CLASS}>Project</dt>
-                <dd className={FIELD_VALUE_CLASS}>{projectRef || "Chưa gắn project"}</dd>
+                <dt className={FORM_LABEL_CLASS}>Mã project</dt>
+                <dd className={FIELD_VALUE_CLASS}>{projectRef || "Chưa gắn mã project"}</dd>
               </div>
               <div>
-                <dt className={FORM_LABEL_CLASS}>Tenant</dt>
-                <dd className={FIELD_VALUE_CLASS}>{tenantRef || "Chưa gắn tenant"}</dd>
+                <dt className={FORM_LABEL_CLASS}>Mã tenant</dt>
+                <dd className={FIELD_VALUE_CLASS}>{tenantRef || "Chưa gắn mã tenant"}</dd>
               </div>
             </>
           )}

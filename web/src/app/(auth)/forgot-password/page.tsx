@@ -37,7 +37,7 @@ export default async function ForgotPasswordPage({
           </>
         }
       >
-        <ForgotPasswordForm />
+        <ForgotPasswordForm nextPath={next} />
       </AuthCard>
     </AuthSplitShell>
   );

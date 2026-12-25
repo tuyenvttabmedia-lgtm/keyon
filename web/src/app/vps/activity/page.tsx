@@ -8,28 +8,39 @@ import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudop
 import { CARD_META_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
+import { portalListHref, portalQueryMatch } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
 export default async function VpsActivityPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; q?: string }>;
 }) {
   const { session } = await requirePortalPage();
-  const { view } = await searchParams;
+  const { view, q } = await searchParams;
+  const query = (q ?? "").trim();
   const actor = { id: session.id, email: session.email };
   const [services, data] = await Promise.all([listCustomerCloudServices(actor), loadPortalDashboard(actor)]);
   const names = new Map(data.machines.map((machine) => [machine.id, machine.name]));
   const ids = services.map((service) => service.id);
   const operations = ids.length === 0 ? [] : await listCloudOperations({ cloudServiceId: { in: ids } }, 50);
   const openStatuses = new Set(["RUNNING", "UNKNOWN", "PENDING"]);
-  const visible =
+  const grouped =
     view === "open"
       ? operations.filter((row) => openStatuses.has(row.status))
       : view === "failed"
         ? operations.filter((row) => row.status === "FAILED")
         : operations;
+  const visible = grouped.filter((row) =>
+    portalQueryMatch(
+      query,
+      cloudOperationLabel(row.type),
+      cloudOperationStatusLabel(row.status),
+      row.cloudServiceId ? names.get(row.cloudServiceId) : "",
+      row.safeErrorMessage,
+    ),
+  );
   const open = operations.filter((row) => openStatuses.has(row.status)).length;
   return (
     <div className="space-y-5">
@@ -44,14 +55,18 @@ export default async function VpsActivityPage({
         <PortalKpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Dịch vụ liên quan" value={services.length} />
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link href="/activity" className={view !== "open" && view !== "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>
-        <Link href="/activity?view=open" className={view === "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Đang xử lý</Link>
-        <Link href="/activity?view=failed" className={view === "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Chưa thành công</Link>
+        <Link href={portalListHref("/activity", { q: query })} className={view !== "open" && view !== "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>
+        <Link href={portalListHref("/activity", { view: "open", q: query })} className={view === "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Đang xử lý</Link>
+        <Link href={portalListHref("/activity", { view: "failed", q: query })} className={view === "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Chưa thành công</Link>
       </div>
       {operations.length === 0 ? (
         <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên VPS sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }]} />
       ) : visible.length === 0 ? (
-        <PortalEmptyPanel title="Không có thao tác trong nhóm này" body="Chọn Tất cả để xem nhật ký đầy đủ." links={[{ href: "/activity", label: "Xem tất cả" }]} />
+        <PortalEmptyPanel
+          title={query ? "Không có thao tác khớp từ khóa" : "Không có thao tác trong nhóm này"}
+          body={query ? "Thử lại với tên thao tác hoặc tên máy khác." : "Chọn Tất cả để xem nhật ký đầy đủ."}
+          links={[{ href: "/activity", label: "Xem tất cả" }]}
+        />
       ) : (
         <section className={CARD_PORTAL}>
           <div className="overflow-x-auto">

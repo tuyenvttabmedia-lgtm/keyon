@@ -3,13 +3,22 @@ import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { PortalFamilyBoard } from "../family-board";
 import { PortalKpi, PortalPageHeader } from "../portal-ui";
+import { portalQueryMatch } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
-export default async function VpsPublicCloudPage() {
+export default async function VpsPublicCloudPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   const { session } = await requirePortalPage();
+  const query = ((await searchParams).q ?? "").trim();
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
-  const machines = data.machines.filter((machine) => machine.family === "PUBLIC_CLOUD");
+  const recorded = data.machines.filter((machine) => machine.family === "PUBLIC_CLOUD");
+  const machines = recorded.filter((machine) =>
+    portalQueryMatch(query, machine.name, machine.ipv4, machine.plan, machine.sku, machine.orderCode),
+  );
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -18,16 +27,21 @@ export default async function VpsPublicCloudPage() {
         lead="Quản lý project và tài nguyên Public Cloud khi dịch vụ được ghi nhận trên tài khoản."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Cloud} tone="bg-sky-50 text-sky-700" label="Dịch vụ đã ghi nhận" value={machines.length} />
-        <PortalKpi icon={Server} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={machines.filter((row) => row.active).length} />
-        <PortalKpi icon={Layers} tone="bg-violet-50 text-violet-700" label="Tài nguyên" value={machines.length === 0 ? "Chưa có" : String(machines.length)} />
+        <PortalKpi icon={Cloud} tone="bg-sky-50 text-sky-700" label="Dịch vụ đã ghi nhận" value={recorded.length} />
+        <PortalKpi icon={Server} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={recorded.filter((row) => row.active).length} />
+        <PortalKpi icon={Layers} tone="bg-violet-50 text-violet-700" label="Tài nguyên" value={recorded.length === 0 ? "Chưa có" : String(recorded.length)} />
         <PortalKpi icon={Cloud} tone="bg-amber-50 text-amber-700" label="Quản lý trên portal" value="Chưa khả dụng" />
       </div>
       <PortalFamilyBoard
         machines={machines}
-        emptyTitle="Chưa có dịch vụ Public Cloud"
-        emptyBody="Quản lý Public Cloud trên portal chưa khả dụng. Khi dịch vụ được ghi nhận, danh sách sẽ hiện tại đây."
+        emptyTitle={recorded.length === 0 ? "Chưa có dịch vụ Public Cloud" : "Không có dịch vụ khớp từ khóa"}
+        emptyBody={
+          recorded.length === 0
+            ? "Quản lý Public Cloud trên portal chưa khả dụng. Khi dịch vụ được ghi nhận, danh sách sẽ hiện tại đây."
+            : "Thử lại với tên dịch vụ hoặc mã đơn khác."
+        }
         supportHref="/support"
+        listHref={recorded.length === 0 ? undefined : "/public-cloud"}
       />
     </div>
   );

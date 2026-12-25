@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { rateLimit } from "@/lib/rate-limit";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { portalCustomerActionError } from "@/lib/portal-copy";
 
@@ -13,6 +14,10 @@ export async function POST(req: Request) {
   const session = await readPortalSession();
   if (!session) {
     return NextResponse.json({ error: portalCustomerActionError("Unauthorized") }, { status: 401 });
+  }
+  const limited = await rateLimit(`portal-notifications:${session.id}`, 40);
+  if (!limited.ok) {
+    return NextResponse.json({ error: portalCustomerActionError("Too many requests") }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success || (!parsed.data.id && !parsed.data.all)) {

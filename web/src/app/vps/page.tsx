@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Activity, CalendarClock, HardDrive, Play, Server } from "lucide-react";
 import { requirePortalPage } from "./portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
+import { loadPortalDomainPurchases, loadPortalHostingPurchases, loadPortalSslPurchases } from "@/server/cloudops/portal-account";
 import { listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
   BADGE_CLASS,
@@ -27,9 +27,11 @@ export const dynamic = "force-dynamic";
 export default async function VpsPortalHomePage() {
   const { session, storefront } = await requirePortalPage();
   const actor = { id: session.id, email: session.email };
-  const [data, hosting, pending] = await Promise.all([
+  const [data, hosting, domains, ssl, pending] = await Promise.all([
     loadPortalDashboard(actor),
     loadPortalHostingPurchases(actor),
+    loadPortalDomainPurchases(actor),
+    loadPortalSslPurchases(actor),
     listCustomerPendingCloudOrders(actor),
   ]);
   const name = session.name?.trim() || session.email;
@@ -38,6 +40,7 @@ export default async function VpsPortalHomePage() {
   const expiring = vps.filter((machine) => machine.active && machine.daysLeft <= 7).length;
   const hostingPaid = hosting.filter((row) => row.paid).length;
   const pendingOrders = pending.filter((item) => !item.cloudService);
+  const pendingOther = [...new Map([...hosting, ...domains, ...ssl].filter((row) => !row.paid).map((row) => [row.orderId, row])).values()];
 
   return (
     <div className="space-y-6">
@@ -87,6 +90,32 @@ export default async function VpsPortalHomePage() {
                 </li>
               );
             })}
+          </ul>
+        </section>
+      ) : null}
+
+      {pendingOther.length > 0 ? (
+        <section className={CARD_PORTAL}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={CARD_TITLE_CLASS}>Đơn Hosting, tên miền hoặc SSL chờ thanh toán</h2>
+            <Link href="/billing?view=unpaid" className={LINK_ACCENT_CLASS}>
+              Xem đơn
+            </Link>
+          </div>
+          <ul className="mt-4 space-y-3">
+            {pendingOther.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className={CARD_TITLE_CLASS}>{row.orderCode}</p>
+                  <p className={CARD_META_CLASS}>
+                    {row.name} · {row.statusLabel}
+                  </p>
+                </div>
+                <a href={`${storefront}/checkout/${row.orderId}`} className={LINK_ACCENT_CLASS}>
+                  Thanh toán
+                </a>
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}

@@ -17,13 +17,38 @@ import {
 } from "@/storefront/typography";
 import { ELEVATION_NONE, TRANSITION_UI } from "@/storefront/effects";
 
+function portalSearchTarget(path: string) {
+  if (path === "/hosting/websites") {
+    return { action: "/hosting/websites", placeholder: "Tìm website hoặc mã đơn Hosting..." };
+  }
+  if (path === "/hosting" || path.startsWith("/hosting/")) {
+    return { action: "/hosting", placeholder: "Tìm kiếm hosting, tên miền hoặc mã dịch vụ..." };
+  }
+  if (path === "/billing") return { action: "/billing", placeholder: "Tìm theo mã đơn hoặc tên dịch vụ..." };
+  if (path === "/domains") return { action: "/domains", placeholder: "Tìm đơn tên miền..." };
+  if (path === "/ssl") return { action: "/ssl", placeholder: "Tìm đơn chứng chỉ SSL..." };
+  if (path === "/renewals") return { action: "/renewals", placeholder: "Tìm máy cần gia hạn..." };
+  if (path === "/console") return { action: "/console", placeholder: "Tìm VPS để mở console..." };
+  if (path === "/snapshots") return { action: "/snapshots", placeholder: "Tìm VPS để quản lý ảnh chụp..." };
+  if (path === "/backup") return { action: "/backup", placeholder: "Tìm VPS để quản lý sao lưu..." };
+  if (path === "/buy") return { action: "/buy", placeholder: "Tìm gói đang bán..." };
+  if (path === "/support") return { action: "/support", placeholder: "Tìm yêu cầu hỗ trợ..." };
+  if (path === "/notifications") return { action: "/notifications", placeholder: "Tìm thông báo..." };
+  if (path === "/activity") return { action: "/activity", placeholder: "Tìm thao tác hoặc mã máy..." };
+  if (path === "/public-cloud") return { action: "/public-cloud", placeholder: "Tìm dịch vụ Public Cloud..." };
+  if (path === "/dedicated") return { action: "/dedicated", placeholder: "Tìm Dedicated Server..." };
+  return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã dịch vụ..." };
+}
+
 export function PortalChrome({
   displayName,
+  storefront,
   counts,
   unreadNotifications,
   children,
 }: {
   displayName: string;
+  storefront: string;
   counts: PortalNavCounts;
   unreadNotifications: number;
   children: React.ReactNode;
@@ -31,14 +56,7 @@ export function PortalChrome({
   const [open, setOpen] = useState(false);
   const pathname = usePathname() || "/";
   const path = pathname.startsWith("/vps/") ? pathname.slice(4) : pathname === "/vps" ? "/" : pathname;
-  const hostingSearch = path === "/hosting" || path.startsWith("/hosting/");
-  const billingSearch = path === "/billing";
-  const searchAction = hostingSearch ? "/hosting" : billingSearch ? "/billing" : "/servers";
-  const searchPlaceholder = hostingSearch
-    ? "Tìm kiếm hosting, tên miền hoặc mã dịch vụ..."
-    : billingSearch
-      ? "Tìm theo mã đơn..."
-      : "Tìm kiếm VPS, IP, mã dịch vụ...";
+  const search = portalSearchTarget(path);
   const initial = displayName.trim().slice(0, 1).toUpperCase() || "K";
 
   return (
@@ -80,7 +98,11 @@ export function PortalChrome({
                 Menu
               </button>
               <Suspense fallback={<div className="relative min-w-[12rem] flex-1" />}>
-                <PortalSearch action={searchAction} placeholder={searchPlaceholder} keepView={path === "/servers"} />
+                <PortalSearch
+                  action={search.action}
+                  placeholder={search.placeholder}
+                  keepView={path === "/servers" || path === "/billing" || path === "/renewals" || path === "/activity"}
+                />
               </Suspense>
               <Link
                 href="/notifications"
@@ -105,7 +127,7 @@ export function PortalChrome({
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-accent text-sm font-semibold text-white">
                   {initial}
                 </span>
-                <span className={NAV_ITEM_CLASS}>{displayName}</span>
+                <span className={`hidden sm:inline ${NAV_ITEM_CLASS}`}>{displayName}</span>
               </Link>
               <form action="/api/vps/logout" method="post">
                 <button type="submit" className={LINK_ACCENT_CLASS}>
@@ -133,6 +155,20 @@ export function PortalChrome({
             ) : null}
           </header>
           <main className="flex-1 px-4 py-6 sm:px-6">{children}</main>
+          <footer className="border-t border-border bg-white px-4 py-4 sm:px-6">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p className={BODY_MUTED_CLASS}>Cloud Portal KEYON · Hỗ trợ trong giờ làm việc</p>
+              <a href={storefront} className={LINK_ACCENT_CLASS}>
+                keyon.vn
+              </a>
+              <Link href="/support" className={LINK_ACCENT_CLASS}>
+                Hỗ trợ kỹ thuật
+              </Link>
+              <a href={`${storefront}/policy`} className={LINK_ACCENT_CLASS}>
+                Chính sách
+              </a>
+            </div>
+          </footer>
         </div>
       </div>
     </div>
@@ -154,7 +190,9 @@ function PortalSearch({
   return (
     <form action={action} method="get" className="relative min-w-[12rem] flex-1">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-      {keepView && (view === "active" || view === "expiring") ? <input type="hidden" name="view" value={view} /> : null}
+      {keepView && view && ["active", "expiring", "expired", "open", "failed", "paid", "unpaid"].includes(view) ? (
+        <input type="hidden" name="view" value={view} />
+      ) : null}
       <input
         name="q"
         defaultValue={query}

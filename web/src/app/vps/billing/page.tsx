@@ -1,9 +1,24 @@
+import Link from "next/link";
 import { CreditCard, Receipt, Wallet } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
-import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { loadPortalDomainPurchases, loadPortalHostingPurchases, loadPortalSslPurchases } from "@/server/cloudops/portal-account";
+import {
+  loadPortalCloudOrders,
+  loadPortalDomainPurchases,
+  loadPortalHostingPurchases,
+  loadPortalSslPurchases,
+} from "@/server/cloudops/portal-account";
 import { cloudOrderPaymentLabel } from "@/lib/cloudops-labels";
-import { CARD_META_CLASS, EMPTY_BODY_CLASS, EMPTY_TITLE_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import {
+  CARD_META_CLASS,
+  EMPTY_BODY_CLASS,
+  EMPTY_TITLE_CLASS,
+  INLINE_PRICE_CLASS,
+  LINK_ACCENT_CLASS,
+  TAB_ACTIVE_CLASS,
+  TAB_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_HEADER_CLASS,
+} from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalKpi, PortalPageHeader } from "../portal-ui";
 
@@ -12,37 +27,42 @@ export const dynamic = "force-dynamic";
 export default async function VpsBillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; view?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const { q } = await searchParams;
+  const { q, view } = await searchParams;
   const query = (q ?? "").trim().toLowerCase();
   const actor = { id: session.id, email: session.email };
-  const [data, hosting, domains, ssl] = await Promise.all([
-    loadPortalDashboard(actor),
+  const [cloudOrders, hosting, domains, ssl] = await Promise.all([
+    loadPortalCloudOrders(actor),
     loadPortalHostingPurchases(actor),
     loadPortalDomainPurchases(actor),
     loadPortalSslPurchases(actor),
   ]);
   const extra = [...hosting, ...domains, ...ssl];
-  const merged = new Map<string, { id: string; code: string; createdLabel: string; status: string; paid: boolean; paidAt: Date | null; totalVnd: number; kind: string }>();
-  for (const order of data.orders) {
-    merged.set(order.id, {
-      id: order.id,
-      code: order.code,
-      createdLabel: order.createdLabel,
-      status: order.status,
-      paid: order.paid,
-      paidAt: order.paidAt,
-      totalVnd: order.totalVnd,
-      kind: "VPS / cloud",
-    });
+  const merged = new Map<
+    string,
+    {
+      id: string;
+      code: string;
+      createdAt: Date;
+      createdLabel: string;
+      status: string;
+      paid: boolean;
+      paidAt: Date | null;
+      totalVnd: number;
+      kind: string;
+    }
+  >();
+  for (const order of cloudOrders) {
+    merged.set(order.id, order);
   }
   for (const row of extra) {
     if (merged.has(row.orderId)) continue;
     merged.set(row.orderId, {
       id: row.orderId,
       code: row.orderCode,
+      createdAt: row.createdAt,
       createdLabel: row.createdLabel,
       status: row.status,
       paid: row.paid,
@@ -51,17 +71,26 @@ export default async function VpsBillingPage({
       kind: row.name,
     });
   }
-  const allOrders = [...merged.values()];
-  const orders = allOrders.filter((order) => !query || order.code.toLowerCase().includes(query) || order.kind.toLowerCase().includes(query));
+  const allOrders = [...merged.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const viewed =
+    view === "paid" ? allOrders.filter((order) => order.paid) : view === "unpaid" ? allOrders.filter((order) => !order.paid) : allOrders;
+  const orders = viewed.filter((order) => !query || order.code.toLowerCase().includes(query) || order.kind.toLowerCase().includes(query));
   const paid = allOrders.filter((order) => order.paid).length;
   const unpaid = allOrders.length - paid;
   const total = allOrders.reduce((sum, order) => sum + order.totalVnd, 0);
+  const tabHref = (next?: "paid" | "unpaid") => {
+    const params = new URLSearchParams();
+    if (next) params.set("view", next);
+    if (query) params.set("q", q?.trim() ?? "");
+    const suffix = params.toString();
+    return suffix ? `/billing?${suffix}` : "/billing";
+  };
   return (
     <div className="space-y-5">
       <PortalPageHeader
         icon={CreditCard}
         title="Đơn hàng & thanh toán"
-        lead="Theo dõi đơn VPS, Hosting, tên miền, SSL và trạng thái thanh toán."
+        lead="Theo dõi đơn VPS, gia hạn, Hosting, tên miền, SSL và trạng thái thanh toán."
         action={{ href: `${storefront}/account/orders`, label: "Xem đơn trên KEYON", external: true }}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -70,16 +99,30 @@ export default async function VpsBillingPage({
         <PortalKpi icon={CreditCard} tone="bg-amber-50 text-amber-700" label="Chưa thanh toán" value={unpaid} />
         <PortalKpi icon={Wallet} tone="bg-violet-50 text-violet-700" label="Tổng giá trị đơn" value={`${total.toLocaleString("vi-VN")} ₫`} />
       </div>
+      <div className="flex flex-wrap gap-3">
+        <Link href={tabHref()} className={view !== "paid" && view !== "unpaid" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+          Tất cả
+        </Link>
+        <Link href={tabHref("paid")} className={view === "paid" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+          Đã thanh toán
+        </Link>
+        <Link href={tabHref("unpaid")} className={view === "unpaid" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+          Chưa thanh toán
+        </Link>
+      </div>
       <section className={CARD_PORTAL}>
         {allOrders.length === 0 ? (
           <>
             <p className={EMPTY_TITLE_CLASS}>Chưa có đơn dịch vụ</p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Đơn sẽ hiện tại đây sau khi bạn đặt mua trên KEYON.</p>
+            <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+              Đặt mua dịch vụ
+            </Link>
           </>
         ) : orders.length === 0 ? (
           <>
-            <p className={EMPTY_TITLE_CLASS}>Không có đơn khớp từ khóa</p>
-            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thử lại với mã đơn hoặc tên dịch vụ khác.</p>
+            <p className={EMPTY_TITLE_CLASS}>Không có đơn khớp bộ lọc</p>
+            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thử lại với mã đơn, tên dịch vụ hoặc nhóm thanh toán khác.</p>
           </>
         ) : (
           <div className="overflow-x-auto">

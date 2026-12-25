@@ -1,4 +1,4 @@
-import { KeyRound, Shield, UserRound } from "lucide-react";
+import { Bell, Headphones, KeyRound, Shield } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { countPortalUnreadNotifications, loadPortalTickets } from "@/server/cloudops/portal-account";
 import { CARD_TITLE_CLASS, FIELD_VALUE_CLASS, FORM_LABEL_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
@@ -22,8 +22,8 @@ export default async function VpsAccountPage() {
         action={{ href: `${storefront}/account/profile`, label: "Mở hồ sơ KEYON", external: true }}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <PortalKpi icon={UserRound} tone="bg-sky-50 text-sky-700" label="Yêu cầu hỗ trợ đang mở" value={openTickets} />
-        <PortalKpi icon={KeyRound} tone="bg-emerald-50 text-emerald-700" label="Thông báo chưa đọc" value={unread} />
+        <PortalKpi icon={Headphones} tone="bg-sky-50 text-sky-700" label="Yêu cầu hỗ trợ đang mở" value={openTickets} />
+        <PortalKpi icon={Bell} tone="bg-emerald-50 text-emerald-700" label="Thông báo chưa đọc" value={unread} />
         <PortalKpi icon={Shield} tone="bg-violet-50 text-violet-700" label="Bảo mật" value="Trên KEYON" />
       </div>
       <section className={CARD_PORTAL}>
@@ -60,8 +60,8 @@ export default async function VpsAccountPage() {
         items={[
           { href: `${storefront}/account/assets`, label: "Tài sản đã giao", icon: KeyRound, external: true },
           { href: "/billing", label: "Đơn cloud", icon: Shield },
-          { href: "/notifications", label: "Thông báo", icon: UserRound },
-          { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Shield },
+          { href: "/notifications", label: "Thông báo", icon: Bell },
+          { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Headphones },
         ]}
       />
     </div>

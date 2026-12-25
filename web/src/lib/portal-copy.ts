@@ -21,9 +21,37 @@ export function portalCustomerActionError(error: string | null | undefined) {
   return value;
 }
 
-export function portalAuthHref(path: "/login" | "/register" | "/forgot-password", next: string | null) {
+export function portalAuthHref(
+  path: "/login" | "/register" | "/forgot-password" | "/reset-password",
+  next: string | null,
+) {
   if (!next) return path;
   return `${path}?next=${encodeURIComponent(next)}`;
+}
+
+export function portalQueryMatch(query: string, ...parts: Array<string | null | undefined>) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return parts
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase()
+    .includes(q);
+}
+
+export function portalProductHref(storefront: string, slug: string, variantId?: string | null) {
+  const base = `${storefront.replace(/\/$/, "")}/products/${slug}`;
+  return variantId ? `${base}?variant=${encodeURIComponent(variantId)}` : base;
+}
+
+export function portalListHref(path: string, opts?: { view?: string | null; q?: string | null }) {
+  const params = new URLSearchParams();
+  const view = (opts?.view ?? "").trim();
+  if (view) params.set("view", view);
+  const q = (opts?.q ?? "").trim();
+  if (q) params.set("q", q);
+  const suffix = params.toString();
+  return suffix ? `${path}?${suffix}` : path;
 }
 
 export function portalNotificationTarget(href: string | null | undefined, storefront: string) {

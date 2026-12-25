@@ -27,6 +27,7 @@ import {
   TABLE_HEADER_CLASS,
 } from "@/storefront/typography";
 import { CARD_PORTAL, CTA_PRIMARY_EFFECT, ELEVATION_NONE, TRANSITION_COLORS } from "@/storefront/effects";
+import { portalProductHref } from "@/lib/portal-copy";
 
 type PlanChoice = {
   product: HostingCatalogProduct;
@@ -296,6 +297,7 @@ export function HostingCreate({
               step={step}
               canContinue={canContinue}
               selected={selected}
+              variantId={variant?.id ?? ""}
               storefront={storefront}
               onNext={goNext}
             />
@@ -336,6 +338,7 @@ export function HostingCreate({
                 step={step}
                 canContinue={canContinue}
                 selected={selected}
+                variantId={variant?.id ?? ""}
                 storefront={storefront}
                 onNext={goNext}
                 wide
@@ -375,6 +378,7 @@ function PrimaryAction({
   step,
   canContinue,
   selected,
+  variantId,
   storefront,
   onNext,
   wide,
@@ -382,6 +386,7 @@ function PrimaryAction({
   step: number;
   canContinue: boolean;
   selected: PlanChoice | null;
+  variantId: string;
   storefront: string;
   onNext: () => void;
   wide?: boolean;
@@ -402,7 +407,7 @@ function PrimaryAction({
   if (selected) {
     return (
       <a
-        href={`${storefront}/products/${selected.product.slug}`}
+        href={portalProductHref(storefront, selected.product.slug, variantId)}
         className={`inline-flex h-11 items-center rounded-xl bg-accent px-4 text-white ${width} ${CTA_LABEL_CLASS} ${CTA_PRIMARY_EFFECT}`}
       >
         Đặt hàng trên KEYON

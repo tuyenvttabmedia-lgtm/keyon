@@ -34,7 +34,15 @@ export function safePortalReturnPath(value: string | null | undefined) {
     if (pathname === "/auth/callback" || pathname.startsWith("/vps") || !PORTAL_PATH.test(pathname)) return "/";
     const params = new URLSearchParams();
     const view = url.searchParams.get("view");
-    if (view === "active" || view === "expiring" || view === "expired" || view === "open" || view === "failed") {
+    if (
+      view === "active" ||
+      view === "expiring" ||
+      view === "expired" ||
+      view === "open" ||
+      view === "failed" ||
+      view === "paid" ||
+      view === "unpaid"
+    ) {
       params.set("view", view);
     }
     const q = (url.searchParams.get("q") ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80);

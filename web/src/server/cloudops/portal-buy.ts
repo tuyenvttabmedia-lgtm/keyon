@@ -8,6 +8,7 @@ export async function loadPortalBuyPlans() {
     where: { sku: { in: [...CLOUDOPS_PILOT_SKUS] }, active: true, product: { active: true } },
     orderBy: { priceVnd: "asc" },
     select: {
+      id: true,
       sku: true,
       name: true,
       priceVnd: true,
@@ -20,6 +21,7 @@ export async function loadPortalBuyPlans() {
   return variants.map((variant) => {
     const specs = cloudServiceSpecs(variant.planSpecs);
     return {
+      variantId: variant.id,
       sku: variant.sku,
       name: variant.product.name,
       termLabel: cloudTermLabel(variant.licenseTerm) || variant.licenseTerm || "Theo gói",

@@ -107,7 +107,7 @@ export function HostingBoard({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số hosting" value={String(counts.all)} />
+        <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số Hosting" value={String(counts.all)} />
         <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={String(counts.paid)} />
         <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Dung lượng đã dùng" value="Chưa có" />
         <Kpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={String(counts.pending)} />
@@ -319,7 +319,7 @@ export function HostingBoard({
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Quick href="/hosting/new" icon={Plus} label="Tạo Hosting mới" />
             <Quick href="/hosting/websites" icon={HardDrive} label="Quản lý website" />
-            <Quick href="/hosting/websites" icon={Database} label="Cơ sở dữ liệu" />
+            <Quick href="/hosting/websites" icon={Database} label="Website đã ghi nhận" />
             <Quick href={`${storefront}/services/microsoft-365-email-deployment`} icon={Mail} label="Email doanh nghiệp" external />
           </div>
         </section>
@@ -327,7 +327,7 @@ export function HostingBoard({
           <h2 className={CARD_TITLE_CLASS}>Hướng dẫn và tiện ích</h2>
           <ul className="mt-4 space-y-3">
             <Guide href={`${storefront}/kien-thuc/huong-dan`} title="Hướng dẫn sử dụng KEYON" body="Cách xem dịch vụ và tài khoản sau khi đăng nhập." />
-            <Guide href={`${storefront}/support`} title="Hỗ trợ website và hosting" body="Gửi yêu cầu nếu cần dựng website hoặc kiểm tra dịch vụ." />
+            <Guide href="/support" title="Hỗ trợ website và hosting" body="Gửi yêu cầu nếu cần dựng website hoặc kiểm tra dịch vụ." />
             <Guide href={`${storefront}/services/microsoft-365-email-deployment`} title="Email doanh nghiệp" body="Triển khai hộp thư theo tên miền khi cần dùng email công ty." />
           </ul>
         </section>
@@ -417,13 +417,23 @@ function Quick({
 function Guide({ href, title, body }: { href: string; title: string; body: string }) {
   return (
     <li>
-      <a href={href} className="flex items-start gap-3">
-        <BookOpen className="mt-0.5 h-4 w-4 text-accent" aria-hidden />
-        <span>
-          <span className={CARD_TITLE_CLASS}>{title}</span>
-          <span className={`mt-1 block ${CARD_META_CLASS}`}>{body}</span>
-        </span>
-      </a>
+      {href.startsWith("http") ? (
+        <a href={href} className="flex items-start gap-3">
+          <BookOpen className="mt-0.5 h-4 w-4 text-accent" aria-hidden />
+          <span>
+            <span className={CARD_TITLE_CLASS}>{title}</span>
+            <span className={`mt-1 block ${CARD_META_CLASS}`}>{body}</span>
+          </span>
+        </a>
+      ) : (
+        <Link href={href} className="flex items-start gap-3">
+          <BookOpen className="mt-0.5 h-4 w-4 text-accent" aria-hidden />
+          <span>
+            <span className={CARD_TITLE_CLASS}>{title}</span>
+            <span className={`mt-1 block ${CARD_META_CLASS}`}>{body}</span>
+          </span>
+        </Link>
+      )}
     </li>
   );
 }

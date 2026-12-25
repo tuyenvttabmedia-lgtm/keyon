@@ -5,24 +5,27 @@ import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { CARD_META_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
+import { portalListHref, portalQueryMatch } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
 export default async function VpsRenewalsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; q?: string }>;
 }) {
   const { session } = await requirePortalPage();
-  const { view } = await searchParams;
+  const { view, q } = await searchParams;
+  const query = (q ?? "").trim();
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
   const all = data.machines.filter((machine) => machine.family === "VPS");
-  const rows =
+  const viewed =
     view === "expiring"
       ? all.filter((machine) => machine.active && machine.daysLeft <= 7)
       : view === "expired"
         ? all.filter((machine) => !machine.active || machine.daysLeft < 0)
         : all;
+  const rows = viewed.filter((machine) => portalQueryMatch(query, machine.name, machine.ipv4, machine.plan, machine.sku, machine.orderCode));
   const expiring = all.filter((machine) => machine.active && machine.daysLeft <= 7).length;
   const expired = all.filter((machine) => machine.daysLeft < 0 || !machine.active).length;
   return (
@@ -39,9 +42,9 @@ export default async function VpsRenewalsPage({
         <PortalKpi icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Hết hạn hoặc tạm dừng" value={expired} />
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link href="/renewals" className={view !== "expiring" && view !== "expired" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>
-        <Link href="/renewals?view=expiring" className={view === "expiring" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Sắp hết hạn</Link>
-        <Link href="/renewals?view=expired" className={view === "expired" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Hết hạn</Link>
+        <Link href={portalListHref("/renewals", { q: query })} className={view !== "expiring" && view !== "expired" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>
+        <Link href={portalListHref("/renewals", { view: "expiring", q: query })} className={view === "expiring" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Sắp hết hạn</Link>
+        <Link href={portalListHref("/renewals", { view: "expired", q: query })} className={view === "expired" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Hết hạn</Link>
       </div>
       {all.length === 0 ? (
         <PortalEmptyPanel
@@ -50,7 +53,11 @@ export default async function VpsRenewalsPage({
           links={[{ href: "/buy", label: "Đặt mua dịch vụ" }]}
         />
       ) : rows.length === 0 ? (
-        <PortalEmptyPanel title="Không có máy trong nhóm này" body="Chọn Tất cả để xem toàn bộ VPS đã ghi nhận." links={[{ href: "/renewals", label: "Xem tất cả" }]} />
+        <PortalEmptyPanel
+          title={query ? "Không có máy khớp từ khóa" : "Không có máy trong nhóm này"}
+          body={query ? "Thử lại với tên máy, IP hoặc mã đơn khác." : "Chọn Tất cả để xem toàn bộ VPS đã ghi nhận."}
+          links={[{ href: "/renewals", label: "Xem tất cả" }]}
+        />
       ) : (
         <section className={CARD_PORTAL}>
           <div className="overflow-x-auto">

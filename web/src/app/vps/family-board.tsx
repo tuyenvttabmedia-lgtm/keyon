@@ -9,11 +9,13 @@ export function PortalFamilyBoard({
   emptyTitle,
   emptyBody,
   supportHref,
+  listHref,
 }: {
   machines: PortalMachineRow[];
   emptyTitle: string;
   emptyBody: string;
   supportHref: string;
+  listHref?: string;
 }) {
   if (machines.length === 0) {
     return (
@@ -22,7 +24,7 @@ export function PortalFamilyBoard({
         body={emptyBody}
         links={[
           { href: supportHref, label: "Liên hệ hỗ trợ", external: supportHref.startsWith("http") },
-          { href: "/servers", label: "Xem máy chủ VPS" },
+          ...(listHref ? [{ href: listHref, label: "Xem toàn bộ danh sách" }] : [{ href: "/servers", label: "Xem máy chủ VPS" }]),
         ]}
       />
     );

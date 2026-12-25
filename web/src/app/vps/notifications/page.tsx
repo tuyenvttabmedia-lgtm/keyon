@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalNotifications } from "@/server/cloudops/portal-account";
-import { portalNotificationTarget } from "@/lib/portal-copy";
+import { portalNotificationTarget, portalQueryMatch } from "@/lib/portal-copy";
 import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
@@ -10,20 +10,28 @@ import { NotificationActions } from "./notification-actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function VpsNotificationsPage() {
+export default async function VpsNotificationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   const { session, storefront } = await requirePortalPage();
-  const rows = await loadPortalNotifications({ id: session.id, email: session.email });
-  const unread = rows.filter((row) => !row.read).length;
+  const query = ((await searchParams).q ?? "").trim();
+  const allRows = await loadPortalNotifications({ id: session.id, email: session.email });
+  const rows = allRows.filter((row) => portalQueryMatch(query, row.title, row.body));
+  const unread = allRows.filter((row) => !row.read).length;
   return (
     <div className="space-y-5">
       <PortalPageHeader icon={Bell} title="Thông báo" lead="Thông báo đơn hàng, dịch vụ và hỗ trợ của tài khoản đang đăng nhập." />
       <div className="grid gap-3 sm:grid-cols-2">
-        <PortalKpi icon={Bell} tone="bg-sky-50 text-sky-700" label="Thông báo" value={rows.length} />
+        <PortalKpi icon={Bell} tone="bg-sky-50 text-sky-700" label="Thông báo" value={allRows.length} />
         <PortalKpi icon={Bell} tone="bg-amber-50 text-amber-700" label="Chưa đọc" value={unread} />
       </div>
       {unread > 0 ? <NotificationActions all /> : null}
-      {rows.length === 0 ? (
+      {allRows.length === 0 ? (
         <PortalEmptyPanel title="Chưa có thông báo" body="Thông báo mới sẽ hiện tại đây khi có cập nhật đơn hàng hoặc dịch vụ." />
+      ) : rows.length === 0 ? (
+        <PortalEmptyPanel title="Không có thông báo khớp từ khóa" body="Thử lại với tiêu đề hoặc nội dung khác." />
       ) : (
         <section className={CARD_PORTAL}>
           <ul className="space-y-4">

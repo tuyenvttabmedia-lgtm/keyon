@@ -172,14 +172,22 @@ export function ServersBoard({
           <div>
             <h1 className={SECTION_TITLE_CLASS}>Máy chủ VPS</h1>
             <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Theo dõi máy chủ VPS đã ghi nhận, hạn dùng và thao tác trên từng máy.</p>
+            {initialView === "active" || initialView === "expiring" ? (
+              <p className={`mt-2 ${CARD_META_CLASS}`}>
+                {initialView === "active" ? "Đang xem VPS còn hạn." : "Đang xem VPS sắp hết hạn trong 7 ngày."}{" "}
+                <Link href="/servers" className={LINK_ACCENT_CLASS}>
+                  Xem tất cả VPS
+                </Link>
+              </p>
+            ) : null}
           </div>
         </div>
-        <a
-          href={`${storefront}/services/cloud-server`}
+        <Link
+          href="/buy"
           className={`inline-flex h-11 items-center rounded-xl bg-accent px-4 text-white ${CTA_LABEL_CLASS} ${CTA_PRIMARY_EFFECT}`}
         >
           Đăng ký VPS mới
-        </a>
+        </Link>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

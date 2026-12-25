@@ -6,10 +6,12 @@ import { rateLimit } from "@/lib/rate-limit";
 import { AppError } from "@/lib/errors";
 import { clientIp } from "@/server/auth/sessions";
 import { assertTurnstileToken } from "@/server/auth/turnstile";
+import { safePortalLoginNext } from "@/lib/cloudops-portal";
 
 const bodySchema = z.object({
   email: z.string().email(),
   turnstileToken: z.string().optional(),
+  next: z.string().optional(),
 });
 
 export async function POST(req: Request) {
@@ -37,6 +39,7 @@ export async function POST(req: Request) {
       const issued = await issuePasswordReset({
         userId: user.id,
         email: user.email,
+        next: safePortalLoginNext(body.next),
       });
       if (issued.resetUrl) response.resetUrl = issued.resetUrl;
       if (!issued.emailSent && !issued.resetUrl && issued.error) {

@@ -155,7 +155,7 @@ export default async function VpsPortalDetailPage({
           <div>
             <dt className={FORM_LABEL_CLASS}>Hostname</dt>
             <dd>
-              <CopyValue value={resource?.hostname || resource?.providerResourceId || "Đang cấp"} label="hostname" />
+              <CopyValue value={resource?.hostname || resource?.providerResourceId || "Đang cấp"} label="tên máy" />
             </dd>
           </div>
           <div>
@@ -205,7 +205,7 @@ export default async function VpsPortalDetailPage({
                 ? latestRenewal.orderItem.order.payments[0]?.status === "SUCCEEDED" || latestRenewal.orderItem.order.paidAt
                   ? `Đơn ${latestRenewal.orderItem.order.code} đã thanh toán`
                   : `Đơn ${latestRenewal.orderItem.order.code} ${cloudOrderPaymentLabel(latestRenewal.orderItem.order.status, latestRenewal.orderItem.order.paidAt)}`
-                : cloudOrderPaymentLabel(service.order.status)}
+                : cloudOrderPaymentLabel(service.order.status, service.order.paidAt)}
             </dd>
           </div>
           {graceHours > 0 ? (

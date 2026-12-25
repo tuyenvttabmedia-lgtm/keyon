@@ -36,6 +36,7 @@ export type PasswordResetIssueResult = {
 export async function issuePasswordReset(input: {
   userId: string;
   email: string;
+  next?: string | null;
 }): Promise<PasswordResetIssueResult> {
   const jti = randomBytes(24).toString("base64url");
   const token = await new SignJWT({ purpose: "password_reset" })
@@ -46,7 +47,9 @@ export async function issuePasswordReset(input: {
     .setExpirationTime(`${RESET_TTL_SEC}s`)
     .sign(secret());
 
-  const resetPath = `/reset-password?token=${encodeURIComponent(token)}`;
+  const resetPath = input.next
+    ? `/reset-password?token=${encodeURIComponent(token)}&next=${encodeURIComponent(input.next)}`
+    : `/reset-password?token=${encodeURIComponent(token)}`;
   const resetUrl = `${appBaseUrl()}${resetPath}`;
 
   try {

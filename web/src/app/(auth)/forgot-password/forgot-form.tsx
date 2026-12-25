@@ -14,7 +14,7 @@ import {
   LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ nextPath = null }: { nextPath?: string | null }) {
   const turnstileSiteKey = useTurnstileSiteKey();
   const [email, setEmail] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -37,6 +37,7 @@ export function ForgotPasswordForm() {
         body: JSON.stringify({
           email,
           turnstileToken: turnstileToken ?? undefined,
+          ...(nextPath ? { next: nextPath } : {}),
         }),
       });
       const data = await res.json();

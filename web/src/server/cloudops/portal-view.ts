@@ -39,7 +39,7 @@ export function cloudOperationLabel(type: CloudOperationType | string) {
     READY_CHECK: "Xác minh máy sẵn sàng",
     SYNC: "Đồng bộ",
   };
-  return labels[type] ?? type;
+  return labels[type] ?? "Thao tác máy";
 }
 
 export function cloudOperationStatusLabel(status: string) {
@@ -51,7 +51,7 @@ export function cloudOperationStatusLabel(status: string) {
     UNKNOWN: "Cần đối soát",
     CANCELLED: "Đã hủy",
   };
-  return labels[status] ?? status;
+  return labels[status] ?? "Đã ghi nhận";
 }
 
 export async function readCustomerCloudIpv6(serviceName: string) {

@@ -3,6 +3,7 @@ import { noindexMetadata } from "@/server/seo/noindex";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { countPortalUnreadNotifications, loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
+import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
 import { PortalChrome } from "./portal-chrome";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export default async function VpsPortalLayout({ children }: { children: React.Re
   return (
     <PortalChrome
       displayName={displayName}
+      storefront={cloudOpsStorefrontOrigin()}
       unreadNotifications={unreadNotifications}
       counts={{
         all: vps.length,

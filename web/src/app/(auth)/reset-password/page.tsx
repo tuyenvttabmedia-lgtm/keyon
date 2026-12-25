@@ -19,11 +19,14 @@ import {
   FORM_ERROR_CLASS,
   LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
+import { safePortalLoginNext } from "@/lib/cloudops-portal";
+import { portalAuthHref } from "@/lib/portal-copy";
 
 function ResetForm() {
   const router = useRouter();
   const search = useSearchParams();
   const token = search.get("token") ?? "";
+  const next = safePortalLoginNext(search.get("next"));
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -51,7 +54,7 @@ function ResetForm() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Không đặt lại được");
-      router.push("/login");
+      router.push(portalAuthHref("/login", next));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Lỗi");
     } finally {
@@ -111,9 +114,20 @@ function ResetForm() {
   );
 }
 
-export default function ResetPasswordPage() {
+function ResetShell() {
+  const search = useSearchParams();
+  const next = safePortalLoginNext(search.get("next"));
+  const portal = Boolean(next);
   return (
-    <AuthSplitShell headline="Quản lý giấy phép trong Tài khoản KEYON">
+    <AuthSplitShell
+      headline={portal ? "Đặt lại mật khẩu Cloud Portal" : "Quản lý giấy phép trong Tài khoản KEYON"}
+      subtext={portal ? "Đặt mật khẩu mới rồi đăng nhập lại Cloud Portal." : undefined}
+      bullets={
+        portal
+          ? ["Quản lý VPS và Hosting đã ghi nhận", "Theo dõi đơn và thanh toán", "Gửi yêu cầu hỗ trợ trong giờ làm việc"]
+          : undefined
+      }
+    >
       <AuthCard
         title="Đặt lại mật khẩu"
         subtitle="Nhập mật khẩu mới cho tài khoản của bạn."
@@ -121,21 +135,27 @@ export default function ResetPasswordPage() {
           <>
             <AuthOrDivider />
             <p className={`text-center ${BODY_MUTED_CLASS}`}>
-              <Link href="/login" className={LINK_ACCENT_CLASS}>
+              <Link href={portalAuthHref("/login", next)} className={LINK_ACCENT_CLASS}>
                 Quay lại đăng nhập
               </Link>
             </p>
           </>
         }
       >
-        <Suspense
-          fallback={
-            <p className={`text-center ${BODY_MUTED_CLASS}`}>Đang tải…</p>
-          }
-        >
-          <ResetForm />
-        </Suspense>
+        <ResetForm />
       </AuthCard>
     </AuthSplitShell>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense
+      fallback={
+        <p className={`text-center ${BODY_MUTED_CLASS}`}>Đang tải…</p>
+      }
+    >
+      <ResetShell />
+    </Suspense>
   );
 }

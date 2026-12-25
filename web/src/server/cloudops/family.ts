@@ -16,15 +16,15 @@ export function cloudResourceKindLabel(kind: CloudResourceKind | string) {
   const labels: Record<string, string> = {
     VPS: "VPS",
     DEDICATED_SERVER: "Máy chủ riêng",
-    PROJECT: "Project",
-    INSTANCE: "Instance",
-    VOLUME: "Volume",
-    NETWORK: "Network",
-    PUBLIC_IP: "Public IP",
-    SNAPSHOT: "Snapshot",
-    BACKUP: "Backup",
+    PROJECT: "Dự án Public Cloud",
+    INSTANCE: "Máy ảo",
+    VOLUME: "Ổ đĩa",
+    NETWORK: "Mạng",
+    PUBLIC_IP: "IP công cộng",
+    SNAPSHOT: "Ảnh chụp",
+    BACKUP: "Sao lưu",
   };
-  return labels[kind] ?? kind;
+  return labels[kind] ?? "Tài nguyên";
 }
 
 export function cloudFamilyLifecycleLabel(input: {
@@ -38,7 +38,7 @@ export function cloudFamilyLifecycleLabel(input: {
   if (input.family === "DEDICATED") {
     switch (input.lifecyclePhase) {
       case "SETUP":
-        return "Đang setup";
+        return "Đang thiết lập";
       case "PROVISIONING":
         return "Đang cấp phát";
       case "INSTALLING":
@@ -57,11 +57,11 @@ export function cloudFamilyLifecycleLabel(input: {
   }
   switch (input.lifecyclePhase) {
     case "PROJECT_PENDING":
-      return "Project đang tạo";
+      return "Dự án đang tạo";
     case "PROJECT_ACTIVE":
-      return "Project đang dùng";
+      return "Dự án đang dùng";
     case "PROJECT_SUSPENDED":
-      return "Project đã tạm dừng";
+      return "Dự án đã tạm dừng";
     default:
       return input.status === "EXPIRED" ? "Hết kỳ sử dụng" : "Đã ghi nhận";
   }

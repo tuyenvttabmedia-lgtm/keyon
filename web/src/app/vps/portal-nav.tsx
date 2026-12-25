@@ -67,7 +67,16 @@ export function PortalNav({
   onNavigate?: () => void;
 }) {
   const path = currentPath(usePathname() || "/");
-  const view = useSearchParams().get("view") || "all";
+  const params = useSearchParams();
+  const view = params.get("view") || "all";
+  const query = (params.get("q") ?? "").trim();
+  const serversHref = (nextView?: "active" | "expiring") => {
+    const search = new URLSearchParams();
+    if (nextView) search.set("view", nextView);
+    if (query && (path === "/servers" || path.startsWith("/servers"))) search.set("q", query);
+    const suffix = search.toString();
+    return suffix ? `/servers?${suffix}` : "/servers";
+  };
   const vpsOn = path === "/servers" || path.startsWith("/servers/") || isServiceDetail(path);
   const hostingOn = path === "/hosting" || path.startsWith("/hosting/");
 
@@ -78,9 +87,9 @@ export function PortalNav({
       <Group title="Dịch vụ Cloud">
         <NavLink href="/servers" label="Máy chủ VPS" icon={Server} active={vpsOn} badge="Đang hỗ trợ" onNavigate={onNavigate} />
         <div className="space-y-1 pl-4">
-          <Child href="/servers" label="Tất cả VPS" count={counts.all} active={vpsOn && view === "all" && path === "/servers"} onNavigate={onNavigate} />
-          <Child href="/servers?view=active" label="VPS đang hoạt động" count={counts.active} active={path === "/servers" && view === "active"} onNavigate={onNavigate} />
-          <Child href="/servers?view=expiring" label="VPS sắp hết hạn" count={counts.expiring} active={path === "/servers" && view === "expiring"} onNavigate={onNavigate} />
+          <Child href={serversHref()} label="Tất cả VPS" count={counts.all} active={vpsOn && view === "all" && path === "/servers"} onNavigate={onNavigate} />
+          <Child href={serversHref("active")} label="VPS đang hoạt động" count={counts.active} active={path === "/servers" && view === "active"} onNavigate={onNavigate} />
+          <Child href={serversHref("expiring")} label="VPS sắp hết hạn" count={counts.expiring} active={path === "/servers" && view === "expiring"} onNavigate={onNavigate} />
         </div>
         <NavLink href="/hosting" label="Web Hosting" icon={HardDrive} active={hostingOn} onNavigate={onNavigate} />
         <div className="space-y-1 pl-4">
@@ -93,8 +102,8 @@ export function PortalNav({
       </Group>
 
       <Group title="Website & tên miền">
-        <NavLink href="/domains" label="Tên miền" icon={Globe} active={path === "/domains"} badge="Chưa khả dụng" onNavigate={onNavigate} />
-        <NavLink href="/ssl" label="Chứng chỉ SSL" icon={Lock} active={path === "/ssl"} badge="Chưa khả dụng" onNavigate={onNavigate} />
+        <NavLink href="/domains" label="Tên miền" icon={Globe} active={path === "/domains"} badge="Theo dõi đơn" onNavigate={onNavigate} />
+        <NavLink href="/ssl" label="Chứng chỉ SSL" icon={Lock} active={path === "/ssl"} badge="Theo dõi đơn" onNavigate={onNavigate} />
       </Group>
 
       <Group title="Quản lý tài nguyên">

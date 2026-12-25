@@ -46,7 +46,7 @@ export async function getCustomerCloudService(actor: CustomerActor, id: string) 
         include: { dedicatedSpec: true },
       },
       usageRecords: { orderBy: { periodStart: "desc" }, take: 40 },
-      order: { select: { id: true, userId: true, email: true, code: true, status: true } },
+      order: { select: { id: true, userId: true, email: true, code: true, status: true, paidAt: true } },
       orderItem: { select: { variant: { select: { planSpecs: true, name: true } } } },
       renewals: {
         take: 12,

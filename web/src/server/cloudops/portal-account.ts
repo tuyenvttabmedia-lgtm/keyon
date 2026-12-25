@@ -15,8 +15,21 @@ export type PortalPurchaseRow = {
   statusLabel: string;
   paid: boolean;
   paidAt: Date | null;
+  createdAt: Date;
   createdLabel: string;
   totalVnd: number;
+};
+
+export type PortalCloudOrderRow = {
+  id: string;
+  code: string;
+  status: string;
+  paid: boolean;
+  paidAt: Date | null;
+  createdAt: Date;
+  createdLabel: string;
+  totalVnd: number;
+  kind: string;
 };
 
 export type PortalTicketRow = {
@@ -26,6 +39,7 @@ export type PortalTicketRow = {
   status: string;
   statusLabel: string;
   adminNote: string | null;
+  orderId: string | null;
   createdLabel: string;
 };
 
@@ -122,10 +136,58 @@ async function loadPurchases(
         statusLabel: cloudOrderPaymentLabel(item.order.status, item.order.paidAt),
         paid,
         paidAt: item.order.paidAt,
+        createdAt: item.order.createdAt,
         createdLabel: item.order.createdAt.toLocaleDateString("vi-VN"),
         totalVnd: item.order.totalVnd,
       } satisfies PortalPurchaseRow;
     });
+}
+
+export async function loadPortalCloudOrders(actor: CustomerActor) {
+  const orderWhere = await customerOrderWhere(actor);
+  const orders = await prisma.order.findMany({
+    where: {
+      ...orderWhere,
+      status: { notIn: ["CANCELLED", "DRAFT"] },
+      OR: [
+        { items: { some: { cloudService: { isNot: null } } } },
+        { items: { some: { cloudRenewal: { isNot: null } } } },
+        { items: { some: { variant: { sku: { startsWith: "KYN-CS-VPS2-" } } } } },
+      ],
+    },
+    orderBy: { createdAt: "desc" },
+    take: 80,
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      paidAt: true,
+      createdAt: true,
+      totalVnd: true,
+      items: {
+        take: 4,
+        select: {
+          cloudRenewal: { select: { id: true } },
+          variant: { select: { sku: true, product: { select: { name: true } } } },
+        },
+      },
+    },
+  });
+  return orders.map((order) => {
+    const renewal = order.items.some((item) => item.cloudRenewal);
+    const productName = order.items[0]?.variant.product.name;
+    return {
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      paid: Boolean(order.paidAt) || order.status === "PAID" || order.status === "COMPLETED" || order.status === "FULFILLING",
+      paidAt: order.paidAt,
+      createdAt: order.createdAt,
+      createdLabel: order.createdAt.toLocaleDateString("vi-VN"),
+      totalVnd: order.totalVnd,
+      kind: renewal ? "Gia hạn VPS" : productName || "VPS / cloud",
+    } satisfies PortalCloudOrderRow;
+  });
 }
 
 export async function loadPortalHostingPurchases(actor: CustomerActor) {
@@ -171,7 +233,7 @@ export async function loadPortalCatalogOffers(kind: "domain" | "ssl") {
         where: { active: true },
         orderBy: { priceVnd: "asc" },
         take: 1,
-        select: { priceVnd: true },
+        select: { id: true, priceVnd: true },
       },
     },
   });
@@ -181,6 +243,7 @@ export async function loadPortalCatalogOffers(kind: "domain" | "ssl") {
     .map((product) => ({
       slug: product.slug,
       name: product.name,
+      variantId: product.variants[0]?.id ?? "",
       priceVnd: product.variants[0]?.priceVnd ?? 0,
     }));
 }
@@ -198,6 +261,7 @@ export async function loadPortalTickets(actor: CustomerActor) {
     status: row.status,
     statusLabel: ticketStatusLabel(row.status),
     adminNote: row.adminNote,
+    orderId: row.orderId,
     createdLabel: row.createdAt.toLocaleString("vi-VN"),
   })) satisfies PortalTicketRow[];
 }
