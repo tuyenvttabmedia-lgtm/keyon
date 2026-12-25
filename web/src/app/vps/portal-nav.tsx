@@ -33,7 +33,7 @@ const KNOWN = [
   "/dedicated",
   "/console",
   "/snapshots",
-  "/backups",
+  "/backup",
   "/buy",
   "/billing",
   "/renewals",
@@ -84,7 +84,7 @@ export function PortalNav({
       <Group title="Quản lý tài nguyên">
         <NavLink href="/console" label="Console & truy cập" icon={Monitor} active={path === "/console"} onNavigate={onNavigate} />
         <NavLink href="/snapshots" label="Ảnh chụp máy chủ" icon={Camera} active={path === "/snapshots"} onNavigate={onNavigate} />
-        <NavLink href="/backups" label="Sao lưu & khôi phục" icon={LifeBuoy} active={path === "/backups"} onNavigate={onNavigate} />
+        <NavLink href="/backup" label="Sao lưu & khôi phục" icon={LifeBuoy} active={path === "/backup"} onNavigate={onNavigate} />
       </Group>
 
       <Group title="Tài khoản & giao dịch">
