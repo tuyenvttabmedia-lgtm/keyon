@@ -79,6 +79,24 @@ export function cloudUsageMeterLabel(meter: string) {
   return labels[meter] ?? "Mức sử dụng";
 }
 
+export function cloudDedicatedStatusLabel(value: string | null | undefined) {
+  const raw = (value ?? "").trim();
+  if (!raw) return "Chưa có dữ liệu xác minh";
+  const labels: Record<string, string> = {
+    AVAILABLE: "Sẵn sàng",
+    UNAVAILABLE: "Chưa sẵn sàng",
+    PENDING: "Đang chờ",
+    INSTALLING: "Đang cài đặt",
+    INSTALLED: "Đã cài đặt",
+    ACTIVE: "Đang dùng",
+    SUSPENDED: "Đã tạm dừng",
+    EXPIRED: "Đã hết hạn",
+    UNKNOWN: "Chưa xác định",
+  };
+  if (labels[raw]) return labels[raw];
+  return /^[A-Z0-9_]+$/.test(raw) ? "Đã ghi nhận" : raw;
+}
+
 export function cloudOpsFamilyAllowsVpsWorkflow(family: CloudProductFamily | string | null | undefined) {
   return family === "VPS";
 }

@@ -22,6 +22,13 @@ export function cloudServiceSpecs(planSpecs: unknown) {
   };
 }
 
+export function portalPlanLabel(productName?: string | null, variantName?: string | null) {
+  const product = productName?.trim() || "";
+  const variant = variantName?.trim() || "";
+  if (product && variant && variant !== product) return `${product} · ${variant}`;
+  return product || variant || "Gói đã mua";
+}
+
 export function cloudOperationLabel(type: CloudOperationType | string) {
   const labels: Record<string, string> = {
     PROVISION: "Cấp phát",

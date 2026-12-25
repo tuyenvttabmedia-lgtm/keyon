@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { listCloudOperations } from "@/server/cloudops/operations";
+import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
 import { portalCustomerActionError } from "@/lib/portal-copy";
 
 export async function GET(
@@ -21,8 +22,8 @@ export async function GET(
   return NextResponse.json({
     operations: rows.map((row) => ({
       id: row.id,
-      type: row.type,
-      status: row.status,
+      type: cloudOperationLabel(row.type),
+      status: cloudOperationStatusLabel(row.status),
       createdAt: row.createdAt.toISOString(),
       message: row.safeErrorMessage,
     })),

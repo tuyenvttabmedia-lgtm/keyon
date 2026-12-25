@@ -53,7 +53,10 @@ export function PortalFamilyBoard({
                 </td>
                 <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.spec}</td>
                 <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>
-                <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.stateLabel}</td>
+                <td className="py-3 pr-3">
+                  <p className={TABLE_CELL_CLASS}>{machine.lifecycleLabel}</p>
+                  {machine.stateLabel !== machine.lifecycleLabel ? <p className={CARD_META_CLASS}>{machine.stateLabel}</p> : null}
+                </td>
                 <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.expiresLabel}</td>
                 <td className="py-3">
                   <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>

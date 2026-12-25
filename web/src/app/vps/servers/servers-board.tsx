@@ -337,6 +337,16 @@ export function ServersBoard({
                 ? "Máy sẽ hiện ở đây sau khi đơn VPS đã được cấp phát và ghi nhận."
                 : "Thử đổi từ khóa, hệ điều hành, cấu hình hoặc trạng thái."}
             </p>
+            {machines.length === 0 ? (
+              <div className="mt-4 flex flex-wrap gap-4">
+                <Link href="/buy" className={LINK_ACCENT_CLASS}>
+                  Đặt mua dịch vụ
+                </Link>
+                <Link href="/support" className={LINK_ACCENT_CLASS}>
+                  Hỗ trợ kỹ thuật
+                </Link>
+              </div>
+            ) : null}
           </div>
         ) : view === "list" ? (
           <div className="mt-4 overflow-x-auto">
@@ -375,7 +385,8 @@ export function ServersBoard({
                       <Link href={`/${machine.id}`} className={CARD_TITLE_CLASS}>
                         {machine.name}
                       </Link>
-                      <p className={CARD_META_CLASS}>{machine.sku}</p>
+                      <p className={CARD_META_CLASS}>{machine.plan}</p>
+                      <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
                       <p className={CARD_META_CLASS}>{machine.osImage}</p>
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
@@ -433,7 +444,8 @@ export function ServersBoard({
                     <Link href={`/${machine.id}`} className={CARD_TITLE_CLASS}>
                       {machine.name}
                     </Link>
-                    <p className={CARD_META_CLASS}>{machine.sku}</p>
+                    <p className={CARD_META_CLASS}>{machine.plan}</p>
+                    <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
                   </div>
                   <span className={`inline-flex rounded-full px-2 py-1 ${stateTone(machine.stateLabel)} ${BADGE_CLASS}`}>
                     {machine.stateLabel}

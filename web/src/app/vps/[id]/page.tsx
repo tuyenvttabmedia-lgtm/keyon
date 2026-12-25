@@ -18,6 +18,7 @@ import {
   cloudOperationLabel,
   cloudOperationStatusLabel,
   cloudServiceSpecs,
+  portalPlanLabel,
   readCustomerCloudIpv6,
 } from "@/server/cloudops/portal-view";
 import { VpsPowerActions } from "./power-actions";
@@ -59,7 +60,7 @@ export default async function VpsPortalDetailPage({
         orderPaid={Boolean(service.order.paidAt) || service.order.status === "PAID" || service.order.status === "COMPLETED" || service.order.status === "FULFILLING"}
         storefront={storefront}
         sku={service.sku}
-        planCode={service.planCode}
+        planLabel={portalPlanLabel(service.orderItem.variant.product.name, service.orderItem.variant.name)}
         datacenter={service.datacenter}
         osImage={service.osImage}
         status={service.status}
@@ -95,6 +96,7 @@ export default async function VpsPortalDetailPage({
       .map((plan) => [plan.sku, plan.priceVnd]),
   ) as Partial<Record<(typeof CLOUDOPS_PILOT_SKUS)[number], number>>;
   const daysLeft = Math.ceil((service.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+  const planLabel = portalPlanLabel(service.orderItem.variant.product.name, service.orderItem.variant.name);
 
   const machineName = resource?.hostname || resource?.providerResourceId || service.osImage;
   const stateLabel = cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận";
@@ -115,7 +117,7 @@ export default async function VpsPortalDetailPage({
                 {service.order.code}
               </a>
               {" · "}
-              {service.planCode} · {service.osImage}
+              {planLabel} · {service.osImage}
               {daysLeft >= 0 ? ` · Còn ${daysLeft} ngày` : " · Đã tới hạn"}
             </p>
           </div>
@@ -164,7 +166,7 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Gói</dt>
-            <dd className={FIELD_VALUE_CLASS}>{service.planCode}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{planLabel}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
@@ -285,6 +287,7 @@ export default async function VpsPortalDetailPage({
         ) : (
           <p className={`mt-2 ${CARD_META_CLASS}`}>Máy chưa còn hạn dùng. Gia hạn để bật, tắt hoặc khởi động lại.</p>
         )}
+        <p className={`mt-3 ${CARD_META_CLASS}`}>Nếu thao tác chưa thực hiện được, KEYON hỗ trợ trong giờ làm việc.</p>
       </section>
       <section className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Thao tác gần đây</h2>

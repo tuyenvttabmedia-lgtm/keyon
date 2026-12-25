@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/db";
 import { customerOrderWhere } from "@/server/org/customer-order-access";
 import { listCustomerCloudServices } from "@/server/cloudops/access";
-import { cloudServiceSpecs, cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
+import { cloudServiceSpecs, cloudOperationLabel, cloudOperationStatusLabel, portalPlanLabel } from "@/server/cloudops/portal-view";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
-import { cloudFamilyLabel } from "@/server/cloudops/family";
+import { cloudFamilyLabel, cloudFamilyLifecycleLabel } from "@/server/cloudops/family";
 import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
 
 export type PortalMachineRow = {
@@ -39,7 +39,8 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
       service.resources.find((row) => row.kind === "VPS" || row.kind === "DEDICATED_SERVER" || row.kind === "PROJECT") ??
       service.resources[0];
     const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
-    const spec = [specs.cpu, specs.ram, specs.storage].filter(Boolean).join(" / ") || service.planCode;
+    const plan = portalPlanLabel(service.orderItem.variant.product.name, service.orderItem.variant.name);
+    const spec = [specs.cpu, specs.ram, specs.storage].filter(Boolean).join(" / ") || plan;
     const daysLeft = Math.ceil((service.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
     const runningDays = Math.max(0, Math.floor((Date.now() - service.startsAt.getTime()) / (24 * 60 * 60 * 1000)));
     const providerState = resource?.providerState ?? null;
@@ -47,7 +48,7 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
       id: service.id,
       family: service.family,
       name: resource?.hostname || resource?.providerResourceId || service.osImage || cloudFamilyLabel(service.family),
-      plan: service.planCode,
+      plan,
       sku: service.sku,
       orderCode: service.order.code,
       osImage: service.osImage,
@@ -69,9 +70,12 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
               renewalStatus: service.renewals[0]?.status,
               resourceState: resource?.providerState,
             })
-          : service.status === "ACTIVE"
-            ? "Đang hoạt động"
-            : "Đã ghi nhận",
+          : cloudFamilyLifecycleLabel({
+              family: service.family,
+              status: service.status,
+              lifecyclePhase: service.lifecyclePhase,
+              expiresAt: service.expiresAt,
+            }) ?? "Đã ghi nhận",
       activityLabel:
         providerState === "running"
           ? `Hoạt động ${runningDays} ngày`

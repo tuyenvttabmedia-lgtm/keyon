@@ -19,6 +19,7 @@ export default async function VpsSslPage({
   const actor = { id: session.id, email: session.email };
   const [allPurchases, offers] = await Promise.all([loadPortalSslPurchases(actor), loadPortalCatalogOffers("ssl")]);
   const purchases = allPurchases.filter((row) => portalQueryMatch(query, row.name, row.plan, row.orderCode, row.sku));
+  const visibleOffers = offers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug));
   const paid = allPurchases.filter((row) => row.paid).length;
   return (
     <div className="space-y-5">
@@ -85,9 +86,9 @@ export default async function VpsSslPage({
           </div>
         </section>
       )}
-      {offers.length > 0 ? (
+      {visibleOffers.length > 0 ? (
         <div className="grid gap-3 md:grid-cols-2">
-          {offers.map((offer) => (
+          {visibleOffers.map((offer) => (
             <section key={offer.slug} className={CARD_PORTAL}>
               <h2 className={CARD_TITLE_CLASS}>{offer.name}</h2>
               <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{offer.priceVnd.toLocaleString("vi-VN")} ₫</p>

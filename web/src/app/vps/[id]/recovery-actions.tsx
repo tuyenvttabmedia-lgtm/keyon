@@ -117,7 +117,7 @@ export function VpsRecoveryActions({
         <h2 className={CARD_TITLE_CLASS}>Ảnh chụp</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
           {!readable
-            ? "Chưa đọc được ảnh chụp của máy."
+            ? "Chưa đọc được ảnh chụp của máy. KEYON hỗ trợ trong giờ làm việc."
             : snapshot
               ? `Ảnh chụp lúc ${new Date(snapshot.createdAt).toLocaleString("vi-VN")}.`
               : "Máy chưa có ảnh chụp."}
@@ -216,7 +216,7 @@ export function VpsRecoveryActions({
         <h2 className={CARD_TITLE_CLASS}>Sao lưu</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
           {!readable
-            ? "Chưa đọc được sao lưu của máy."
+            ? "Chưa đọc được sao lưu của máy. KEYON hỗ trợ trong giờ làm việc."
             : backupState === "enabled"
               ? "Sao lưu tự động đang bật."
               : backupState === "disabled"

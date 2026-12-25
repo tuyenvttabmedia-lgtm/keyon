@@ -207,9 +207,14 @@ export function HostingBoard({
                 : "Thử đổi từ khóa, gói hoặc trạng thái."}
             </p>
             {services.length === 0 ? (
-              <Link href="/hosting/new" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
-                Tạo Hosting mới
-              </Link>
+              <div className="mt-4 flex flex-wrap gap-4">
+                <Link href="/hosting/new" className={LINK_ACCENT_CLASS}>
+                  Tạo Hosting mới
+                </Link>
+                <Link href="/support" className={LINK_ACCENT_CLASS}>
+                  Hỗ trợ kỹ thuật
+                </Link>
+              </div>
             ) : null}
           </div>
         ) : view === "list" ? (

@@ -16,7 +16,7 @@ export async function listCustomerCloudServices(actor: CustomerActor) {
       },
       usageRecords: { orderBy: { periodStart: "desc" }, take: 40 },
       order: { select: { code: true, status: true, paidAt: true } },
-      orderItem: { select: { variant: { select: { planSpecs: true } } } },
+      orderItem: { select: { variant: { select: { planSpecs: true, name: true, product: { select: { name: true } } } } } },
       operations: {
         take: 4,
         orderBy: { createdAt: "desc" },
@@ -47,7 +47,7 @@ export async function getCustomerCloudService(actor: CustomerActor, id: string) 
       },
       usageRecords: { orderBy: { periodStart: "desc" }, take: 40 },
       order: { select: { id: true, userId: true, email: true, code: true, status: true, paidAt: true } },
-      orderItem: { select: { variant: { select: { planSpecs: true, name: true } } } },
+      orderItem: { select: { variant: { select: { planSpecs: true, name: true, product: { select: { name: true } } } } } },
       renewals: {
         take: 12,
         orderBy: { createdAt: "desc" },

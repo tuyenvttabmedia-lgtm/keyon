@@ -19,6 +19,10 @@ export default async function VpsPublicCloudPage({
   const machines = recorded.filter((machine) =>
     portalQueryMatch(query, machine.name, machine.ipv4, machine.plan, machine.sku, machine.orderCode),
   );
+  const resourceCount = data.services
+    .filter((service) => service.family === "PUBLIC_CLOUD")
+    .flatMap((service) => service.resources)
+    .filter((row) => row.kind !== "PROJECT").length;
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -29,7 +33,7 @@ export default async function VpsPublicCloudPage({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Cloud} tone="bg-sky-50 text-sky-700" label="Dịch vụ đã ghi nhận" value={recorded.length} />
         <PortalKpi icon={Server} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={recorded.filter((row) => row.active).length} />
-        <PortalKpi icon={Layers} tone="bg-violet-50 text-violet-700" label="Tài nguyên" value={recorded.length === 0 ? "Chưa có" : String(recorded.length)} />
+        <PortalKpi icon={Layers} tone="bg-violet-50 text-violet-700" label="Tài nguyên" value={recorded.length === 0 ? "Chưa có" : resourceCount} />
         <PortalKpi icon={Cloud} tone="bg-amber-50 text-amber-700" label="Quản lý trên portal" value="Chưa khả dụng" />
       </div>
       <PortalFamilyBoard

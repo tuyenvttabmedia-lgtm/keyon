@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cloudFamilyLabel, cloudFamilyLifecycleLabel, cloudResourceKindLabel, cloudUsageMeterLabel } from "@/server/cloudops/family";
+import { cloudDedicatedStatusLabel, cloudFamilyLabel, cloudFamilyLifecycleLabel, cloudResourceKindLabel, cloudUsageMeterLabel } from "@/server/cloudops/family";
 import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
 import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
 import { cloudResourceStatusLabel, cloudUsageReconcileLabel } from "@/lib/cloudops-labels";
@@ -58,7 +58,7 @@ export function CloudFamilyDetail({
   orderPaid,
   storefront,
   sku,
-  planCode,
+  planLabel,
   datacenter,
   osImage,
   status,
@@ -78,7 +78,7 @@ export function CloudFamilyDetail({
   orderPaid: boolean;
   storefront: string;
   sku: string;
-  planCode: string;
+  planLabel: string;
   datacenter: string;
   osImage: string;
   status: string;
@@ -118,7 +118,7 @@ export function CloudFamilyDetail({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Gói</dt>
-            <dd className={FIELD_VALUE_CLASS}>{planCode}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{planLabel}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
@@ -175,6 +175,18 @@ export function CloudFamilyDetail({
               <div>
                 <dt className={FORM_LABEL_CLASS}>Băng thông</dt>
                 <dd className={FIELD_VALUE_CLASS}>{spec?.bandwidth || "Chưa có dữ liệu xác minh"}</dd>
+              </div>
+              <div>
+                <dt className={FORM_LABEL_CLASS}>Thời hạn hợp đồng</dt>
+                <dd className={FIELD_VALUE_CLASS}>{spec?.contractTerm || "Chưa có dữ liệu xác minh"}</dd>
+              </div>
+              <div>
+                <dt className={FORM_LABEL_CLASS}>Tình trạng sẵn sàng</dt>
+                <dd className={FIELD_VALUE_CLASS}>{cloudDedicatedStatusLabel(spec?.availabilityStatus)}</dd>
+              </div>
+              <div>
+                <dt className={FORM_LABEL_CLASS}>Tình trạng cài đặt</dt>
+                <dd className={FIELD_VALUE_CLASS}>{cloudDedicatedStatusLabel(spec?.installationStatus)}</dd>
               </div>
             </>
           ) : (

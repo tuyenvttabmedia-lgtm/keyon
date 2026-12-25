@@ -34,9 +34,11 @@ function portalSearchTarget(path: string) {
   if (path === "/buy") return { action: "/buy", placeholder: "Tìm gói đang bán..." };
   if (path === "/support") return { action: "/support", placeholder: "Tìm yêu cầu hỗ trợ..." };
   if (path === "/notifications") return { action: "/notifications", placeholder: "Tìm thông báo..." };
-  if (path === "/activity") return { action: "/activity", placeholder: "Tìm thao tác hoặc mã máy..." };
+  if (path === "/activity") return { action: "/activity", placeholder: "Tìm thao tác hoặc tên máy..." };
   if (path === "/public-cloud") return { action: "/public-cloud", placeholder: "Tìm dịch vụ Public Cloud..." };
   if (path === "/dedicated") return { action: "/dedicated", placeholder: "Tìm Dedicated Server..." };
+  if (path === "/account") return { action: "/support", placeholder: "Tìm yêu cầu hỗ trợ..." };
+  if (path === "/") return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã dịch vụ..." };
   return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã dịch vụ..." };
 }
 
