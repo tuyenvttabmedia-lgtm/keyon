@@ -7,10 +7,12 @@ import {
   Camera,
   Cloud,
   CreditCard,
+  Globe,
   HardDrive,
   Headphones,
   LayoutDashboard,
   LifeBuoy,
+  Lock,
   Monitor,
   RefreshCw,
   Server,
@@ -29,8 +31,11 @@ export type PortalNavCounts = {
 const KNOWN = [
   "/",
   "/servers",
+  "/hosting",
   "/public-cloud",
   "/dedicated",
+  "/domains",
+  "/ssl",
   "/console",
   "/snapshots",
   "/backup",
@@ -40,9 +45,6 @@ const KNOWN = [
   "/support",
   "/activity",
   "/account",
-  "/hosting",
-  "/domains",
-  "/ssl",
 ];
 
 function currentPath(pathname: string) {
@@ -65,6 +67,7 @@ export function PortalNav({
   const path = currentPath(usePathname() || "/");
   const view = useSearchParams().get("view") || "all";
   const vpsOn = path === "/servers" || path.startsWith("/servers/") || isServiceDetail(path);
+  const hostingOn = path === "/hosting" || path.startsWith("/hosting/");
 
   return (
     <nav className="space-y-5">
@@ -77,8 +80,21 @@ export function PortalNav({
           <Child href="/servers?view=active" label="VPS đang hoạt động" count={counts.active} active={path === "/servers" && view === "active"} onNavigate={onNavigate} />
           <Child href="/servers?view=expiring" label="VPS sắp hết hạn" count={counts.expiring} active={path === "/servers" && view === "expiring"} onNavigate={onNavigate} />
         </div>
+        <NavLink href="/hosting" label="Web Hosting" icon={HardDrive} active={hostingOn} onNavigate={onNavigate} />
+        {hostingOn ? (
+          <div className="space-y-1 pl-4">
+            <Child href="/hosting" label="Danh sách Hosting" active={path === "/hosting"} onNavigate={onNavigate} />
+            <Child href="/hosting/new" label="Tạo Hosting mới" active={path === "/hosting/new"} onNavigate={onNavigate} />
+            <Child href="/hosting/websites" label="Website của tôi" active={path === "/hosting/websites"} onNavigate={onNavigate} />
+          </div>
+        ) : null}
         <NavLink href="/public-cloud" label="Public Cloud" icon={Cloud} active={path === "/public-cloud"} badge="Chưa mở" onNavigate={onNavigate} />
-        <NavLink href="/dedicated" label="Dedicated Server" icon={HardDrive} active={path === "/dedicated"} badge="Chưa mở" onNavigate={onNavigate} />
+        <NavLink href="/dedicated" label="Dedicated Server" icon={Server} active={path === "/dedicated"} badge="Chưa mở" onNavigate={onNavigate} />
+      </Group>
+
+      <Group title="Website & tên miền">
+        <NavLink href="/domains" label="Tên miền" icon={Globe} active={path === "/domains"} badge="Chưa mở" onNavigate={onNavigate} />
+        <NavLink href="/ssl" label="Chứng chỉ SSL" icon={Lock} active={path === "/ssl"} badge="Chưa mở" onNavigate={onNavigate} />
       </Group>
 
       <Group title="Quản lý tài nguyên">
@@ -91,7 +107,7 @@ export function PortalNav({
         <NavLink href="/buy" label="Đặt mua dịch vụ" icon={ShoppingCart} active={path === "/buy"} onNavigate={onNavigate} />
         <NavLink href="/billing" label="Đơn hàng & thanh toán" icon={CreditCard} active={path === "/billing"} onNavigate={onNavigate} />
         <NavLink href="/renewals" label="Gia hạn dịch vụ" icon={RefreshCw} active={path === "/renewals"} onNavigate={onNavigate} />
-        <NavLink href="/support" label="Yêu cầu hỗ trợ" icon={Headphones} active={path === "/support"} onNavigate={onNavigate} />
+        <NavLink href="/support" label="Hỗ trợ kỹ thuật" icon={Headphones} active={path === "/support"} onNavigate={onNavigate} />
         <NavLink href="/activity" label="Lịch sử hoạt động" icon={Activity} active={path === "/activity"} onNavigate={onNavigate} />
         <NavLink href="/account" label="Tài khoản & bảo mật" icon={Shield} active={path === "/account"} onNavigate={onNavigate} />
       </Group>
@@ -147,7 +163,7 @@ function Child({
 }: {
   href: string;
   label: string;
-  count: number;
+  count?: number;
   active: boolean;
   onNavigate?: () => void;
 }) {
@@ -160,7 +176,7 @@ function Child({
       }`}
     >
       <span>{label}</span>
-      <span className={BADGE_CLASS}>{count}</span>
+      {typeof count === "number" ? <span className={BADGE_CLASS}>{count}</span> : null}
     </Link>
   );
 }

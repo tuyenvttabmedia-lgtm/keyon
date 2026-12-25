@@ -15,7 +15,7 @@ export default async function VpsDomainsPage() {
       <h1 className={SECTION_TITLE_CLASS}>Tên miền</h1>
       <PortalEmptyService
         title="Chưa có tên miền"
-        body="Portal chưa quản lý tên miền. Khi tài khoản có tên miền được ghi nhận, danh sách sẽ hiện tại đây."
+        body="KEYON chưa mở quản lý tên miền trên portal. Khi tên miền được ghi nhận, danh sách sẽ hiện tại đây."
         href={`${storefront}/support`}
         cta="Liên hệ hỗ trợ"
       />

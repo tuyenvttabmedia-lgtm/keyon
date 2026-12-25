@@ -15,7 +15,7 @@ export default async function VpsSslPage() {
       <h1 className={SECTION_TITLE_CLASS}>SSL</h1>
       <PortalEmptyService
         title="Chưa có chứng chỉ SSL"
-        body="Portal chưa quản lý chứng chỉ SSL. Khi tài khoản có chứng chỉ được ghi nhận, danh sách sẽ hiện tại đây."
+        body="KEYON chưa mở quản lý chứng chỉ SSL trên portal. Khi chứng chỉ được ghi nhận, danh sách sẽ hiện tại đây."
         href={`${storefront}/support`}
         cta="Liên hệ hỗ trợ"
       />

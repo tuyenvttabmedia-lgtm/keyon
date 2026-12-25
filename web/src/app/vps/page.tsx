@@ -42,7 +42,7 @@ export default async function VpsPortalHomePage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className={SECTION_TITLE_CLASS}>Xin chào, {name}</h1>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý VPS và các dịch vụ cloud của bạn tại KEYON.</p>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý VPS, Web Hosting và các dịch vụ cloud của bạn tại KEYON.</p>
         </div>
         <a
           href={`${storefront}/services/cloud-server`}
