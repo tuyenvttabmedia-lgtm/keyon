@@ -65,6 +65,7 @@ export function ServersBoard({
   initialView = "all",
   listCapped = false,
   pendingCapped = false,
+  totals,
 }: {
   machines: PortalMachineRow[];
   pendingOrders?: { id: string; code: string; statusLabel: string; paid: boolean; plan?: string; sku?: string }[];
@@ -73,6 +74,7 @@ export function ServersBoard({
   initialView?: "all" | "active" | "expiring";
   listCapped?: boolean;
   pendingCapped?: boolean;
+  totals?: { all: number; active: number; expiring: number; running: number; stopped: number };
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
@@ -202,15 +204,21 @@ export function ServersBoard({
           icon={Server}
           tone="bg-sky-50 text-sky-700"
           label={initialView === "active" ? "VPS còn hạn" : initialView === "expiring" ? "VPS sắp hết hạn" : "Tổng số VPS"}
-          value={counts.all}
+          value={
+            initialView === "active"
+              ? (totals?.active ?? counts.all)
+              : initialView === "expiring"
+                ? (totals?.expiring ?? counts.all)
+                : (totals?.all ?? counts.all)
+          }
         />
-        <Kpi icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang chạy" value={counts.running} />
-        <Kpi icon={Pause} tone="bg-amber-50 text-amber-700" label="Đã dừng" value={counts.stopped} />
+        <Kpi icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang chạy" value={initialView === "all" ? (totals?.running ?? counts.running) : counts.running} />
+        <Kpi icon={Pause} tone="bg-amber-50 text-amber-700" label="Đã dừng" value={initialView === "all" ? (totals?.stopped ?? counts.stopped) : counts.stopped} />
         <Kpi
           icon={CalendarClock}
           tone="bg-violet-50 text-violet-700"
           label="Sắp hết hạn (≤ 7 ngày)"
-          value={scoped.filter((row) => row.active && row.daysLeft <= 7).length}
+          value={initialView === "all" ? (totals?.expiring ?? scoped.filter((row) => row.active && row.daysLeft <= 7).length) : scoped.filter((row) => row.active && row.daysLeft <= 7).length}
         />
       </div>
 
@@ -471,6 +479,7 @@ export function ServersBoard({
                     </Link>
                     <p className={CARD_META_CLASS}>{machine.plan}</p>
                     <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
+                    <p className={CARD_META_CLASS}>{machine.osImage}</p>
                   </div>
                   <span className={`inline-flex rounded-full px-2 py-1 ${stateTone(machine.stateLabel)} ${BADGE_CLASS}`}>
                     {machine.stateLabel}
@@ -478,6 +487,7 @@ export function ServersBoard({
                 </div>
                 <p className={`mt-3 ${BODY_CLASS}`}>{machine.spec}</p>
                 <p className={CARD_META_CLASS}>{machine.ipv4}</p>
+                <p className={CARD_META_CLASS}>{machine.activityLabel}</p>
                 <p className={CARD_META_CLASS}>
                   Hết hạn {machine.expiresLabel}
                   {machine.daysLeft >= 0 ? ` · Còn ${machine.daysLeft} ngày` : ""}

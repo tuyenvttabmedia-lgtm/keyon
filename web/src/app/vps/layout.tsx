@@ -3,8 +3,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { noindexMetadata } from "@/server/seo/noindex";
 import { readPortalSession } from "@/server/cloudops/portal-session";
-import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { countPortalUnreadNotifications, loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
+import { countCustomerCloudServices } from "@/server/cloudops/access";
+import { countPortalHostingPurchases, countPortalUnreadNotifications } from "@/server/cloudops/portal-account";
 import { cloudOpsStorefrontOrigin, portalLoginNext } from "@/lib/cloudops-portal";
 import { PortalChrome } from "./portal-chrome";
 
@@ -20,22 +20,23 @@ export default async function VpsPortalLayout({ children }: { children: React.Re
   }
   const displayName = session.name?.trim() || session.email;
   const actor = { id: session.id, email: session.email };
-  const [data, hosting, unreadNotifications] = await Promise.all([
-    loadPortalDashboard(actor),
-    loadPortalHostingPurchases(actor),
+  const [allVps, activeVps, expiringVps, hostingPaid, unreadNotifications] = await Promise.all([
+    countCustomerCloudServices(actor, { family: "VPS" }),
+    countCustomerCloudServices(actor, { family: "VPS", active: true }),
+    countCustomerCloudServices(actor, { family: "VPS", expiringDays: 7 }),
+    countPortalHostingPurchases(actor, true),
     countPortalUnreadNotifications(session.id),
   ]);
-  const vps = data.machines.filter((machine) => machine.family === "VPS");
   return (
     <PortalChrome
       displayName={displayName}
       storefront={cloudOpsStorefrontOrigin()}
       unreadNotifications={unreadNotifications}
       counts={{
-        all: vps.length,
-        active: vps.filter((machine) => machine.active).length,
-        expiring: vps.filter((machine) => machine.active && machine.daysLeft <= 7).length,
-        hosting: hosting.filter((row) => row.paid).length,
+        all: allVps,
+        active: activeVps,
+        expiring: expiringVps,
+        hosting: hostingPaid,
         notifications: unreadNotifications,
       }}
     >

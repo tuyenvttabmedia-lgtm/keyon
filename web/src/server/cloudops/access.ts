@@ -6,6 +6,95 @@ import {
 } from "@/server/org/customer-order-access";
 import { PORTAL_PENDING_TAKE, PORTAL_SERVICE_TAKE } from "@/lib/portal-copy";
 
+export async function countCustomerCloudServices(
+  actor: CustomerActor,
+  opts?: {
+    family?: "VPS" | "DEDICATED" | "PUBLIC_CLOUD";
+    active?: boolean;
+    expiringDays?: number;
+    providerState?: string;
+  },
+) {
+  const orderWhere = await customerOrderWhere(actor);
+  const now = new Date();
+  return prisma.cloudService.count({
+    where: {
+      order: orderWhere,
+      ...(opts?.family ? { family: opts.family } : {}),
+      ...(opts?.active ? { status: "ACTIVE", expiresAt: { gte: now } } : {}),
+      ...(opts?.expiringDays
+        ? {
+            status: "ACTIVE",
+            expiresAt: {
+              gte: now,
+              lte: new Date(now.getTime() + opts.expiringDays * 24 * 60 * 60 * 1000),
+            },
+          }
+        : {}),
+      ...(opts?.providerState
+        ? {
+            resources: {
+              some: {
+                providerState: opts.providerState,
+                ...(opts.family === "VPS" ? { kind: "VPS" } : {}),
+                ...(opts.family === "DEDICATED" ? { kind: "DEDICATED_SERVER" } : {}),
+              },
+            },
+          }
+        : {}),
+    },
+  });
+}
+
+export async function countCustomerPublicCloudResources(actor: CustomerActor) {
+  const orderWhere = await customerOrderWhere(actor);
+  return prisma.cloudResource.count({
+    where: {
+      cloudService: { order: orderWhere, family: "PUBLIC_CLOUD" },
+      kind: { not: "PROJECT" },
+    },
+  });
+}
+
+export async function countCustomerCloudOperations(
+  actor: CustomerActor,
+  opts?: { open?: boolean; failed?: boolean },
+) {
+  const orderWhere = await customerOrderWhere(actor);
+  return prisma.cloudOperation.count({
+    where: {
+      cloudService: { order: orderWhere },
+      ...(opts?.open ? { status: { in: ["RUNNING", "UNKNOWN", "PENDING"] } } : {}),
+      ...(opts?.failed ? { status: "FAILED" } : {}),
+    },
+  });
+}
+
+export async function listCustomerCloudOperations(actor: CustomerActor, take = 80) {
+  const orderWhere = await customerOrderWhere(actor);
+  return prisma.cloudOperation.findMany({
+    where: { cloudService: { order: orderWhere } },
+    orderBy: { createdAt: "desc" },
+    take,
+    include: {
+      cloudService: {
+        select: {
+          id: true,
+          sku: true,
+          family: true,
+          osImage: true,
+          order: { select: { code: true } },
+          resources: {
+            take: 1,
+            orderBy: { createdAt: "asc" },
+            select: { hostname: true, ipv4: true, providerResourceId: true },
+          },
+        },
+      },
+    },
+  });
+}
+
 export async function listCustomerCloudServices(actor: CustomerActor) {
   const orderWhere = await customerOrderWhere(actor);
   return prisma.cloudService.findMany({

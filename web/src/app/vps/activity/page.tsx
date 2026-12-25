@@ -1,9 +1,7 @@
 import Link from "next/link";
 import { Activity, CheckCircle2, Clock3 } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
-import { listCustomerCloudServices } from "@/server/cloudops/access";
-import { listCloudOperations } from "@/server/cloudops/operations";
-import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
+import { countCustomerCloudOperations, countCustomerCloudServices, listCustomerCloudOperations } from "@/server/cloudops/access";
 import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
 import { CARD_META_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
@@ -27,11 +25,12 @@ export default async function VpsActivityPage({
   const { view, q } = await searchParams;
   const query = (q ?? "").trim();
   const actor = { id: session.id, email: session.email };
-  const [services, data] = await Promise.all([listCustomerCloudServices(actor), loadPortalDashboard(actor)]);
-  const names = new Map(data.machines.map((machine) => [machine.id, machine.name]));
-  const machines = new Map(data.machines.map((machine) => [machine.id, machine]));
-  const ids = services.map((service) => service.id);
-  const operations = ids.length === 0 ? [] : await listCloudOperations({ cloudServiceId: { in: ids } }, PORTAL_ACTIVITY_TAKE);
+  const [operations, operationTotal, openTotal, serviceTotal] = await Promise.all([
+    listCustomerCloudOperations(actor, PORTAL_ACTIVITY_TAKE),
+    countCustomerCloudOperations(actor),
+    countCustomerCloudOperations(actor, { open: true }),
+    countCustomerCloudServices(actor),
+  ]);
   const openStatuses = new Set(["RUNNING", "UNKNOWN", "PENDING"]);
   const grouped =
     view === "open"
@@ -39,19 +38,22 @@ export default async function VpsActivityPage({
       : view === "failed"
         ? operations.filter((row) => row.status === "FAILED")
         : operations;
+  const serviceName = (row: (typeof operations)[number]) => {
+    const resource = row.cloudService?.resources[0];
+    return resource?.hostname || resource?.providerResourceId || row.cloudService?.osImage || "Dịch vụ cloud";
+  };
   const visible = grouped.filter((row) =>
     portalQueryMatch(
       query,
       cloudOperationLabel(row.type),
       cloudOperationStatusLabel(row.status),
-      row.cloudServiceId ? names.get(row.cloudServiceId) : "",
-      row.cloudServiceId ? machines.get(row.cloudServiceId)?.sku : "",
-      row.cloudServiceId ? machines.get(row.cloudServiceId)?.ipv4 : "",
-      row.cloudServiceId ? machines.get(row.cloudServiceId)?.orderCode : "",
+      row.cloudService ? serviceName(row) : "",
+      row.cloudService?.sku,
+      row.cloudService?.resources[0]?.ipv4,
+      row.cloudService?.order.code,
       row.safeErrorMessage,
     ),
   );
-  const open = operations.filter((row) => openStatuses.has(row.status)).length;
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -60,16 +62,16 @@ export default async function VpsActivityPage({
         lead="Nhật ký thao tác và sự kiện trên dịch vụ cloud của tài khoản."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <PortalKpi icon={Activity} tone="bg-sky-50 text-sky-700" label="Thao tác đã ghi" value={operations.length} />
-        <PortalKpi icon={Clock3} tone="bg-amber-50 text-amber-700" label="Đang xử lý" value={open} />
-        <PortalKpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Dịch vụ liên quan" value={services.length} />
+        <PortalKpi icon={Activity} tone="bg-sky-50 text-sky-700" label="Thao tác đã ghi" value={operationTotal} />
+        <PortalKpi icon={Clock3} tone="bg-amber-50 text-amber-700" label="Đang xử lý" value={openTotal} />
+        <PortalKpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Dịch vụ liên quan" value={serviceTotal} />
       </div>
       <div className="flex flex-wrap gap-3">
         <Link href={portalListHref("/activity", { q: query })} className={view !== "open" && view !== "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>
         <Link href={portalListHref("/activity", { view: "open", q: query })} className={view === "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Đang xử lý</Link>
         <Link href={portalListHref("/activity", { view: "failed", q: query })} className={view === "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Chưa thành công</Link>
       </div>
-      {operations.length === 0 ? (
+      {operationTotal === 0 ? (
         <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên dịch vụ cloud sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }]} />
       ) : visible.length === 0 ? (
         <PortalEmptyPanel
@@ -95,10 +97,9 @@ export default async function VpsActivityPage({
                   <tr key={row.id} className="border-b border-border/70">
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{cloudOperationLabel(row.type)}</td>
                     <td className="py-3 pr-3">
-                      <p className={CARD_META_CLASS}>{row.cloudServiceId ? names.get(row.cloudServiceId) || "Dịch vụ cloud" : "—"}</p>
-                      {row.cloudServiceId && machines.get(row.cloudServiceId)?.sku ? (
-                        <p className={CARD_META_CLASS}>Mã gói {machines.get(row.cloudServiceId)?.sku}</p>
-                      ) : null}
+                      <p className={CARD_META_CLASS}>{row.cloudService ? serviceName(row) : "—"}</p>
+                      {row.cloudService?.sku ? <p className={CARD_META_CLASS}>Mã gói {row.cloudService.sku}</p> : null}
+                      {row.cloudService?.order.code ? <p className={CARD_META_CLASS}>Đơn {row.cloudService.order.code}</p> : null}
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
                       {cloudOperationStatusLabel(row.status)}

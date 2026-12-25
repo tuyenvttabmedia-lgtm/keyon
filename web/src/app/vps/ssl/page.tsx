@@ -1,6 +1,6 @@
 import { CalendarClock, Lock, ShieldCheck } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
-import { loadPortalCatalogOffers, loadPortalSslPurchases } from "@/server/cloudops/portal-account";
+import { countPortalSslPurchases, loadPortalCatalogOffers, loadPortalSslPurchases } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
@@ -17,10 +17,15 @@ export default async function VpsSslPage({
   const { session, storefront } = await requirePortalPage();
   const query = ((await searchParams).q ?? "").trim();
   const actor = { id: session.id, email: session.email };
-  const [allPurchases, offers] = await Promise.all([loadPortalSslPurchases(actor), loadPortalCatalogOffers("ssl")]);
+  const [allPurchases, offers, sslTotal, paid, pending] = await Promise.all([
+    loadPortalSslPurchases(actor),
+    loadPortalCatalogOffers("ssl"),
+    countPortalSslPurchases(actor),
+    countPortalSslPurchases(actor, true),
+    countPortalSslPurchases(actor, false),
+  ]);
   const purchases = allPurchases.filter((row) => portalQueryMatch(query, row.name, row.plan, row.orderCode, row.sku));
   const visibleOffers = offers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug, offer.sku));
-  const paid = allPurchases.filter((row) => row.paid).length;
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -29,12 +34,12 @@ export default async function VpsSslPage({
         lead="Theo dõi đơn chứng chỉ SSL đã đặt. Cài đặt và gia hạn chứng chỉ trên portal chưa khả dụng."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Lock} tone="bg-sky-50 text-sky-700" label="Đơn SSL" value={allPurchases.length} />
+        <PortalKpi icon={Lock} tone="bg-sky-50 text-sky-700" label="Đơn SSL" value={sslTotal} />
         <PortalKpi icon={ShieldCheck} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={paid} />
-        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={allPurchases.length - paid} />
+        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={pending} />
         <PortalKpi icon={Lock} tone="bg-violet-50 text-violet-700" label="Cài đặt chứng chỉ" value="Chưa khả dụng" />
       </div>
-      {allPurchases.length === 0 ? (
+      {sslTotal === 0 ? (
         <PortalEmptyPanel
           title="Chưa có đơn chứng chỉ SSL"
           body="Đơn SSL sẽ hiện tại đây sau khi bạn đặt trên KEYON. Cài đặt chứng chỉ trên portal chưa khả dụng."
@@ -107,7 +112,7 @@ export default async function VpsSslPage({
           ))}
         </div>
       ) : query && offers.length > 0 ? (
-        <PortalEmptyPanel title="Không có chứng chỉ SSL khớp từ khóa" body="Thử lại với tên gói khác." links={[{ href: "/ssl", label: "Xem tất cả đơn SSL" }]} />
+        <PortalEmptyPanel title="Không có chứng chỉ SSL khớp từ khóa" body="Thử lại với tên gói hoặc mã gói khác." links={[{ href: "/ssl", label: "Xem tất cả đơn SSL" }]} />
       ) : null}
       <PortalQuickGrid
         title="Liên quan"

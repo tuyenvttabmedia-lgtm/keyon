@@ -14,7 +14,7 @@ import { CTA_PRIMARY_EFFECT, OPACITY_DISABLED_BUSY } from "@/storefront/effects"
 export function PortalSupportForm({
   orders,
 }: {
-  orders: { id: string; code: string }[];
+  orders: { id: string; code: string; label?: string }[];
 }) {
   const router = useRouter();
   const [subject, setSubject] = useState("");
@@ -92,7 +92,7 @@ export function PortalSupportForm({
             <option value="">Không gắn đơn</option>
             {orders.map((order) => (
               <option key={order.id} value={order.id}>
-                {order.code}
+                {order.label || order.code}
               </option>
             ))}
           </select>

@@ -2,10 +2,12 @@ import Link from "next/link";
 import { CreditCard, Receipt, Wallet } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import {
+  countPortalBillingOrders,
   loadPortalCloudOrders,
   loadPortalDomainPurchases,
   loadPortalHostingPurchases,
   loadPortalSslPurchases,
+  sumPortalPaidBilling,
 } from "@/server/cloudops/portal-account";
 import { cloudOrderPaymentLabel } from "@/lib/cloudops-labels";
 import { PORTAL_CLOUD_ORDER_TAKE, PORTAL_PURCHASE_TAKE, portalListCapped } from "@/lib/portal-copy";
@@ -34,11 +36,15 @@ export default async function VpsBillingPage({
   const { q, view } = await searchParams;
   const query = (q ?? "").trim().toLowerCase();
   const actor = { id: session.id, email: session.email };
-  const [cloudOrders, hosting, domains, ssl] = await Promise.all([
+  const [cloudOrders, hosting, domains, ssl, orderTotal, paid, unpaid, paidTotal] = await Promise.all([
     loadPortalCloudOrders(actor),
     loadPortalHostingPurchases(actor),
     loadPortalDomainPurchases(actor),
     loadPortalSslPurchases(actor),
+    countPortalBillingOrders(actor),
+    countPortalBillingOrders(actor, true),
+    countPortalBillingOrders(actor, false),
+    sumPortalPaidBilling(actor),
   ]);
   const extra = [...hosting, ...domains, ...ssl];
   const merged = new Map<
@@ -60,9 +66,10 @@ export default async function VpsBillingPage({
   }
   for (const row of extra) {
     const existing = merged.get(row.orderId);
+    const catalogKind = `${row.plan} · Mã gói ${row.sku}`;
     if (existing) {
-      if (!existing.kind.toLowerCase().includes(row.name.toLowerCase())) {
-        existing.kind = `${existing.kind} · ${row.name}`;
+      if (!existing.kind.toLowerCase().includes(row.sku.toLowerCase()) && !existing.kind.toLowerCase().includes(row.name.toLowerCase())) {
+        existing.kind = `${existing.kind} · ${catalogKind}`;
       }
       continue;
     }
@@ -75,7 +82,7 @@ export default async function VpsBillingPage({
       paid: row.paid,
       paidAt: row.paidAt,
       totalVnd: row.totalVnd,
-      kind: row.name,
+      kind: catalogKind,
     });
   }
   const allOrders = [...merged.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
@@ -86,9 +93,6 @@ export default async function VpsBillingPage({
     const payment = cloudOrderPaymentLabel(order.status, order.paid ? order.paidAt : null).toLowerCase();
     return order.code.toLowerCase().includes(query) || order.kind.toLowerCase().includes(query) || payment.includes(query);
   });
-  const paid = allOrders.filter((order) => order.paid).length;
-  const unpaid = allOrders.length - paid;
-  const paidTotal = allOrders.filter((order) => order.paid).reduce((sum, order) => sum + order.totalVnd, 0);
   const tabHref = (next?: "paid" | "unpaid") => {
     const params = new URLSearchParams();
     if (next) params.set("view", next);
@@ -105,7 +109,7 @@ export default async function VpsBillingPage({
         action={{ href: `${storefront}/account/orders`, label: "Xem đơn trên KEYON", external: true }}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Receipt} tone="bg-sky-50 text-sky-700" label="Tổng đơn" value={allOrders.length} />
+        <PortalKpi icon={Receipt} tone="bg-sky-50 text-sky-700" label="Tổng đơn" value={orderTotal} />
         <PortalKpi icon={Wallet} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={paid} />
         <PortalKpi icon={CreditCard} tone="bg-amber-50 text-amber-700" label="Chưa thanh toán" value={unpaid} />
         <PortalKpi icon={Wallet} tone="bg-violet-50 text-violet-700" label="Giá trị đã thanh toán" value={`${paidTotal.toLocaleString("vi-VN")} ₫`} />
@@ -122,7 +126,7 @@ export default async function VpsBillingPage({
         </Link>
       </div>
       <section className={CARD_PORTAL}>
-        {allOrders.length === 0 ? (
+        {orderTotal === 0 ? (
           <>
             <p className={EMPTY_TITLE_CLASS}>Chưa có đơn dịch vụ</p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Đơn sẽ hiện tại đây sau khi bạn đặt mua trên KEYON.</p>
@@ -138,7 +142,7 @@ export default async function VpsBillingPage({
         ) : orders.length === 0 ? (
           <>
             <p className={EMPTY_TITLE_CLASS}>Không có đơn khớp bộ lọc</p>
-            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thử lại với mã đơn, tên dịch vụ hoặc nhóm thanh toán khác.</p>
+            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thử lại với mã đơn, tên dịch vụ, mã gói hoặc nhóm thanh toán khác.</p>
             <Link href="/billing" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
               Xem tất cả đơn
             </Link>

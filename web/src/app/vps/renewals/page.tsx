@@ -3,6 +3,7 @@ import { CalendarClock, RefreshCw, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { loadPortalCloudOrders } from "@/server/cloudops/portal-account";
+import { countCustomerCloudServices } from "@/server/cloudops/access";
 import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
@@ -19,7 +20,14 @@ export default async function VpsRenewalsPage({
   const { view, q } = await searchParams;
   const query = (q ?? "").trim();
   const actor = { id: session.id, email: session.email };
-  const [data, cloudOrders] = await Promise.all([loadPortalDashboard(actor), loadPortalCloudOrders(actor)]);
+  const [data, cloudOrders, vpsTotal, activeVps, expiring] = await Promise.all([
+    loadPortalDashboard(actor),
+    loadPortalCloudOrders(actor),
+    countCustomerCloudServices(actor, { family: "VPS" }),
+    countCustomerCloudServices(actor, { family: "VPS", active: true }),
+    countCustomerCloudServices(actor, { family: "VPS", expiringDays: 7 }),
+  ]);
+  const expired = Math.max(0, vpsTotal - activeVps);
   const unpaidRenewals = cloudOrders.filter(
     (order) =>
       !order.paid &&
@@ -34,8 +42,6 @@ export default async function VpsRenewalsPage({
         ? all.filter((machine) => !machine.active || machine.daysLeft < 0)
         : all;
   const rows = viewed.filter((machine) => portalQueryMatch(query, machine.name, machine.ipv4, machine.plan, machine.sku, machine.orderCode));
-  const expiring = all.filter((machine) => machine.active && machine.daysLeft <= 7).length;
-  const expired = all.filter((machine) => machine.daysLeft < 0 || !machine.active).length;
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -44,8 +50,8 @@ export default async function VpsRenewalsPage({
         lead="Theo dõi hạn dùng VPS và tạo đơn gia hạn trên trang máy. Máy chỉ được gia hạn sau khi thanh toán hợp lệ."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={all.length} />
-        <PortalKpi icon={RefreshCw} tone="bg-emerald-50 text-emerald-700" label="Còn hạn" value={all.filter((row) => row.active).length} />
+        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={vpsTotal} />
+        <PortalKpi icon={RefreshCw} tone="bg-emerald-50 text-emerald-700" label="Còn hạn" value={activeVps} />
         <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={expiring} />
         <PortalKpi icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Hết hạn hoặc tạm dừng" value={expired} />
       </div>
@@ -74,7 +80,7 @@ export default async function VpsRenewalsPage({
         <Link href={portalListHref("/renewals", { view: "expiring", q: query })} className={view === "expiring" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Sắp hết hạn</Link>
         <Link href={portalListHref("/renewals", { view: "expired", q: query })} className={view === "expired" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Hết hạn</Link>
       </div>
-      {all.length === 0 ? (
+      {vpsTotal === 0 ? (
         <PortalEmptyPanel
           title="Chưa có VPS để gia hạn"
           body="Khi tài khoản có VPS đã ghi nhận, hạn dùng sẽ hiện tại đây."

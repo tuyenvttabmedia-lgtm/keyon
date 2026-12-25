@@ -70,7 +70,7 @@ export default async function VpsBuyPage({
         ) : plans.length === 0 ? (
           <section className={CARD_PORTAL}>
             <p className={CARD_TITLE_CLASS}>Không có gói VPS khớp từ khóa</p>
-            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói hoặc thời hạn khác.</p>
+            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói, mã gói hoặc thời hạn khác.</p>
             <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
               Xem tất cả gói
             </Link>
@@ -107,7 +107,7 @@ export default async function VpsBuyPage({
         ) : visibleHosting.length === 0 ? (
           <section className={CARD_PORTAL}>
             <p className={CARD_TITLE_CLASS}>Không có gói Hosting khớp từ khóa</p>
-            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói khác.</p>
+            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói hoặc mã gói khác.</p>
             <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
               Xem tất cả gói
             </Link>
@@ -194,7 +194,7 @@ function CatalogOfferSection({
       ) : visible.length === 0 ? (
         <section className={CARD_PORTAL}>
           <p className={CARD_TITLE_CLASS}>{emptyQuery}</p>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói khác.</p>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói hoặc mã gói khác.</p>
           <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
             Xem tất cả gói
           </Link>

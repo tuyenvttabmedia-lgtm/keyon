@@ -4,6 +4,7 @@ import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { PortalResourceList } from "../resource-list";
 import { PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
 import { LifeBuoy, Monitor } from "lucide-react";
+import { countCustomerCloudServices } from "@/server/cloudops/access";
 import { PORTAL_SERVICE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,13 @@ export default async function VpsSnapshotsPage({
 }) {
   const { session } = await requirePortalPage();
   const query = ((await searchParams).q ?? "").trim();
-  const data = await loadPortalDashboard({ id: session.id, email: session.email });
+  const actor = { id: session.id, email: session.email };
+  const [data, vpsTotal, activeVps, expiringVps] = await Promise.all([
+    loadPortalDashboard(actor),
+    countCustomerCloudServices(actor, { family: "VPS" }),
+    countCustomerCloudServices(actor, { family: "VPS", active: true }),
+    countCustomerCloudServices(actor, { family: "VPS", expiringDays: 7 }),
+  ]);
   const recorded = data.machines.filter((machine) => machine.family === "VPS");
   const machines = recorded.filter((machine) =>
     portalQueryMatch(query, machine.name, machine.ipv4, machine.plan, machine.sku, machine.orderCode),
@@ -28,18 +35,18 @@ export default async function VpsSnapshotsPage({
         lead="Chọn máy để tạo, khôi phục hoặc xóa ảnh chụp trên trang chi tiết. Mỗi máy giữ một ảnh chụp theo dịch vụ hiện tại. Nếu thao tác chưa thực hiện được, KEYON hỗ trợ trong giờ làm việc."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={recorded.length} />
-        <PortalKpi icon={Camera} tone="bg-emerald-50 text-emerald-700" label="Máy còn hạn" value={recorded.filter((row) => row.active).length} />
-        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={recorded.filter((row) => row.active && row.daysLeft <= 7).length} />
+        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={vpsTotal} />
+        <PortalKpi icon={Camera} tone="bg-emerald-50 text-emerald-700" label="Máy còn hạn" value={activeVps} />
+        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={expiringVps} />
         <PortalKpi icon={LifeBuoy} tone="bg-violet-50 text-violet-700" label="Sao lưu" value="Theo từng máy" />
       </div>
       <PortalResourceList
         machines={machines}
-        emptyTitle={recorded.length === 0 ? "Chưa có VPS để quản lý ảnh chụp" : "Không có máy khớp từ khóa"}
-        emptyBody={recorded.length === 0 ? "Ảnh chụp hiện khi tài khoản đã có VPS được ghi nhận." : "Thử lại với tên máy, IP, mã gói hoặc mã đơn khác."}
+        emptyTitle={vpsTotal === 0 ? "Chưa có VPS để quản lý ảnh chụp" : "Không có máy khớp từ khóa"}
+        emptyBody={vpsTotal === 0 ? "Ảnh chụp hiện khi tài khoản đã có VPS được ghi nhận." : "Thử lại với tên máy, IP, mã gói hoặc mã đơn khác."}
         actionLabel="Quản lý ảnh chụp"
         hash="snapshot"
-        emptyLinks={recorded.length === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/snapshots", label: "Xem tất cả máy" }]}
+        emptyLinks={vpsTotal === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/snapshots", label: "Xem tất cả máy" }]}
         listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       />
       <PortalQuickGrid

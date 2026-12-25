@@ -1,6 +1,6 @@
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { listCustomerPendingCloudOrders } from "@/server/cloudops/access";
+import { countCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import { cloudOrderPaymentLabel } from "@/lib/cloudops-labels";
 import { PORTAL_PENDING_TAKE, PORTAL_SERVICE_TAKE, portalListCapped } from "@/lib/portal-copy";
 import { portalPlanLabel } from "@/server/cloudops/portal-view";
@@ -16,7 +16,15 @@ export default async function VpsServersPage({
   const { session, storefront } = await requirePortalPage();
   const { q, view } = await searchParams;
   const actor = { id: session.id, email: session.email };
-  const [data, pending] = await Promise.all([loadPortalDashboard(actor), listCustomerPendingCloudOrders(actor)]);
+  const [data, pending, vpsTotal, activeVps, expiringVps, runningVps, stoppedVps] = await Promise.all([
+    loadPortalDashboard(actor),
+    listCustomerPendingCloudOrders(actor),
+    countCustomerCloudServices(actor, { family: "VPS" }),
+    countCustomerCloudServices(actor, { family: "VPS", active: true }),
+    countCustomerCloudServices(actor, { family: "VPS", expiringDays: 7 }),
+    countCustomerCloudServices(actor, { family: "VPS", providerState: "running" }),
+    countCustomerCloudServices(actor, { family: "VPS", providerState: "stopped" }),
+  ]);
   const initialView = view === "active" || view === "expiring" ? view : "all";
   const machines = data.machines.filter((machine) => machine.family === "VPS");
   return (
@@ -37,6 +45,7 @@ export default async function VpsServersPage({
       initialView={initialView}
       listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       pendingCapped={portalListCapped(pending.length, PORTAL_PENDING_TAKE)}
+      totals={{ all: vpsTotal, active: activeVps, expiring: expiringVps, running: runningVps, stopped: stoppedVps }}
     />
   );
 }

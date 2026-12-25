@@ -18,3 +18,10 @@ export function cloudOpsBillingCycleLabel(sku: string | null | undefined) {
   if (duration.months === 6) return "6 tháng";
   return "12 tháng";
 }
+
+export function cloudOpsDurationLabel(duration: string | null | undefined, sku?: string | null) {
+  if (duration === "P1M") return "1 tháng";
+  if (duration === "P6M") return "6 tháng";
+  if (duration === "P1Y") return "12 tháng";
+  return cloudOpsBillingCycleLabel(sku);
+}

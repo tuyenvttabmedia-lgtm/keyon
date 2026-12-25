@@ -139,7 +139,7 @@ async function loadPurchases(
         orderId: item.order.id,
         orderCode: item.order.code,
         name: item.variant.product.name,
-        plan: item.variant.name,
+        plan: portalPlanLabel(item.variant.product.name, item.variant.name),
         sku: item.variant.sku,
         productSlug: item.variant.product.slug,
         status: item.order.status,
@@ -209,47 +209,134 @@ export async function loadPortalCloudOrders(actor: CustomerActor) {
   });
 }
 
-export async function loadPortalHostingPurchases(actor: CustomerActor) {
-  return loadPurchases(actor, matchesHosting, {
-    AND: [
-      {
+async function countPurchases(
+  actor: CustomerActor,
+  productWhere: Prisma.ProductWhereInput,
+  paid?: boolean,
+) {
+  const orderWhere = await customerOrderWhere(actor);
+  return prisma.orderItem.count({
+    where: {
+      order: {
+        ...orderWhere,
+        status: { notIn: ["CANCELLED", "DRAFT"] },
+        ...(paid === true
+          ? { OR: [{ paidAt: { not: null } }, { status: { in: ["PAID", "COMPLETED", "FULFILLING"] } }] }
+          : {}),
+        ...(paid === false
+          ? { paidAt: null, status: { notIn: ["PAID", "COMPLETED", "FULFILLING", "CANCELLED", "DRAFT"] } }
+          : {}),
+      },
+      variant: { product: productWhere },
+    },
+  });
+}
+
+const HOSTING_PRODUCT_WHERE: Prisma.ProductWhereInput = {
+  AND: [
+    {
+      OR: [
+        { categoryKey: "hosting" },
+        { slug: { contains: "hosting", mode: "insensitive" } },
+        { name: { contains: "hosting", mode: "insensitive" } },
+      ],
+    },
+    {
+      NOT: {
         OR: [
-          { categoryKey: "hosting" },
-          { slug: { contains: "hosting", mode: "insensitive" } },
-          { name: { contains: "hosting", mode: "insensitive" } },
+          { slug: { contains: "vps", mode: "insensitive" } },
+          { name: { contains: "vps", mode: "insensitive" } },
         ],
       },
-      {
-        NOT: {
-          OR: [
-            { slug: { contains: "vps", mode: "insensitive" } },
-            { name: { contains: "vps", mode: "insensitive" } },
-          ],
-        },
-      },
-    ],
+    },
+  ],
+};
+
+const DOMAIN_PRODUCT_WHERE: Prisma.ProductWhereInput = {
+  OR: [
+    { categoryKey: { in: ["domain", "domains"] } },
+    { slug: { contains: "ten-mien", mode: "insensitive" } },
+    { name: { contains: "tên miền", mode: "insensitive" } },
+    { name: { contains: "ten mien", mode: "insensitive" } },
+  ],
+};
+
+const SSL_PRODUCT_WHERE: Prisma.ProductWhereInput = {
+  OR: [
+    { categoryKey: "ssl" },
+    { slug: { contains: "ssl", mode: "insensitive" } },
+    { name: { contains: "ssl", mode: "insensitive" } },
+  ],
+};
+
+export async function countPortalHostingPurchases(actor: CustomerActor, paid?: boolean) {
+  return countPurchases(actor, HOSTING_PRODUCT_WHERE, paid);
+}
+
+export async function countPortalDomainPurchases(actor: CustomerActor, paid?: boolean) {
+  return countPurchases(actor, DOMAIN_PRODUCT_WHERE, paid);
+}
+
+export async function countPortalSslPurchases(actor: CustomerActor, paid?: boolean) {
+  return countPurchases(actor, SSL_PRODUCT_WHERE, paid);
+}
+
+const PORTAL_BILLING_ORDER_WHERE: Prisma.OrderWhereInput = {
+  OR: [
+    { items: { some: { cloudService: { isNot: null } } } },
+    { items: { some: { cloudRenewal: { isNot: null } } } },
+    { items: { some: { variant: { sku: { startsWith: "KYN-CS-VPS2-" } } } } },
+    { items: { some: { variant: { product: HOSTING_PRODUCT_WHERE } } } },
+    { items: { some: { variant: { product: DOMAIN_PRODUCT_WHERE } } } },
+    { items: { some: { variant: { product: SSL_PRODUCT_WHERE } } } },
+  ],
+};
+
+const PAID_ORDER_WHERE: Prisma.OrderWhereInput = {
+  OR: [{ paidAt: { not: null } }, { status: { in: ["PAID", "COMPLETED", "FULFILLING"] } }],
+};
+
+const UNPAID_ORDER_WHERE: Prisma.OrderWhereInput = {
+  paidAt: null,
+  status: { notIn: ["PAID", "COMPLETED", "FULFILLING", "CANCELLED", "DRAFT"] },
+};
+
+export async function countPortalBillingOrders(actor: CustomerActor, paid?: boolean) {
+  const orderWhere = await customerOrderWhere(actor);
+  return prisma.order.count({
+    where: {
+      AND: [
+        orderWhere,
+        { status: { notIn: ["CANCELLED", "DRAFT"] } },
+        PORTAL_BILLING_ORDER_WHERE,
+        ...(paid === true ? [PAID_ORDER_WHERE] : []),
+        ...(paid === false ? [UNPAID_ORDER_WHERE] : []),
+      ],
+    },
   });
+}
+
+export async function sumPortalPaidBilling(actor: CustomerActor) {
+  const orderWhere = await customerOrderWhere(actor);
+  const result = await prisma.order.aggregate({
+    where: {
+      AND: [orderWhere, { status: { notIn: ["CANCELLED", "DRAFT"] } }, PORTAL_BILLING_ORDER_WHERE, PAID_ORDER_WHERE],
+    },
+    _sum: { totalVnd: true },
+  });
+  return result._sum.totalVnd ?? 0;
+}
+
+export async function loadPortalHostingPurchases(actor: CustomerActor) {
+  return loadPurchases(actor, matchesHosting, HOSTING_PRODUCT_WHERE);
 }
 
 export async function loadPortalDomainPurchases(actor: CustomerActor) {
-  return loadPurchases(actor, matchesDomain, {
-    OR: [
-      { categoryKey: { in: ["domain", "domains"] } },
-      { slug: { contains: "ten-mien", mode: "insensitive" } },
-      { name: { contains: "tên miền", mode: "insensitive" } },
-      { name: { contains: "ten mien", mode: "insensitive" } },
-    ],
-  });
+  return loadPurchases(actor, matchesDomain, DOMAIN_PRODUCT_WHERE);
 }
 
 export async function loadPortalSslPurchases(actor: CustomerActor) {
-  return loadPurchases(actor, matchesSsl, {
-    OR: [
-      { categoryKey: "ssl" },
-      { slug: { contains: "ssl", mode: "insensitive" } },
-      { name: { contains: "ssl", mode: "insensitive" } },
-    ],
-  });
+  return loadPurchases(actor, matchesSsl, SSL_PRODUCT_WHERE);
 }
 
 export async function loadPortalCatalogOffers(kind: "domain" | "ssl") {

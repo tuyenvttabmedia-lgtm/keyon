@@ -16,6 +16,7 @@ import {
   SECTION_TITLE_CLASS,
 } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
+import { CopyValue } from "../copy-value";
 
 type FamilyResource = {
   id: string;
@@ -119,7 +120,9 @@ export function CloudFamilyDetail({
         <dl className="grid gap-4 sm:grid-cols-2">
           <div>
             <dt className={FORM_LABEL_CLASS}>Mã gói</dt>
-            <dd className={FIELD_VALUE_CLASS}>{sku}</dd>
+            <dd>
+              <CopyValue value={sku} label="mã gói" />
+            </dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Gói</dt>
@@ -156,8 +159,18 @@ export function CloudFamilyDetail({
           </div>
           {family === "DEDICATED" ? (
             <div>
+              <dt className={FORM_LABEL_CLASS}>Tên máy</dt>
+              <dd>
+                <CopyValue value={dedicated?.hostname || dedicated?.providerResourceId || "Đang cấp"} label="tên máy" />
+              </dd>
+            </div>
+          ) : null}
+          {family === "DEDICATED" ? (
+            <div>
               <dt className={FORM_LABEL_CLASS}>IPv4</dt>
-              <dd className={FIELD_VALUE_CLASS}>{dedicated?.ipv4 || "Đang cấp"}</dd>
+              <dd>
+                <CopyValue value={dedicated?.ipv4 || "Đang cấp"} label="IPv4" />
+              </dd>
             </div>
           ) : null}
           {family === "DEDICATED" ? (

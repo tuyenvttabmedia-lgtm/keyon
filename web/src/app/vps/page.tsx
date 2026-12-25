@@ -2,8 +2,16 @@ import Link from "next/link";
 import { Activity, CalendarClock, HardDrive, Play, Server } from "lucide-react";
 import { requirePortalPage } from "./portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { loadPortalCloudOrders, loadPortalDomainPurchases, loadPortalHostingPurchases, loadPortalSslPurchases } from "@/server/cloudops/portal-account";
-import { listCustomerPendingCloudOrders } from "@/server/cloudops/access";
+import {
+  countPortalDomainPurchases,
+  countPortalHostingPurchases,
+  countPortalSslPurchases,
+  loadPortalCloudOrders,
+  loadPortalDomainPurchases,
+  loadPortalHostingPurchases,
+  loadPortalSslPurchases,
+} from "@/server/cloudops/portal-account";
+import { countCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
   BADGE_CLASS,
   BODY_CLASS,
@@ -21,7 +29,7 @@ import {
 } from "@/storefront/typography";
 import { CARD_PORTAL, CTA_PRIMARY_EFFECT, ELEVATION_NONE } from "@/storefront/effects";
 import { portalPlanLabel } from "@/server/cloudops/portal-view";
-import { PORTAL_PENDING_TAKE, PORTAL_SERVICE_TAKE, portalListCapped } from "@/lib/portal-copy";
+import { PORTAL_PENDING_TAKE, PORTAL_PURCHASE_TAKE, PORTAL_SERVICE_TAKE, portalListCapped } from "@/lib/portal-copy";
 import { VpsPowerActions } from "./[id]/power-actions";
 
 export const dynamic = "force-dynamic";
@@ -29,24 +37,28 @@ export const dynamic = "force-dynamic";
 export default async function VpsPortalHomePage() {
   const { session, storefront } = await requirePortalPage();
   const actor = { id: session.id, email: session.email };
-  const [data, hosting, domains, ssl, pending, cloudOrders] = await Promise.all([
+  const [data, hosting, domains, ssl, pending, cloudOrders, vpsTotal, activeVps, expiring, hostingPaid, domainPaid, sslPaid] = await Promise.all([
     loadPortalDashboard(actor),
     loadPortalHostingPurchases(actor),
     loadPortalDomainPurchases(actor),
     loadPortalSslPurchases(actor),
     listCustomerPendingCloudOrders(actor),
     loadPortalCloudOrders(actor),
+    countCustomerCloudServices(actor, { family: "VPS" }),
+    countCustomerCloudServices(actor, { family: "VPS", active: true }),
+    countCustomerCloudServices(actor, { family: "VPS", expiringDays: 7 }),
+    countPortalHostingPurchases(actor, true),
+    countPortalDomainPurchases(actor, true),
+    countPortalSslPurchases(actor, true),
   ]);
   const name = session.name?.trim() || session.email;
   const vps = data.machines.filter((machine) => machine.family === "VPS");
   const preview = vps.slice(0, 5);
-  const expiring = vps.filter((machine) => machine.active && machine.daysLeft <= 7).length;
-  const hostingPaid = hosting.filter((row) => row.paid).length;
   const pendingOrders = pending.filter((item) => !item.cloudService);
   const pendingOther = [...new Map([...hosting, ...domains, ...ssl].filter((row) => !row.paid).map((row) => [row.orderId, row])).values()];
   const pendingOrderIds = new Set([...pendingOrders.map((item) => item.order.id), ...pendingOther.map((row) => row.orderId)]);
   const pendingRenewals = cloudOrders.filter((order) => !order.paid && !pendingOrderIds.has(order.id));
-  const recordedOther = hostingPaid + domains.filter((row) => row.paid).length + ssl.filter((row) => row.paid).length;
+  const recordedOther = hostingPaid + domainPaid + sslPaid;
   const machineNames = new Map(data.machines.map((machine) => [machine.id, machine.name]));
 
   return (
@@ -65,8 +77,8 @@ export default async function VpsPortalHomePage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi href="/servers" icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số VPS" value={String(vps.length)} note={vps.length > 0 ? "Theo máy đã ghi nhận" : "Chưa có VPS"} />
-        <Kpi href="/servers?view=active" icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={String(data.activeVps)} note={data.activeVps > 0 ? "Dịch vụ còn hạn" : "Chưa có máy đang hoạt động"} />
+        <Kpi href="/servers" icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số VPS" value={String(vpsTotal)} note={vpsTotal > 0 ? "Theo máy đã ghi nhận" : "Chưa có VPS"} />
+        <Kpi href="/servers?view=active" icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={String(activeVps)} note={activeVps > 0 ? "Dịch vụ còn hạn" : "Chưa có máy đang hoạt động"} />
         <Kpi href="/hosting" icon={HardDrive} tone="bg-amber-50 text-amber-700" label="Hosting đã ghi nhận" value={String(hostingPaid)} note={hostingPaid > 0 ? "Theo đơn đã thanh toán" : "Chưa có Hosting"} />
         <Kpi href="/servers?view=expiring" icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Sắp hết hạn" value={String(expiring)} note="Trong 7 ngày" />
       </div>
@@ -122,7 +134,7 @@ export default async function VpsPortalHomePage() {
                 <div>
                   <p className={CARD_TITLE_CLASS}>{row.orderCode}</p>
                   <p className={CARD_META_CLASS}>
-                    {row.name} · Mã gói {row.sku} · {row.statusLabel}
+                    {row.plan} · Mã gói {row.sku} · {row.statusLabel}
                   </p>
                 </div>
                 <a href={`${storefront}/checkout/${row.orderId}`} className={LINK_ACCENT_CLASS}>
@@ -131,6 +143,11 @@ export default async function VpsPortalHomePage() {
               </li>
             ))}
           </ul>
+          {portalListCapped(hosting.length, PORTAL_PURCHASE_TAKE) ||
+          portalListCapped(domains.length, PORTAL_PURCHASE_TAKE) ||
+          portalListCapped(ssl.length, PORTAL_PURCHASE_TAKE) ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các đơn Hosting, tên miền hoặc SSL mới nhất.</p>
+          ) : null}
         </section>
       ) : null}
 

@@ -55,12 +55,14 @@ export function HostingBoard({
   initialQuery,
   catalogOpen,
   listCapped,
+  totals,
 }: {
   services: HostingRow[];
   storefront: string;
   initialQuery: string;
   catalogOpen: boolean;
   listCapped?: boolean;
+  totals?: { all: number; paid: number; pending: number };
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [tab, setTab] = useState<"all" | "paid" | "pending">("all");
@@ -72,9 +74,9 @@ export function HostingBoard({
 
   const plans = useMemo(() => [...new Set(services.map((row) => row.plan).filter(Boolean))], [services]);
   const counts = {
-    all: services.length,
-    paid: services.filter((row) => row.status === "paid").length,
-    pending: services.filter((row) => row.status === "pending").length,
+    all: totals?.all ?? services.length,
+    paid: totals?.paid ?? services.filter((row) => row.status === "paid").length,
+    pending: totals?.pending ?? services.filter((row) => row.status === "pending").length,
   };
 
   const filtered = services.filter((service) => {
@@ -203,13 +205,13 @@ export function HostingBoard({
 
         {filtered.length === 0 ? (
           <div className="mt-8">
-            <p className={EMPTY_TITLE_CLASS}>{services.length === 0 ? "Chưa có dịch vụ hosting" : "Không có dịch vụ khớp bộ lọc"}</p>
+            <p className={EMPTY_TITLE_CLASS}>{(totals?.all ?? services.length) === 0 ? "Chưa có dịch vụ hosting" : "Không có dịch vụ khớp bộ lọc"}</p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>
-              {services.length === 0
+              {(totals?.all ?? services.length) === 0
                 ? "Hosting sẽ hiện ở đây sau khi đơn được ghi nhận trên tài khoản."
                 : "Thử đổi từ khóa, gói hoặc trạng thái."}
             </p>
-            {services.length === 0 ? (
+            {(totals?.all ?? services.length) === 0 ? (
               <div className="mt-4 flex flex-wrap gap-4">
                 <Link href="/hosting/new" className={LINK_ACCENT_CLASS}>
                   Tạo Hosting mới

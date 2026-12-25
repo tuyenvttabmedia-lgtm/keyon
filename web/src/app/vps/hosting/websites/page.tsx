@@ -1,6 +1,6 @@
 import { Database, Globe, HardDrive, Mail } from "lucide-react";
 import { requirePortalPage } from "../../portal-gate";
-import { loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
+import { countPortalHostingPurchases, loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PORTAL_PURCHASE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
@@ -15,7 +15,12 @@ export default async function VpsHostingWebsitesPage({
 }) {
   const { session, storefront } = await requirePortalPage();
   const query = ((await searchParams).q ?? "").trim();
-  const hosting = await loadPortalHostingPurchases({ id: session.id, email: session.email });
+  const actor = { id: session.id, email: session.email };
+  const [hosting, hostingTotal, hostingPaid] = await Promise.all([
+    loadPortalHostingPurchases(actor),
+    countPortalHostingPurchases(actor),
+    countPortalHostingPurchases(actor, true),
+  ]);
   const recorded = hosting.filter((row) => row.paid);
   const websites = recorded.filter((row) => portalQueryMatch(query, row.name, row.plan, row.orderCode, row.sku));
   return (
@@ -27,16 +32,16 @@ export default async function VpsHostingWebsitesPage({
         action={{ href: "/hosting", label: "Về danh sách Hosting" }}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Globe} tone="bg-sky-50 text-sky-700" label="Website đã ghi nhận" value={recorded.length} />
+        <PortalKpi icon={Globe} tone="bg-sky-50 text-sky-700" label="Website đã ghi nhận" value={hostingPaid} />
         <PortalKpi icon={Database} tone="bg-emerald-50 text-emerald-700" label="Cơ sở dữ liệu" value="Chưa có số liệu" />
         <PortalKpi icon={Mail} tone="bg-amber-50 text-amber-700" label="Hộp thư" value="Chưa có số liệu" />
-        <PortalKpi icon={HardDrive} tone="bg-violet-50 text-violet-700" label="Đơn Hosting" value={hosting.length} />
+        <PortalKpi icon={HardDrive} tone="bg-violet-50 text-violet-700" label="Đơn Hosting" value={hostingTotal} />
       </div>
-      {recorded.length === 0 ? (
+      {hostingPaid === 0 ? (
         <PortalEmptyPanel
           title="Chưa có website Hosting"
           body={
-            hosting.length > 0
+            hostingTotal > 0
               ? "Website hiện khi đơn Hosting đã thanh toán. Đơn chờ thanh toán nằm ở danh sách Hosting."
               : "Khi đơn Hosting đã thanh toán được ghi nhận, website sẽ hiện tại đây."
           }

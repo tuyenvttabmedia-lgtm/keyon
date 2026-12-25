@@ -1,6 +1,6 @@
 import { requirePortalPage } from "../portal-gate";
 import { loadHostingCatalog } from "@/server/cloudops/hosting-catalog";
-import { loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
+import { countPortalHostingPurchases, loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
 import { PORTAL_PURCHASE_TAKE, portalListCapped } from "@/lib/portal-copy";
 import { HostingBoard } from "./hosting-board";
 
@@ -13,9 +13,13 @@ export default async function VpsHostingPage({
 }) {
   const { session, storefront } = await requirePortalPage();
   const { q } = await searchParams;
-  const [purchases, catalog] = await Promise.all([
-    loadPortalHostingPurchases({ id: session.id, email: session.email }),
+  const actor = { id: session.id, email: session.email };
+  const [purchases, catalog, hostingTotal, hostingPaid, hostingPending] = await Promise.all([
+    loadPortalHostingPurchases(actor),
     loadHostingCatalog(),
+    countPortalHostingPurchases(actor),
+    countPortalHostingPurchases(actor, true),
+    countPortalHostingPurchases(actor, false),
   ]);
   return (
     <HostingBoard
@@ -23,6 +27,7 @@ export default async function VpsHostingPage({
       initialQuery={(q ?? "").trim()}
       catalogOpen={catalog.length > 0}
       listCapped={portalListCapped(purchases.length, PORTAL_PURCHASE_TAKE)}
+      totals={{ all: hostingTotal, paid: hostingPaid, pending: hostingPending }}
       services={purchases.map((row) => ({
         id: row.id,
         name: row.name,

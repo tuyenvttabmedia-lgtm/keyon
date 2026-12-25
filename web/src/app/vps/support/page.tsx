@@ -35,13 +35,31 @@ export default async function VpsSupportPage({
     loadPortalSslPurchases(actor),
   ]);
   const open = openTickets;
-  const orderChoices = new Map<string, { code: string; paid: boolean }>();
-  for (const order of cloudOrders) orderChoices.set(order.id, { code: order.code, paid: order.paid });
+  const orderChoices = new Map<string, { code: string; paid: boolean; label: string }>();
+  for (const order of cloudOrders) orderChoices.set(order.id, { code: order.code, paid: order.paid, label: `${order.code} · ${order.kind}` });
   for (const row of [...hosting, ...domains, ...ssl]) {
-    if (!orderChoices.has(row.orderId)) orderChoices.set(row.orderId, { code: row.orderCode, paid: row.paid });
+    const existing = orderChoices.get(row.orderId);
+    if (!existing) {
+      orderChoices.set(row.orderId, {
+        code: row.orderCode,
+        paid: row.paid,
+        label: `${row.orderCode} · ${row.plan} · Mã gói ${row.sku}`,
+      });
+      continue;
+    }
+    if (!existing.label.toLowerCase().includes(row.sku.toLowerCase())) {
+      existing.label = `${existing.label} · ${row.plan} · Mã gói ${row.sku}`;
+    }
   }
   const tickets = allTickets.filter((ticket) =>
-    portalQueryMatch(query, ticket.subject, ticket.body, ticket.statusLabel, ticket.orderId ? orderChoices.get(ticket.orderId)?.code : ""),
+    portalQueryMatch(
+      query,
+      ticket.subject,
+      ticket.body,
+      ticket.statusLabel,
+      ticket.orderId ? orderChoices.get(ticket.orderId)?.code : "",
+      ticket.orderId ? orderChoices.get(ticket.orderId)?.label : "",
+    ),
   );
   return (
     <div className="space-y-5">
@@ -58,7 +76,7 @@ export default async function VpsSupportPage({
       <section className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Tạo yêu cầu</h2>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Mô tả máy chủ, tên miền hoặc lỗi đang gặp. Ghi mã đơn nếu yêu cầu liên quan đến thanh toán.</p>
-        <PortalSupportForm orders={[...orderChoices.entries()].map(([id, order]) => ({ id, code: order.code }))} />
+        <PortalSupportForm orders={[...orderChoices.entries()].map(([id, order]) => ({ id, code: order.code, label: order.label }))} />
       </section>
       {ticketTotal === 0 ? (
         <PortalEmptyPanel title="Chưa có yêu cầu hỗ trợ" body="Yêu cầu đã gửi sẽ hiện tại đây cùng trạng thái xử lý." />

@@ -10,7 +10,7 @@ import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
 import { listCloudOperations } from "@/server/cloudops/operations";
 import { cloudRenewalEligible, cloudServiceInGrace, cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
-import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
+import { cloudOpsBillingCycleLabel, cloudOpsDurationLabel } from "@/lib/cloudops-renewal";
 import { cloudOpsGraceHours } from "@/server/cloudops/gates";
 import { cloudOrderPaymentLabel, cloudRenewalStatusLabel, cloudResourceStatusLabel } from "@/lib/cloudops-labels";
 import { portalCustomerActionError } from "@/lib/portal-copy";
@@ -177,7 +177,9 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Mã gói</dt>
-            <dd className={FIELD_VALUE_CLASS}>{service.sku}</dd>
+            <dd>
+              <CopyValue value={service.sku} label="mã gói" />
+            </dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
@@ -325,7 +327,7 @@ export default async function VpsPortalDetailPage({
                   {row.orderItem.order.code}
                 </a>
                 {" · "}
-                {cloudRenewalStatusLabel(row.status)} · hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
+                {cloudRenewalStatusLabel(row.status)} · Mã gói {row.sku} · {cloudOpsDurationLabel(row.duration, row.sku)} · hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
                 {row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""}
               </li>
             ))}
