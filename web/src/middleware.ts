@@ -61,11 +61,27 @@ function withPortalHeaders(response: NextResponse) {
 }
 
 /** Next behind nginx sees an https public URL; the app itself listens on HTTP. */
+function portalPublicPath(pathname: string) {
+  if (pathname === "/vps" || pathname === "/vps/") return "/";
+  if (pathname.startsWith("/vps/")) return pathname.slice("/vps".length) || "/";
+  return pathname || "/";
+}
+
+function portalRequestHeaders(req: NextRequest) {
+  const headers = new Headers(req.headers);
+  headers.set("x-keyon-portal-path", `${portalPublicPath(req.nextUrl.pathname)}${req.nextUrl.search}`);
+  return headers;
+}
+
 function rewritePortalPath(req: NextRequest, pathname: string) {
   const url = req.nextUrl.clone();
   url.protocol = "http:";
   url.pathname = pathname;
-  return withPortalHeaders(NextResponse.rewrite(url));
+  return withPortalHeaders(NextResponse.rewrite(url, { request: { headers: portalRequestHeaders(req) } }));
+}
+
+function nextPortalPath(req: NextRequest) {
+  return withPortalHeaders(NextResponse.next({ request: { headers: portalRequestHeaders(req) } }));
 }
 
 export async function middleware(req: NextRequest) {
@@ -143,7 +159,7 @@ export async function middleware(req: NextRequest) {
       return withPortalHeaders(NextResponse.json({ error: "Not found" }, { status: 404 }));
     }
     if (pathname === "/vps" || pathname.startsWith("/vps/")) {
-      return withPortalHeaders(NextResponse.next());
+      return nextPortalPath(req);
     }
     if (pathname === "/auth/callback") {
       return rewritePortalPath(req, "/vps/auth/callback");

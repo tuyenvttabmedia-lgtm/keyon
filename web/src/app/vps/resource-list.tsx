@@ -31,6 +31,7 @@ export function PortalResourceList({
                 <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Máy chủ</th>
                 <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>IP</th>
                 <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Trạng thái</th>
+                <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Hạn dùng</th>
                 <th className={`py-2 ${TABLE_HEADER_CLASS}`}>Thao tác</th>
               </tr>
             </thead>
@@ -40,9 +41,17 @@ export function PortalResourceList({
                   <td className="py-3 pr-3">
                     <p className={TABLE_CELL_CLASS}>{machine.name}</p>
                     <p className={CARD_META_CLASS}>{machine.osImage || machine.plan}</p>
+                    <p className={CARD_META_CLASS}>{machine.datacenterLabel}</p>
                   </td>
                   <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>
-                  <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.stateLabel}</td>
+                  <td className="py-3 pr-3">
+                    <p className={TABLE_CELL_CLASS}>{machine.stateLabel}</p>
+                    <p className={CARD_META_CLASS}>{machine.lifecycleLabel}</p>
+                  </td>
+                  <td className="py-3 pr-3">
+                    <p className={TABLE_CELL_CLASS}>{machine.expiresLabel}</p>
+                    <p className={CARD_META_CLASS}>{machine.daysLeft >= 0 ? `Còn ${machine.daysLeft} ngày` : "Đã tới hạn"}</p>
+                  </td>
                   <td className="py-3">
                     <Link href={`/${machine.id}#${hash}`} className={LINK_ACCENT_CLASS}>
                       {actionLabel}

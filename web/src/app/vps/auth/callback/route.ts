@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { cloudOpsPortalOrigin, cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
+import { cloudOpsPortalOrigin, cloudOpsStorefrontOrigin, portalLoginNext, safePortalReturnPath } from "@/lib/cloudops-portal";
 import { clientIp } from "@/server/auth/sessions";
 import {
   consumePortalTicket,
@@ -12,9 +12,10 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code") ?? "";
+  const to = safePortalReturnPath(url.searchParams.get("to"));
   const user = await consumePortalTicket(code);
   if (!user) {
-    return NextResponse.redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent("/portal/vps")}`);
+    return NextResponse.redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent(portalLoginNext(to))}`);
   }
   const issued = await issuePortalSession({
     userId: user.id,
@@ -23,9 +24,9 @@ export async function GET(req: Request) {
     ip: clientIp(req),
   });
   if (!issued) {
-    return NextResponse.redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent("/portal/vps")}`);
+    return NextResponse.redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent(portalLoginNext(to))}`);
   }
-  const response = NextResponse.redirect(new URL("/", cloudOpsPortalOrigin()));
+  const response = NextResponse.redirect(new URL(to, cloudOpsPortalOrigin()));
   const cookie = portalSessionCookie(issued.token);
   response.cookies.set(cookie);
   response.headers.set("X-Robots-Tag", "noindex, nofollow");

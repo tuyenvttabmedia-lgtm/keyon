@@ -1,15 +1,23 @@
 import { CreditCard, Receipt, Wallet } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
+import { cloudOrderPaymentLabel } from "@/lib/cloudops-labels";
 import { CARD_META_CLASS, EMPTY_BODY_CLASS, EMPTY_TITLE_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalKpi, PortalPageHeader } from "../portal-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function VpsBillingPage() {
+export default async function VpsBillingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   const { session, storefront } = await requirePortalPage();
+  const { q } = await searchParams;
+  const query = (q ?? "").trim().toLowerCase();
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
+  const orders = data.orders.filter((order) => !query || order.code.toLowerCase().includes(query));
   const paid = data.orders.filter((order) => order.paid).length;
   const unpaid = data.orders.length - paid;
   const total = data.orders.reduce((sum, order) => sum + order.totalVnd, 0);
@@ -33,6 +41,11 @@ export default async function VpsBillingPage() {
             <p className={EMPTY_TITLE_CLASS}>Chưa có đơn dịch vụ cloud</p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Đơn sẽ hiện tại đây sau khi bạn đặt mua trên KEYON.</p>
           </>
+        ) : orders.length === 0 ? (
+          <>
+            <p className={EMPTY_TITLE_CLASS}>Không có đơn khớp từ khóa</p>
+            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thử lại với mã đơn khác.</p>
+          </>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-left">
@@ -46,15 +59,18 @@ export default async function VpsBillingPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.orders.map((order) => (
+                {orders.map((order) => (
                   <tr key={order.id} className="border-b border-border/70">
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{order.code}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{order.createdLabel}</td>
-                    <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{order.paid ? "Đã thanh toán" : "Chưa thanh toán"}</td>
+                    <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{cloudOrderPaymentLabel(order.status, order.paidAt)}</td>
                     <td className={`py-3 pr-3 ${INLINE_PRICE_CLASS}`}>{order.totalVnd.toLocaleString("vi-VN")} ₫</td>
                     <td className="py-3">
-                      <a href={`${storefront}/account/orders/${order.id}`} className={LINK_ACCENT_CLASS}>
-                        Xem đơn
+                      <a
+                        href={order.paid ? `${storefront}/account/orders/${order.id}` : `${storefront}/checkout/${order.id}`}
+                        className={LINK_ACCENT_CLASS}
+                      >
+                        {order.paid ? "Xem đơn" : "Thanh toán"}
                       </a>
                     </td>
                   </tr>

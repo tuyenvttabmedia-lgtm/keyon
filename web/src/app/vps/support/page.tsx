@@ -1,42 +1,56 @@
 import { Headphones, LifeBuoy, MessageSquare } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
-import { CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
+import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
+import { loadPortalTickets } from "@/server/cloudops/portal-account";
+import { CARD_META_CLASS, CARD_TITLE_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
-import { PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
+import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
+import { PortalSupportForm } from "./support-form";
 
 export const dynamic = "force-dynamic";
 
 export default async function VpsSupportPage() {
-  const { storefront } = await requirePortalPage();
+  const { session } = await requirePortalPage();
+  const actor = { id: session.id, email: session.email };
+  const [tickets, data] = await Promise.all([loadPortalTickets(actor), loadPortalDashboard(actor)]);
+  const open = tickets.filter((row) => row.status === "OPEN" || row.status === "IN_PROGRESS").length;
   return (
     <div className="space-y-5">
       <PortalPageHeader
         icon={Headphones}
         title="Hỗ trợ kỹ thuật"
-        lead="Gửi yêu cầu hỗ trợ hoặc theo dõi ticket trong Tài khoản KEYON. Đội ngũ KEYON phản hồi trong giờ làm việc."
-        action={{ href: `${storefront}/support`, label: "Gửi yêu cầu hỗ trợ", external: true }}
+        lead="Gửi yêu cầu hỗ trợ và theo dõi trạng thái ngay trên portal. Đội ngũ KEYON phản hồi trong giờ làm việc."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <PortalKpi icon={Headphones} tone="bg-sky-50 text-sky-700" label="Kênh hỗ trợ" value="Ticket KEYON" />
+        <PortalKpi icon={Headphones} tone="bg-sky-50 text-sky-700" label="Yêu cầu đã gửi" value={tickets.length} />
+        <PortalKpi icon={MessageSquare} tone="bg-amber-50 text-amber-700" label="Đang mở" value={open} />
         <PortalKpi icon={LifeBuoy} tone="bg-emerald-50 text-emerald-700" label="Thời gian phản hồi" value="Giờ làm việc" />
-        <PortalKpi icon={MessageSquare} tone="bg-violet-50 text-violet-700" label="Theo dõi yêu cầu" value="Tài khoản KEYON" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <section className={CARD_PORTAL}>
+        <h2 className={CARD_TITLE_CLASS}>Tạo yêu cầu</h2>
+        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Mô tả máy chủ, tên miền hoặc lỗi đang gặp. Ghi mã đơn nếu yêu cầu liên quan đến thanh toán.</p>
+        <PortalSupportForm orders={data.orders.map((order) => ({ id: order.id, code: order.code }))} />
+      </section>
+      {tickets.length === 0 ? (
+        <PortalEmptyPanel title="Chưa có yêu cầu hỗ trợ" body="Yêu cầu đã gửi sẽ hiện tại đây cùng trạng thái xử lý." />
+      ) : (
         <section className={CARD_PORTAL}>
-          <h2 className={CARD_TITLE_CLASS}>Tạo yêu cầu</h2>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Mô tả máy chủ, tên miền hoặc lỗi đang gặp để KEYON kiểm tra.</p>
-          <a href={`${storefront}/support`} className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
-            Trung tâm hỗ trợ
-          </a>
+          <h2 className={CARD_TITLE_CLASS}>Yêu cầu của tôi</h2>
+          <ul className="mt-4 space-y-4">
+            {tickets.map((ticket) => (
+              <li key={ticket.id} className="border-b border-border/70 pb-4 last:border-0 last:pb-0">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className={CARD_TITLE_CLASS}>{ticket.subject}</p>
+                  <p className={CARD_META_CLASS}>{ticket.statusLabel}</p>
+                </div>
+                <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>{ticket.body}</p>
+                <p className={`mt-2 ${CARD_META_CLASS}`}>{ticket.createdLabel}</p>
+                {ticket.adminNote ? <p className={`mt-2 ${CARD_META_CLASS}`}>Phản hồi KEYON: {ticket.adminNote}</p> : null}
+              </li>
+            ))}
+          </ul>
         </section>
-        <section className={CARD_PORTAL}>
-          <h2 className={CARD_TITLE_CLASS}>Ticket của tôi</h2>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Xem trao đổi và trạng thái các yêu cầu đã gửi.</p>
-          <a href={`${storefront}/account/tickets`} className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
-            Mở ticket
-          </a>
-        </section>
-      </div>
+      )}
       <PortalQuickGrid
         title="Hỗ trợ theo dịch vụ"
         items={[

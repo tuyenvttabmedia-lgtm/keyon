@@ -3,6 +3,7 @@ import { Activity, CheckCircle2, Clock3 } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { listCustomerCloudServices } from "@/server/cloudops/access";
 import { listCloudOperations } from "@/server/cloudops/operations";
+import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
 import { CARD_META_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
@@ -10,12 +11,26 @@ import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function VpsActivityPage() {
+export default async function VpsActivityPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
   const { session } = await requirePortalPage();
-  const services = await listCustomerCloudServices({ id: session.id, email: session.email });
+  const { view } = await searchParams;
+  const actor = { id: session.id, email: session.email };
+  const [services, data] = await Promise.all([listCustomerCloudServices(actor), loadPortalDashboard(actor)]);
+  const names = new Map(data.machines.map((machine) => [machine.id, machine.name]));
   const ids = services.map((service) => service.id);
   const operations = ids.length === 0 ? [] : await listCloudOperations({ cloudServiceId: { in: ids } }, 50);
-  const open = operations.filter((row) => row.status === "RUNNING" || row.status === "UNKNOWN" || row.status === "PENDING").length;
+  const openStatuses = new Set(["RUNNING", "UNKNOWN", "PENDING"]);
+  const visible =
+    view === "open"
+      ? operations.filter((row) => openStatuses.has(row.status))
+      : view === "failed"
+        ? operations.filter((row) => row.status === "FAILED")
+        : operations;
+  const open = operations.filter((row) => openStatuses.has(row.status)).length;
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -28,8 +43,15 @@ export default async function VpsActivityPage() {
         <PortalKpi icon={Clock3} tone="bg-amber-50 text-amber-700" label="Đang xử lý" value={open} />
         <PortalKpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Dịch vụ liên quan" value={services.length} />
       </div>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/activity" className={LINK_ACCENT_CLASS}>Tất cả</Link>
+        <Link href="/activity?view=open" className={LINK_ACCENT_CLASS}>Đang xử lý</Link>
+        <Link href="/activity?view=failed" className={LINK_ACCENT_CLASS}>Chưa thành công</Link>
+      </div>
       {operations.length === 0 ? (
         <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên VPS sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }]} />
+      ) : visible.length === 0 ? (
+        <PortalEmptyPanel title="Không có thao tác trong nhóm này" body="Chọn Tất cả để xem nhật ký đầy đủ." links={[{ href: "/activity", label: "Xem tất cả" }]} />
       ) : (
         <section className={CARD_PORTAL}>
           <div className="overflow-x-auto">
@@ -37,15 +59,17 @@ export default async function VpsActivityPage() {
               <thead>
                 <tr className="border-b border-border">
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Thao tác</th>
+                  <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Dịch vụ</th>
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Trạng thái</th>
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Thời điểm</th>
-                  <th className={`py-2 ${TABLE_HEADER_CLASS}`}>Dịch vụ</th>
+                  <th className={`py-2 ${TABLE_HEADER_CLASS}`}>Chi tiết</th>
                 </tr>
               </thead>
               <tbody>
-                {operations.map((row) => (
+                {visible.map((row) => (
                   <tr key={row.id} className="border-b border-border/70">
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{cloudOperationLabel(row.type)}</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.cloudServiceId ? names.get(row.cloudServiceId) || "Dịch vụ cloud" : "—"}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{cloudOperationStatusLabel(row.status)}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.createdAt.toLocaleString("vi-VN")}</td>
                     <td className="py-3">

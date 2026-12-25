@@ -59,11 +59,13 @@ function stateTone(label: string) {
 
 export function ServersBoard({
   machines,
+  pendingOrders = [],
   storefront,
   initialQuery,
   initialView = "all",
 }: {
   machines: PortalMachineRow[];
+  pendingOrders?: { id: string; code: string; statusLabel: string; paid: boolean }[];
   storefront: string;
   initialQuery: string;
   initialView?: "all" | "active" | "expiring";
@@ -191,6 +193,28 @@ export function ServersBoard({
           value={machines.filter((row) => row.active && row.daysLeft <= 7).length}
         />
       </div>
+
+      {pendingOrders.length > 0 ? (
+        <section className={CARD_PORTAL}>
+          <h2 className={CARD_TITLE_CLASS}>Đơn VPS đang xử lý</h2>
+          <ul className="mt-4 space-y-3">
+            {pendingOrders.map((order) => (
+              <li key={order.id} className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className={CARD_TITLE_CLASS}>{order.code}</p>
+                  <p className={CARD_META_CLASS}>{order.statusLabel}</p>
+                </div>
+                <a
+                  href={order.paid ? `${storefront}/account/orders/${order.id}` : `${storefront}/checkout/${order.id}`}
+                  className={LINK_ACCENT_CLASS}
+                >
+                  {order.paid ? "Xem đơn" : "Thanh toán"}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className={CARD_PORTAL}>
         <div className="flex flex-wrap gap-4 border-b border-border pb-3">

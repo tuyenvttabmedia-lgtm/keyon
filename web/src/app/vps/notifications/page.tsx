@@ -1,0 +1,48 @@
+import { Bell } from "lucide-react";
+import { requirePortalPage } from "../portal-gate";
+import { loadPortalNotifications } from "@/server/cloudops/portal-account";
+import { CARD_META_CLASS, CARD_TITLE_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
+import { CARD_PORTAL } from "@/storefront/effects";
+import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
+import { NotificationActions } from "./notification-actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function VpsNotificationsPage() {
+  const { session } = await requirePortalPage();
+  const rows = await loadPortalNotifications({ id: session.id, email: session.email });
+  const unread = rows.filter((row) => !row.read).length;
+  return (
+    <div className="space-y-5">
+      <PortalPageHeader icon={Bell} title="Thông báo" lead="Thông báo đơn hàng, dịch vụ và hỗ trợ của tài khoản đang đăng nhập." />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <PortalKpi icon={Bell} tone="bg-sky-50 text-sky-700" label="Thông báo" value={rows.length} />
+        <PortalKpi icon={Bell} tone="bg-amber-50 text-amber-700" label="Chưa đọc" value={unread} />
+      </div>
+      {unread > 0 ? <NotificationActions all /> : null}
+      {rows.length === 0 ? (
+        <PortalEmptyPanel title="Chưa có thông báo" body="Thông báo mới sẽ hiện tại đây khi có cập nhật đơn hàng hoặc dịch vụ." />
+      ) : (
+        <section className={CARD_PORTAL}>
+          <ul className="space-y-4">
+            {rows.map((row) => (
+              <li key={row.id} className="border-b border-border/70 pb-4 last:border-0 last:pb-0">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className={CARD_TITLE_CLASS}>{row.title}</p>
+                    <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>{row.body}</p>
+                    <p className={`mt-2 ${CARD_META_CLASS}`}>
+                      {row.createdLabel}
+                      {row.read ? "" : " · Chưa đọc"}
+                    </p>
+                  </div>
+                  {row.read ? null : <NotificationActions id={row.id} />}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

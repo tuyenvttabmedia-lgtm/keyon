@@ -8,31 +8,49 @@ import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function VpsRenewalsPage() {
+export default async function VpsRenewalsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
   const { session } = await requirePortalPage();
+  const { view } = await searchParams;
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
-  const rows = data.machines.filter((machine) => machine.family === "VPS");
-  const expiring = rows.filter((machine) => machine.active && machine.daysLeft <= 7).length;
-  const expired = rows.filter((machine) => machine.daysLeft < 0 || !machine.active).length;
+  const all = data.machines.filter((machine) => machine.family === "VPS");
+  const rows =
+    view === "expiring"
+      ? all.filter((machine) => machine.active && machine.daysLeft <= 7)
+      : view === "expired"
+        ? all.filter((machine) => !machine.active || machine.daysLeft < 0)
+        : all;
+  const expiring = all.filter((machine) => machine.active && machine.daysLeft <= 7).length;
+  const expired = all.filter((machine) => machine.daysLeft < 0 || !machine.active).length;
   return (
     <div className="space-y-5">
       <PortalPageHeader
         icon={RefreshCw}
         title="Gia hạn dịch vụ"
-        lead="Theo dõi hạn dùng VPS và mở trang máy để tạo đơn gia hạn. Máy chỉ được gia hạn sau khi thanh toán hợp lệ."
+        lead="Theo dõi hạn dùng VPS và tạo đơn gia hạn trên trang máy. Máy chỉ được gia hạn sau khi thanh toán hợp lệ."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={rows.length} />
-        <PortalKpi icon={RefreshCw} tone="bg-emerald-50 text-emerald-700" label="Còn hạn" value={rows.filter((row) => row.active).length} />
+        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={all.length} />
+        <PortalKpi icon={RefreshCw} tone="bg-emerald-50 text-emerald-700" label="Còn hạn" value={all.filter((row) => row.active).length} />
         <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={expiring} />
         <PortalKpi icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Hết hạn hoặc tạm dừng" value={expired} />
       </div>
-      {rows.length === 0 ? (
+      <div className="flex flex-wrap gap-3">
+        <Link href="/renewals" className={LINK_ACCENT_CLASS}>Tất cả</Link>
+        <Link href="/renewals?view=expiring" className={LINK_ACCENT_CLASS}>Sắp hết hạn</Link>
+        <Link href="/renewals?view=expired" className={LINK_ACCENT_CLASS}>Hết hạn</Link>
+      </div>
+      {all.length === 0 ? (
         <PortalEmptyPanel
           title="Chưa có VPS để gia hạn"
           body="Khi tài khoản có VPS đã ghi nhận, hạn dùng sẽ hiện tại đây."
           links={[{ href: "/buy", label: "Đặt mua dịch vụ" }]}
         />
+      ) : rows.length === 0 ? (
+        <PortalEmptyPanel title="Không có máy trong nhóm này" body="Chọn Tất cả để xem toàn bộ VPS đã ghi nhận." links={[{ href: "/renewals", label: "Xem tất cả" }]} />
       ) : (
         <section className={CARD_PORTAL}>
           <div className="overflow-x-auto">
@@ -40,6 +58,8 @@ export default async function VpsRenewalsPage() {
               <thead>
                 <tr className="border-b border-border">
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Máy chủ</th>
+                  <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>IP</th>
+                  <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Trạng thái</th>
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Hạn dùng</th>
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Còn lại</th>
                   <th className={`py-2 ${TABLE_HEADER_CLASS}`}>Gia hạn</th>
@@ -52,6 +72,8 @@ export default async function VpsRenewalsPage() {
                       <p className={TABLE_CELL_CLASS}>{machine.name}</p>
                       <p className={CARD_META_CLASS}>{machine.plan}</p>
                     </td>
+                    <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.lifecycleLabel}</td>
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.expiresLabel}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.daysLeft >= 0 ? `${machine.daysLeft} ngày` : "Đã tới hạn"}</td>
                     <td className="py-3">

@@ -26,6 +26,7 @@ export type PortalNavCounts = {
   all: number;
   active: number;
   expiring: number;
+  hosting: number;
 };
 
 const KNOWN = [
@@ -45,6 +46,7 @@ const KNOWN = [
   "/support",
   "/activity",
   "/account",
+  "/notifications",
 ];
 
 function currentPath(pathname: string) {
@@ -81,20 +83,18 @@ export function PortalNav({
           <Child href="/servers?view=expiring" label="VPS sắp hết hạn" count={counts.expiring} active={path === "/servers" && view === "expiring"} onNavigate={onNavigate} />
         </div>
         <NavLink href="/hosting" label="Web Hosting" icon={HardDrive} active={hostingOn} onNavigate={onNavigate} />
-        {hostingOn ? (
-          <div className="space-y-1 pl-4">
-            <Child href="/hosting" label="Danh sách Hosting" active={path === "/hosting"} onNavigate={onNavigate} />
-            <Child href="/hosting/new" label="Tạo Hosting mới" active={path === "/hosting/new"} onNavigate={onNavigate} />
-            <Child href="/hosting/websites" label="Website của tôi" active={path === "/hosting/websites"} onNavigate={onNavigate} />
-          </div>
-        ) : null}
-        <NavLink href="/public-cloud" label="Public Cloud" icon={Cloud} active={path === "/public-cloud"} badge="Chưa mở" onNavigate={onNavigate} />
-        <NavLink href="/dedicated" label="Dedicated Server" icon={Server} active={path === "/dedicated"} badge="Chưa mở" onNavigate={onNavigate} />
+        <div className="space-y-1 pl-4">
+          <Child href="/hosting" label="Danh sách Hosting" count={counts.hosting} active={path === "/hosting"} onNavigate={onNavigate} />
+          <Child href="/hosting/new" label="Tạo Hosting mới" active={path === "/hosting/new"} onNavigate={onNavigate} />
+          <Child href="/hosting/websites" label="Website của tôi" active={path === "/hosting/websites"} onNavigate={onNavigate} />
+        </div>
+        <NavLink href="/public-cloud" label="Public Cloud" icon={Cloud} active={path === "/public-cloud"} badge="Chưa khả dụng" onNavigate={onNavigate} />
+        <NavLink href="/dedicated" label="Dedicated Server" icon={Server} active={path === "/dedicated"} badge="Chưa khả dụng" onNavigate={onNavigate} />
       </Group>
 
       <Group title="Website & tên miền">
-        <NavLink href="/domains" label="Tên miền" icon={Globe} active={path === "/domains"} badge="Chưa mở" onNavigate={onNavigate} />
-        <NavLink href="/ssl" label="Chứng chỉ SSL" icon={Lock} active={path === "/ssl"} badge="Chưa mở" onNavigate={onNavigate} />
+        <NavLink href="/domains" label="Tên miền" icon={Globe} active={path === "/domains"} badge="Chưa khả dụng" onNavigate={onNavigate} />
+        <NavLink href="/ssl" label="Chứng chỉ SSL" icon={Lock} active={path === "/ssl"} badge="Chưa khả dụng" onNavigate={onNavigate} />
       </Group>
 
       <Group title="Quản lý tài nguyên">

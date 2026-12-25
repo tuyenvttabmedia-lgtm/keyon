@@ -22,6 +22,47 @@ export function isCloudOpsPortalHost(host: string | null | undefined) {
   return Boolean(value) && value === cloudOpsPortalHost();
 }
 
+const PORTAL_PATH = /^\/(?:[a-z0-9-]+(?:\/[a-z0-9-]+)*)?$/;
+
+export function safePortalReturnPath(value: string | null | undefined) {
+  const raw = (value ?? "").trim();
+  if (!raw || raw.startsWith("//") || raw.includes("\\") || raw.includes("://")) return "/";
+  try {
+    const url = new URL(raw, "https://vps.keyon.vn");
+    if (url.origin !== "https://vps.keyon.vn") return "/";
+    const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    if (pathname === "/auth/callback" || pathname.startsWith("/vps") || !PORTAL_PATH.test(pathname)) return "/";
+    const params = new URLSearchParams();
+    const view = url.searchParams.get("view");
+    if (view === "active" || view === "expiring" || view === "expired" || view === "open" || view === "failed") {
+      params.set("view", view);
+    }
+    const q = (url.searchParams.get("q") ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80);
+    if (q) params.set("q", q);
+    const query = params.toString();
+    return query ? `${pathname}?${query}` : pathname;
+  } catch {
+    return "/";
+  }
+}
+
+export function portalLoginNext(returnPath?: string | null) {
+  const safe = safePortalReturnPath(returnPath);
+  if (safe === "/") return "/portal/vps";
+  return `/portal/vps?to=${encodeURIComponent(safe)}`;
+}
+
 export function safePortalLoginNext(value: string | null | undefined) {
-  return value === "/portal/vps" ? "/portal/vps" : null;
+  const raw = (value ?? "").trim();
+  if (raw === "/portal/vps") return "/portal/vps";
+  if (!raw.startsWith("/portal/vps?")) return null;
+  try {
+    const url = new URL(raw, "https://keyon.vn");
+    if (url.pathname !== "/portal/vps") return null;
+    const to = safePortalReturnPath(url.searchParams.get("to"));
+    if (to === "/") return "/portal/vps";
+    return `/portal/vps?to=${encodeURIComponent(to)}`;
+  } catch {
+    return null;
+  }
 }

@@ -21,12 +21,12 @@ export default async function VpsPublicCloudPage() {
         <PortalKpi icon={Cloud} tone="bg-sky-50 text-sky-700" label="Dịch vụ đã ghi nhận" value={machines.length} />
         <PortalKpi icon={Server} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={machines.filter((row) => row.active).length} />
         <PortalKpi icon={Layers} tone="bg-violet-50 text-violet-700" label="Tài nguyên" value={machines.length === 0 ? "Chưa có" : String(machines.length)} />
-        <PortalKpi icon={Cloud} tone="bg-amber-50 text-amber-700" label="Trạng thái mở bán" value="Chưa mở" />
+        <PortalKpi icon={Cloud} tone="bg-amber-50 text-amber-700" label="Quản lý trên portal" value="Chưa khả dụng" />
       </div>
       <PortalFamilyBoard
         machines={machines}
-        emptyTitle="Public Cloud chưa mở"
-        emptyBody="KEYON chưa mở quản lý Public Cloud trên portal. Khi dịch vụ được ghi nhận, danh sách sẽ hiện tại đây."
+        emptyTitle="Chưa có dịch vụ Public Cloud"
+        emptyBody="Quản lý Public Cloud trên portal chưa khả dụng. Khi dịch vụ được ghi nhận, danh sách sẽ hiện tại đây."
         supportHref={`${storefront}/support`}
       />
     </div>

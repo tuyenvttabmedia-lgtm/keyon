@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BODY_CLASS,
   CARD_META_CLASS,
+  CARD_TITLE_CLASS,
   CTA_COMPACT_CLASS,
   FORM_ERROR_CLASS,
   FORM_LABEL_CLASS,
@@ -79,7 +79,7 @@ export function VpsRecoveryActions({
   return (
     <div className="space-y-4">
       <section id="console" className={CARD_PORTAL}>
-        <h2 className={BODY_CLASS}>Console</h2>
+        <h2 className={CARD_TITLE_CLASS}>Console</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>Mở màn hình máy khi cần vào hệ điều hành trực tiếp.</p>
         {usable ? (
           <div className="mt-3">
@@ -114,7 +114,7 @@ export function VpsRecoveryActions({
       </section>
 
       <section id="snapshot" className={CARD_PORTAL}>
-        <h2 className={BODY_CLASS}>Ảnh chụp</h2>
+        <h2 className={CARD_TITLE_CLASS}>Ảnh chụp</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
           {!readable
             ? "Chưa đọc được ảnh chụp của máy."
@@ -213,7 +213,7 @@ export function VpsRecoveryActions({
       </section>
 
       <section id="backup" className={CARD_PORTAL}>
-        <h2 className={BODY_CLASS}>Sao lưu</h2>
+        <h2 className={CARD_TITLE_CLASS}>Sao lưu</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
           {!readable
             ? "Chưa đọc được sao lưu của máy."
@@ -271,9 +271,9 @@ export function VpsRecoveryActions({
         ) : null}
       </section>
       <section className={CARD_PORTAL}>
-        <h2 className={BODY_CLASS}>Cài lại máy</h2>
+        <h2 className={CARD_TITLE_CLASS}>Cài lại máy</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
-          Cài lại máy đang tắt. Thao tác này xóa dữ liệu trên máy và chưa được mở.
+          Cài lại hệ điều hành sẽ xóa dữ liệu trên máy. Thao tác này chưa khả dụng trên portal.
         </p>
       </section>
       {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}

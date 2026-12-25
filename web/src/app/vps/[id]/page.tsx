@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
+import { notFound } from "next/navigation";
 import { getCustomerCloudService } from "@/server/cloudops/access";
-import { readPortalSession } from "@/server/cloudops/portal-session";
+import { requirePortalPage } from "../portal-gate";
+import { CopyValue } from "../copy-value";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
 import { listCloudOperations } from "@/server/cloudops/operations";
@@ -22,13 +22,14 @@ import { VpsRecoveryActions } from "./recovery-actions";
 import { VpsRenewActions } from "./renew-actions";
 import { CloudFamilyDetail } from "./family-detail";
 import {
-  BODY_CLASS,
+  BADGE_CLASS,
   CARD_META_CLASS,
+  CARD_TITLE_CLASS,
   FIELD_VALUE_CLASS,
   FORM_LABEL_CLASS,
   LINK_ACCENT_CLASS,
-  PAGE_TITLE_CLASS,
   SECTION_LEAD_CLASS,
+  SECTION_TITLE_CLASS,
 } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { VpsDetailNav } from "./detail-nav";
@@ -40,10 +41,7 @@ export default async function VpsPortalDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await readPortalSession();
-  if (!session) {
-    redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent("/portal/vps")}`);
-  }
+  const { session, storefront } = await requirePortalPage();
   const { id } = await params;
   const actor = { id: session.id, email: session.email };
   const service = await getCustomerCloudService(actor, id);
@@ -85,21 +83,34 @@ export default async function VpsPortalDetailPage({
     .filter((row) => row.type === "SNAPSHOT_CREATE" || row.type === "SNAPSHOT_REVERT" || row.type === "SNAPSHOT_DELETE")
     .map((row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)}`);
 
+  const machineName = resource?.hostname || resource?.providerResourceId || service.osImage;
+  const stateLabel = cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận";
+
   return (
     <div className="space-y-6">
       <div>
         <Link href="/servers" className={LINK_ACCENT_CLASS}>
-          Tất cả máy
+          Tất cả máy chủ VPS
         </Link>
-        <h1 className={`mt-3 ${PAGE_TITLE_CLASS}`}>{service.osImage}</h1>
-        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Đơn {service.order.code}</p>
+        <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className={SECTION_TITLE_CLASS}>{machineName}</h1>
+            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
+              Đơn {service.order.code} · {service.planCode} · {service.osImage}
+            </p>
+          </div>
+          <span className={`inline-flex rounded-full bg-sky-50 px-2 py-1 text-sky-700 ${BADGE_CLASS}`}>{stateLabel}</span>
+        </div>
       </div>
       <VpsDetailNav />
       <section id="overview" className={CARD_PORTAL}>
-        <dl className="grid gap-4 sm:grid-cols-2">
+        <h2 className={CARD_TITLE_CLASS}>Tổng quan máy chủ</h2>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <dt className={FORM_LABEL_CLASS}>IPv4</dt>
-            <dd className={FIELD_VALUE_CLASS}>{resource?.ipv4 || "Đang cấp"}</dd>
+            <dd>
+              <CopyValue value={resource?.ipv4 || "Đang cấp"} label="IPv4" />
+            </dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>IPv6</dt>
@@ -140,7 +151,7 @@ export default async function VpsPortalDetailPage({
           <div>
             <dt className={FORM_LABEL_CLASS}>Trạng thái</dt>
             <dd className={FIELD_VALUE_CLASS}>
-              {cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận"}
+              {stateLabel}
               {" · "}
               {cloudServiceLifecycleLabel({
                 status: service.status,
@@ -188,7 +199,11 @@ export default async function VpsPortalDetailPage({
           ) : null}
         </dl>
         <p className={`mt-4 ${CARD_META_CLASS}`}>
-          Tài khoản và mật khẩu xem trong Tài khoản KEYON sau khi email đã xác thực.
+          Tài khoản và mật khẩu xem trong{" "}
+          <a href={`${storefront}/account/assets`} className={LINK_ACCENT_CLASS}>
+            Tài khoản KEYON
+          </a>{" "}
+          sau khi email đã xác thực.
         </p>
         <p className={`mt-3 ${CARD_META_CLASS}`}>
           {service.status === "EXPIRED"
@@ -202,7 +217,7 @@ export default async function VpsPortalDetailPage({
           <p className={`mt-2 ${CARD_META_CLASS}`}>
             Đơn gia hạn chưa thanh toán.{" "}
             <a
-              href={`${cloudOpsStorefrontOrigin()}/checkout/${latestRenewal.orderItem.order.id}`}
+              href={`${storefront}/checkout/${latestRenewal.orderItem.order.id}`}
               className={LINK_ACCENT_CLASS}
             >
               Tiếp tục thanh toán
@@ -219,7 +234,7 @@ export default async function VpsPortalDetailPage({
       </section>
       {service.renewals.length > 0 ? (
         <section className={CARD_PORTAL}>
-          <h2 className={BODY_CLASS}>Lịch sử gia hạn</h2>
+          <h2 className={CARD_TITLE_CLASS}>Lịch sử gia hạn</h2>
           <ul className="mt-3 space-y-2">
             {service.renewals.map((row) => (
               <li key={row.id} className={CARD_META_CLASS}>
@@ -230,16 +245,18 @@ export default async function VpsPortalDetailPage({
           </ul>
         </section>
       ) : null}
-      {usable ? (
-        <section id="power" className={CARD_PORTAL}>
-          <h2 className={BODY_CLASS}>Điều khiển máy</h2>
+      <section id="power" className={CARD_PORTAL}>
+        <h2 className={CARD_TITLE_CLASS}>Điều khiển máy</h2>
+        {usable ? (
           <div className="mt-3">
             <VpsPowerActions serviceId={service.id} providerState={resource?.providerState ?? null} />
           </div>
-        </section>
-      ) : null}
+        ) : (
+          <p className={`mt-2 ${CARD_META_CLASS}`}>Máy chưa còn hạn dùng. Gia hạn để bật, tắt hoặc khởi động lại.</p>
+        )}
+      </section>
       <section className={CARD_PORTAL}>
-        <h2 className={BODY_CLASS}>Thao tác gần đây</h2>
+        <h2 className={CARD_TITLE_CLASS}>Thao tác gần đây</h2>
         {operations.length === 0 ? (
           <p className={`mt-2 ${CARD_META_CLASS}`}>Chưa có thao tác trên máy này.</p>
         ) : (

@@ -1,33 +1,92 @@
 import { CalendarClock, Globe, Shield } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
+import { loadPortalCatalogOffers, loadPortalDomainPurchases } from "@/server/cloudops/portal-account";
+import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
 import { Headphones, Lock } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function VpsDomainsPage() {
-  const { storefront } = await requirePortalPage();
+  const { session, storefront } = await requirePortalPage();
+  const actor = { id: session.id, email: session.email };
+  const [purchases, offers] = await Promise.all([loadPortalDomainPurchases(actor), loadPortalCatalogOffers("domain")]);
+  const paid = purchases.filter((row) => row.paid).length;
   return (
     <div className="space-y-5">
       <PortalPageHeader
         icon={Globe}
         title="Tên miền"
-        lead="Danh sách tên miền thuộc tài khoản sẽ hiện tại đây khi dịch vụ được ghi nhận."
+        lead="Theo dõi đơn tên miền đã đặt. Quản lý DNS trên portal chưa khả dụng; KEYON hỗ trợ khi cần trỏ tên miền."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Globe} tone="bg-sky-50 text-sky-700" label="Tên miền đã ghi nhận" value={0} />
-        <PortalKpi icon={Shield} tone="bg-emerald-50 text-emerald-700" label="Đang sử dụng" value={0} />
-        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={0} />
-        <PortalKpi icon={Lock} tone="bg-violet-50 text-violet-700" label="Trạng thái quản lý" value="Chưa mở" />
+        <PortalKpi icon={Globe} tone="bg-sky-50 text-sky-700" label="Đơn tên miền" value={purchases.length} />
+        <PortalKpi icon={Shield} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={paid} />
+        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={purchases.length - paid} />
+        <PortalKpi icon={Lock} tone="bg-violet-50 text-violet-700" label="Quản lý DNS" value="Chưa khả dụng" />
       </div>
-      <PortalEmptyPanel
-        title="Chưa có tên miền"
-        body="KEYON chưa mở quản lý tên miền trên portal. Khi tên miền được ghi nhận, danh sách sẽ hiện tại đây."
-        links={[
-          { href: `${storefront}/support`, label: "Liên hệ hỗ trợ", external: true },
-          { href: "/hosting", label: "Xem Web Hosting" },
-        ]}
-      />
+      {purchases.length === 0 ? (
+        <PortalEmptyPanel
+          title="Chưa có đơn tên miền"
+          body="Đơn tên miền sẽ hiện tại đây sau khi bạn đặt trên KEYON. Quản lý DNS chưa khả dụng trên portal."
+          links={[
+            { href: "/support", label: "Hỗ trợ kỹ thuật" },
+            { href: "/hosting", label: "Xem Web Hosting" },
+          ]}
+        />
+      ) : (
+        <section className={CARD_PORTAL}>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Dịch vụ</th>
+                  <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Đơn</th>
+                  <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Trạng thái</th>
+                  <th className={`py-2 ${TABLE_HEADER_CLASS}`}>Chi tiết</th>
+                </tr>
+              </thead>
+              <tbody>
+                {purchases.map((row) => (
+                  <tr key={row.id} className="border-b border-border/70">
+                    <td className="py-3 pr-3">
+                      <p className={TABLE_CELL_CLASS}>{row.name}</p>
+                      <p className={CARD_META_CLASS}>{row.plan}</p>
+                    </td>
+                    <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.orderCode}</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.statusLabel}</td>
+                    <td className="py-3">
+                      <a
+                        href={row.paid ? `${storefront}/account/orders/${row.orderId}` : `${storefront}/checkout/${row.orderId}`}
+                        className={LINK_ACCENT_CLASS}
+                      >
+                        {row.paid ? "Xem đơn" : "Thanh toán"}
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {offers.length > 0 ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          {offers.map((offer) => (
+            <section key={offer.slug} className={CARD_PORTAL}>
+              <h2 className={CARD_TITLE_CLASS}>{offer.name}</h2>
+              <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{offer.priceVnd.toLocaleString("vi-VN")} ₫</p>
+              <a
+                href={`${storefront}/products/${offer.slug}`}
+                className={`mt-4 inline-flex h-10 items-center rounded-xl bg-accent px-3 text-white ${CTA_COMPACT_CLASS}`}
+              >
+                Xem trên KEYON
+              </a>
+            </section>
+          ))}
+        </div>
+      ) : null}
       <PortalQuickGrid
         title="Liên quan"
         items={[

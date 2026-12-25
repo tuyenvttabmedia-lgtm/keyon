@@ -39,9 +39,12 @@ type HostingRow = {
   code: string;
   plan: string;
   domain: string;
-  status: "active" | "suspended" | "expired";
+  status: "active" | "pending" | "suspended" | "expired";
+  statusLabel: string;
   expiresLabel: string;
   daysLeft: number;
+  orderId: string;
+  paid: boolean;
 };
 
 const PAGE_SIZES = [10, 20] as const;
@@ -50,13 +53,15 @@ export function HostingBoard({
   services,
   storefront,
   initialQuery,
+  catalogOpen,
 }: {
   services: HostingRow[];
   storefront: string;
   initialQuery: string;
+  catalogOpen: boolean;
 }) {
   const [query, setQuery] = useState(initialQuery);
-  const [tab, setTab] = useState<"all" | "active" | "suspended" | "expired">("all");
+  const [tab, setTab] = useState<"all" | "active" | "pending" | "suspended" | "expired">("all");
   const [plan, setPlan] = useState("all");
   const [status, setStatus] = useState("all");
   const [view, setView] = useState<"list" | "grid">("list");
@@ -67,6 +72,7 @@ export function HostingBoard({
   const counts = {
     all: services.length,
     active: services.filter((row) => row.status === "active").length,
+    pending: services.filter((row) => row.status === "pending").length,
     suspended: services.filter((row) => row.status === "suspended").length,
     expired: services.filter((row) => row.status === "expired").length,
   };
@@ -105,7 +111,7 @@ export function HostingBoard({
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số hosting" value={String(counts.all)} />
-        <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={String(counts.active)} />
+        <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã ghi nhận" value={String(counts.active)} />
         <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Dung lượng đã dùng" value="Chưa có" />
         <Kpi
           icon={CalendarClock}
@@ -120,7 +126,8 @@ export function HostingBoard({
           {(
             [
               ["all", "Tất cả Hosting"],
-              ["active", "Đang hoạt động"],
+              ["active", "Đã ghi nhận"],
+              ["pending", "Chờ thanh toán"],
               ["suspended", "Tạm ngưng"],
               ["expired", "Đã hết hạn"],
             ] as const
@@ -178,7 +185,8 @@ export function HostingBoard({
             aria-label="Lọc trạng thái hosting"
           >
             <option value="all">Tất cả trạng thái</option>
-            <option value="active">Đang hoạt động</option>
+            <option value="active">Đã ghi nhận</option>
+            <option value="pending">Chờ thanh toán</option>
             <option value="suspended">Tạm ngưng</option>
             <option value="expired">Đã hết hạn</option>
           </select>
@@ -235,12 +243,15 @@ export function HostingBoard({
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.plan}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.domain}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Chưa có số liệu tài nguyên</td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.status}</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.statusLabel}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.expiresLabel}</td>
                     <td className="py-3">
-                      <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
-                        Quản lý
-                      </Link>
+                      <a
+                        href={service.paid ? `${storefront}/account/orders/${service.orderId}` : `${storefront}/checkout/${service.orderId}`}
+                        className={LINK_ACCENT_CLASS}
+                      >
+                        {service.paid ? "Xem đơn" : "Thanh toán"}
+                      </a>
                     </td>
                   </tr>
                 ))}
@@ -252,7 +263,15 @@ export function HostingBoard({
             {visible.map((service) => (
               <article key={service.id} className={`rounded-2xl border border-border p-4 ${ELEVATION_NONE}`}>
                 <p className={CARD_TITLE_CLASS}>{service.name}</p>
-                <p className={CARD_META_CLASS}>{service.domain}</p>
+                <p className={CARD_META_CLASS}>{service.plan}</p>
+                <p className={CARD_META_CLASS}>{service.code}</p>
+                <p className={CARD_META_CLASS}>{service.statusLabel}</p>
+                <a
+                  href={service.paid ? `${storefront}/account/orders/${service.orderId}` : `${storefront}/checkout/${service.orderId}`}
+                  className={`mt-3 inline-flex ${LINK_ACCENT_CLASS}`}
+                >
+                  {service.paid ? "Xem đơn" : "Thanh toán"}
+                </a>
               </article>
             ))}
           </div>
@@ -321,13 +340,23 @@ export function HostingBoard({
         </section>
         <section className={`${CARD_PORTAL} bg-accent text-white`}>
           <h2 className={`${CARD_TITLE_CLASS} !text-white`}>Cần thêm Hosting?</h2>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS} !text-white/85`}>Portal chưa có gói Hosting để đăng ký hoặc nâng cấp. KEYON hỗ trợ xác nhận nhu cầu trước khi mở dịch vụ.</p>
-          <a
-            href={`${storefront}/support`}
-            className={`mt-4 inline-flex h-10 items-center rounded-xl bg-white px-3 text-navy ${CTA_COMPACT_CLASS}`}
-          >
-            Liên hệ hỗ trợ
-          </a>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS} !text-white/85`}>
+            {catalogOpen
+              ? "Chọn gói Hosting đang bán và hoàn tất đặt hàng trên KEYON."
+              : "Gói Hosting chưa có trong danh mục bán. KEYON hỗ trợ xác nhận nhu cầu trước khi mở dịch vụ."}
+          </p>
+          {catalogOpen ? (
+            <Link href="/hosting/new" className={`mt-4 inline-flex h-10 items-center rounded-xl bg-white px-3 text-navy ${CTA_COMPACT_CLASS}`}>
+              Tạo Hosting mới
+            </Link>
+          ) : (
+            <a
+              href={`${storefront}/support`}
+              className={`mt-4 inline-flex h-10 items-center rounded-xl bg-white px-3 text-navy ${CTA_COMPACT_CLASS}`}
+            >
+              Liên hệ hỗ trợ
+            </a>
+          )}
         </section>
       </div>
     </div>

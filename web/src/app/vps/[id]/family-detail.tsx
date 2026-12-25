@@ -92,8 +92,8 @@ export function CloudFamilyDetail({
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/servers" className={LINK_ACCENT_CLASS}>
-          Tất cả máy
+        <Link href={family === "DEDICATED" ? "/dedicated" : "/public-cloud"} className={LINK_ACCENT_CLASS}>
+          {family === "DEDICATED" ? "Dedicated Server" : "Public Cloud"}
         </Link>
         <h1 className={`mt-3 ${PAGE_TITLE_CLASS}`}>{cloudFamilyLabel(family)}</h1>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Đơn {orderCode}</p>
@@ -101,11 +101,11 @@ export function CloudFamilyDetail({
       <section className={CARD_PORTAL}>
         <dl className="grid gap-4 sm:grid-cols-2">
           <div>
-            <dt className={FORM_LABEL_CLASS}>SKU</dt>
+            <dt className={FORM_LABEL_CLASS}>Mã gói</dt>
             <dd className={FIELD_VALUE_CLASS}>{sku}</dd>
           </div>
           <div>
-            <dt className={FORM_LABEL_CLASS}>Plan</dt>
+            <dt className={FORM_LABEL_CLASS}>Gói</dt>
             <dd className={FIELD_VALUE_CLASS}>{planCode}</dd>
           </div>
           <div>
@@ -206,9 +206,9 @@ export function CloudFamilyDetail({
         : null}
       {family === "PUBLIC_CLOUD" ? (
         <section className={CARD_PORTAL}>
-          <h2 className={BODY_CLASS}>Usage</h2>
+          <h2 className={BODY_CLASS}>Mức sử dụng</h2>
           {usageRecords.length === 0 ? (
-            <p className={`mt-2 ${CARD_META_CLASS}`}>Chưa có bản ghi usage đã xác minh.</p>
+            <p className={`mt-2 ${CARD_META_CLASS}`}>Chưa có bản ghi mức sử dụng đã xác minh.</p>
           ) : (
             <ul className="mt-3 space-y-2">
               {usageRecords.map((row) => (
@@ -220,7 +220,7 @@ export function CloudFamilyDetail({
               ))}
             </ul>
           )}
-          <p className={`mt-3 ${CARD_META_CLASS}`}>KEYON chưa thu tiền usage tự động.</p>
+          <p className={`mt-3 ${CARD_META_CLASS}`}>KEYON chưa thu phí mức sử dụng tự động.</p>
         </section>
       ) : null}
       <section className={CARD_PORTAL}>

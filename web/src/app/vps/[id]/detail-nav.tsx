@@ -5,8 +5,8 @@ const ITEMS = [
   ["#overview", "Tổng quan & trạng thái"],
   ["#power", "Điều khiển máy chủ"],
   ["#console", "Console"],
-  ["#snapshot", "Snapshot"],
-  ["#backup", "Backup"],
+  ["#snapshot", "Ảnh chụp"],
+  ["#backup", "Sao lưu"],
   ["#renew", "Gia hạn & thời hạn"],
 ] as const;
 

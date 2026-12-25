@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { CLOUDOPS_PILOT_SKUS } from "@/lib/cloudops-pilot";
 import { cloudTermLabel } from "@/storefront/lib/cloud-pdp";
+import { cloudServiceSpecs } from "@/server/cloudops/portal-view";
 
 export async function loadPortalBuyPlans() {
   const variants = await prisma.productVariant.findMany({
@@ -12,15 +13,20 @@ export async function loadPortalBuyPlans() {
       priceVnd: true,
       licenseTerm: true,
       planFit: true,
+      planSpecs: true,
       product: { select: { slug: true, name: true } },
     },
   });
-  return variants.map((variant) => ({
-    sku: variant.sku,
-    name: variant.product.name,
-    termLabel: cloudTermLabel(variant.licenseTerm) || variant.licenseTerm || "Theo gói",
-    priceVnd: variant.priceVnd,
-    fit: variant.planFit?.trim() || "",
-    hrefSlug: variant.product.slug,
-  }));
+  return variants.map((variant) => {
+    const specs = cloudServiceSpecs(variant.planSpecs);
+    return {
+      sku: variant.sku,
+      name: variant.product.name,
+      termLabel: cloudTermLabel(variant.licenseTerm) || variant.licenseTerm || "Theo gói",
+      priceVnd: variant.priceVnd,
+      fit: variant.planFit?.trim() || "",
+      hrefSlug: variant.product.slug,
+      spec: [specs.cpu, specs.ram, specs.storage].filter(Boolean).join(" / "),
+    };
+  });
 }

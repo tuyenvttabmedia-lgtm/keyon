@@ -21,12 +21,12 @@ export default async function VpsDedicatedPage() {
         <PortalKpi icon={HardDrive} tone="bg-sky-50 text-sky-700" label="Máy đã ghi nhận" value={machines.length} />
         <PortalKpi icon={Server} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={machines.filter((row) => row.active).length} />
         <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={machines.filter((row) => row.active && row.daysLeft <= 7).length} />
-        <PortalKpi icon={HardDrive} tone="bg-violet-50 text-violet-700" label="Trạng thái mở bán" value="Chưa mở" />
+        <PortalKpi icon={HardDrive} tone="bg-violet-50 text-violet-700" label="Quản lý trên portal" value="Chưa khả dụng" />
       </div>
       <PortalFamilyBoard
         machines={machines}
-        emptyTitle="Dedicated Server chưa mở"
-        emptyBody="KEYON chưa mở quản lý Dedicated Server trên portal. Khi máy được ghi nhận, danh sách sẽ hiện tại đây."
+        emptyTitle="Chưa có Dedicated Server"
+        emptyBody="Quản lý Dedicated Server trên portal chưa khả dụng. Khi máy được ghi nhận, danh sách sẽ hiện tại đây."
         supportHref={`${storefront}/support`}
       />
     </div>

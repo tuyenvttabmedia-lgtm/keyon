@@ -156,6 +156,7 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
       code: order.code,
       status: order.status,
       paid: Boolean(order.paidAt) || order.status === "PAID" || order.status === "COMPLETED" || order.status === "FULFILLING",
+      paidAt: order.paidAt,
       createdLabel: order.createdAt.toLocaleDateString("vi-VN"),
       totalVnd: order.totalVnd,
     })),
