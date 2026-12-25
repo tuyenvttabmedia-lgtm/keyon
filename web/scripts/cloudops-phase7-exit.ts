@@ -107,7 +107,7 @@ async function main() {
       return new Response("");
     }
     if (method === "GET" && url.endsWith(`/vps/${serviceName}`)) {
-      return Response.json({ state: "rebooting", name: serviceName });
+      return Response.json({ state: powerCalls.length > 0 ? "rebooting" : "running", name: serviceName });
     }
     return Response.json({ error: "unexpected" }, { status: 500 });
   });

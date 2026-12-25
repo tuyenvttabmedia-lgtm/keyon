@@ -113,6 +113,9 @@ async function main() {
     const method = (init?.method ?? "GET").toUpperCase();
     calls.push(`${method} ${url}`);
     if (url.endsWith("/auth/time")) return new Response("1700000000");
+    if (method === "GET" && url.endsWith(`/vps/${serviceName}`)) {
+      return jsonResponse({ state: "running", name: serviceName });
+    }
     if (method === "GET" && url.endsWith(`/vps/${serviceName}/snapshot`)) {
       return snapshot ? jsonResponse(snapshot) : jsonResponse({ message: "not found" }, 404);
     }
@@ -180,14 +183,14 @@ async function main() {
     actor: actorA,
     serviceId: cloudServiceId,
     action: "create",
-    confirm: false,
+    confirm: true,
   });
   assert(created.ok, "không tạo được ảnh chụp");
   const createdAgain = await runCustomerCloudSnapshot({
     actor: actorA,
     serviceId: cloudServiceId,
     action: "create",
-    confirm: false,
+    confirm: true,
   });
   assert(!createdAgain.ok, "tạo ảnh chụp lần hai khi ảnh cũ còn");
   const createPosts = calls.filter((call) => call.startsWith("POST ") && call.includes("/createSnapshot")).length;

@@ -68,6 +68,10 @@ async function reconcilePower(operationId: string, type: CloudOperationType, ser
         reconciliationNote: `Đối soát thấy máy ${state}`,
       });
     }
+    const current = await prisma.cloudOperation.findUnique({ where: { id: operationId } });
+    if (current?.status === "RUNNING" && state && ["stopping", "rebooting", "starting"].includes(state)) {
+      return current;
+    }
     return finishCloudOperation(operationId, {
       status: "UNKNOWN",
       reconciliationNote: state ? `Máy đang ${state}, chưa khớp lệnh` : "Chưa đọc được trạng thái máy",
@@ -83,8 +87,8 @@ async function reconcilePower(operationId: string, type: CloudOperationType, ser
 export async function reconcileAdminCloudOperation(operationId: string) {
   const operation = await prisma.cloudOperation.findUnique({ where: { id: operationId } });
   if (!operation) throw new AppError("Không tìm thấy thao tác", 404, "OPERATION_NOT_FOUND");
-  if (operation.status !== "UNKNOWN") {
-    throw new AppError("Chỉ đối soát thao tác chưa xác định kết quả", 409, "OPERATION_NOT_UNKNOWN");
+  if (operation.status !== "UNKNOWN" && operation.status !== "RUNNING") {
+    throw new AppError("Chỉ đối soát thao tác chưa xác định hoặc đang chạy", 409, "OPERATION_NOT_UNKNOWN");
   }
 
   if (operation.type === "PROVISION" && operation.orderItemId) {
@@ -198,12 +202,43 @@ export async function reconcileAdminCloudOperation(operationId: string) {
   }
 
   if (operation.type === "SNAPSHOT_REVERT" || operation.type === "BACKUP_RESTORE") {
+    if (!serviceName) {
+      return finishCloudOperation(operation.id, {
+        status: "UNKNOWN",
+        reconciliationNote: "Chưa có mã máy để đối soát khôi phục",
+      });
+    }
+    try {
+      const state = await readMachineState(serviceName);
+      const ageMs = Date.now() - (operation.startedAt ?? operation.createdAt).getTime();
+      if (state === "running" && ageMs >= 5_000) {
+        return finishCloudOperation(operation.id, {
+          status: "SUCCEEDED",
+          reconciliationNote: "Máy đang chạy sau lệnh khôi phục. Không gửi lại lệnh.",
+        });
+      }
+      if (operation.status === "RUNNING") {
+        return operation;
+      }
+      return finishCloudOperation(operation.id, {
+        status: "UNKNOWN",
+        reconciliationNote: state
+          ? `Máy đang ${state}. Chưa gửi lại lệnh khôi phục.`
+          : "Chưa đọc được trạng thái máy sau lệnh khôi phục.",
+      });
+    } catch {
+      return finishCloudOperation(operation.id, {
+        status: "UNKNOWN",
+        reconciliationNote: "Chưa đối soát được lệnh khôi phục. Không gửi lại.",
+      });
+    }
+  }
+
+  if (operation.type === "REINSTALL") {
     return finishCloudOperation(operation.id, {
-      status: "UNKNOWN",
-      reconciliationNote:
-        operation.type === "SNAPSHOT_REVERT"
-          ? "Chưa xác nhận được kết quả khôi phục ảnh chụp. Không gửi lại khi chưa có bằng chứng."
-          : "Chưa xác nhận được kết quả khôi phục sao lưu. Không gửi lại khi chưa có bằng chứng.",
+      status: "FAILED",
+      retryEligible: false,
+      reconciliationNote: "Cài lại máy chưa được mở trên máy thật. Không gửi lệnh.",
     });
   }
 
@@ -219,4 +254,22 @@ export async function reconcileAdminCloudOperation(operationId: string) {
     status: "UNKNOWN",
     reconciliationNote: "Loại thao tác này chưa có quy trình đối soát tự động.",
   });
+}
+
+export async function reconcileStaleCloudResourceOperations() {
+  const rows = await prisma.cloudOperation.findMany({
+    where: {
+      status: { in: ["RUNNING", "UNKNOWN"] },
+      type: {
+        in: ["START", "STOP", "REBOOT", "SNAPSHOT_CREATE", "SNAPSHOT_DELETE", "SNAPSHOT_REVERT", "BACKUP_RESTORE"],
+      },
+      startedAt: { lt: new Date(Date.now() - 30_000) },
+    },
+    take: 20,
+    orderBy: { createdAt: "asc" },
+  });
+  for (const row of rows) {
+    await reconcileAdminCloudOperation(row.id).catch(() => undefined);
+  }
+  return rows.length;
 }

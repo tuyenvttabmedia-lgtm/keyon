@@ -165,12 +165,24 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
       const providerMismatch =
         Boolean(expiresAt) &&
         Math.abs(expiresAt!.getTime() - commercialExpiresAt.getTime()) > 2 * 24 * 60 * 60 * 1000;
+      const osMismatch = Boolean(osImage) && osImage !== resource.cloudService.osImage;
+      const stateMismatch =
+        (resource.cloudService.status === "EXPIRED" && providerState === "running") ||
+        (resource.cloudService.status === "ACTIVE" && providerState === "stopped");
       const syncNote =
         ipv4 !== resource.ipv4
           ? note("IPv4 đã cập nhật từ OVHcloud")
           : providerMismatch
             ? note("Hạn OVHcloud lệch hạn KEYON")
-            : null;
+            : osMismatch
+              ? note("Hệ điều hành nhà cung cấp khác hệ điều hành KEYON")
+              : stateMismatch
+                ? note(
+                    resource.cloudService.status === "EXPIRED"
+                      ? "Máy nhà cung cấp đang chạy nhưng dịch vụ KEYON đã hết hạn"
+                      : "Máy nhà cung cấp đang dừng trong khi dịch vụ KEYON còn hạn",
+                  )
+                : null;
 
       await prisma.cloudResource.update({
         where: { id: resource.id },
@@ -187,12 +199,6 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
         },
       });
 
-      if (osImage !== resource.cloudService.osImage) {
-        await prisma.cloudService.update({
-          where: { id: resource.cloudServiceId },
-          data: { osImage },
-        });
-      }
       synced += 1;
     } catch (error) {
       const status = error instanceof OvhHttpError ? error.status : 0;
@@ -213,24 +219,24 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
     }
   }
 
-    await prisma.cloudProviderAccount.updateMany({
-      where: { id: CLOUDOPS_PROVIDER_ACCOUNT_ID },
-      data: {
-        lastSyncAt: now,
-        lastSyncOk: true,
-        lastSyncNote: `Đồng bộ ${synced} máy, thiếu ${missing}, chưa rõ ${unknown}`,
-      },
-    });
+  await prisma.cloudProviderAccount.updateMany({
+    where: { id: CLOUDOPS_PROVIDER_ACCOUNT_ID },
+    data: {
+      lastSyncAt: now,
+      lastSyncOk: true,
+      lastSyncNote: `Đồng bộ ${synced} máy, thiếu ${missing}, chưa rõ ${unknown}`,
+    },
+  });
 
-    return {
-      configured: true,
-      reachable: true,
-      providerMachineCount: providerNames.length,
-      recordedCount: resources.length,
-      synced,
-      missing,
-      unknown,
-    };
+  return {
+    configured: true,
+    reachable: true,
+    providerMachineCount: providerNames.length,
+    recordedCount: resources.length,
+    synced,
+    missing,
+    unknown,
+  };
 }
 
 export function cloudOpsProviderStateLabel(state: string | null | undefined) {

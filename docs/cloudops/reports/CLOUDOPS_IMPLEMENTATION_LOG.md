@@ -37,6 +37,19 @@ Kiểm tra tập trung: `scripts/cloudops-batch5-exit.ts` PASS trên mock local.
 
 BLOCKED_EXTERNAL: cấp phát OVHcloud live, payment method OVHcloud, máy pilot thật.
 
+## Batch 06 — Reinstall & Resource Management
+
+Đã hoàn thành trên local, baseline trước đó `d830452`.
+
+- Tài nguyên tách dữ liệu nhà cung cấp và dữ liệu KEYON. Đồng bộ không ghi đè hạn và hệ điều hành KEYON. Máy mất được đánh dấu, không xóa lịch sử.
+- Power, snapshot, backup restore dùng khóa thao tác chung, timeout `UNKNOWN`, và đối soát trước khi gửi lại.
+- Console không lưu URL. Restore không báo xong trước khi đối soát. Reinstall vẫn tắt và không gọi provider.
+- Admin thấy lệch đồng bộ, lịch sử thao tác theo máy, và đối soát `UNKNOWN`/`RUNNING`.
+
+Kiểm tra tập trung: `scripts/cloudops-batch6-exit.ts` PASS trên mock local. `npx tsc --noEmit` PASS. Production chưa deploy, chưa migrate.
+
+BLOCKED_EXTERNAL: thao tác máy trên OVHcloud live, console live, reinstall live, phí Backup Standard.
+
 Baseline: `docs/cloudops/reports/CLOUDOPS_FEATURE_BY_FEATURE_AUDIT.md`.
 
 ## Đã làm

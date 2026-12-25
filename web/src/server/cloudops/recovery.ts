@@ -1,13 +1,22 @@
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { OvhHttpError, ovhRecoveryCall, type OvhCredentials } from "@/server/cloudops/ovh-client";
+import { finishCloudOperation } from "@/server/cloudops/operations";
 import {
-  beginCloudOperation,
-  findOpenCloudOperation,
-  finishCloudOperation,
-} from "@/server/cloudops/operations";
+  beginLockedCloudOperation,
+  cloudOpsIdempotencyKey,
+  findConflictingCloudOperation,
+} from "@/server/cloudops/resource-lock";
 import type { CustomerActor } from "@/server/org/customer-order-access";
-import type { CloudOperationType } from "@prisma/client";
+import { prisma } from "@/lib/db";
+
+async function prismaResourceState(resourceId: string | undefined, state: string) {
+  if (!resourceId) return;
+  await prisma.cloudResource.update({
+    where: { id: resourceId },
+    data: { providerState: state, lastSyncedAt: new Date() },
+  });
+}
 
 export type CloudOpsSnapshotView = {
   createdAt: string;
@@ -19,6 +28,7 @@ export type CloudOpsRecoveryView = {
   snapshot: CloudOpsSnapshotView | null;
   backupState: "enabled" | "disabled" | "unknown";
   restorePoints: string[];
+  backupRetention: string | null;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -84,6 +94,7 @@ export async function readCustomerCloudRecovery(actor: CustomerActor, serviceId:
     snapshot: null,
     backupState: "unknown",
     restorePoints: [],
+    backupRetention: null,
   };
   const owned = await ownedMachine(actor, serviceId);
   if (!owned.ok) return empty;
@@ -102,6 +113,13 @@ export async function readCustomerCloudRecovery(actor: CustomerActor, serviceId:
     const backupRecord = asRecord(backupRaw);
     const state = asString(backupRecord?.state);
     const backupState = state === "enabled" || state === "disabled" ? state : "unknown";
+    const rotation = backupRecord?.rotation;
+    const backupRetention =
+      typeof rotation === "number" && Number.isFinite(rotation) && rotation > 0
+        ? `${rotation} ngày`
+        : asString(backupRecord?.schedule)
+          ? `Lịch ${asString(backupRecord?.schedule)}`
+          : null;
     let restorePoints: string[] = [];
     if (backupState === "enabled") {
       const points = await readOptional(
@@ -112,17 +130,14 @@ export async function readCustomerCloudRecovery(actor: CustomerActor, serviceId:
         ? points.map(asString).filter((point) => point && !Number.isNaN(Date.parse(point)))
         : [];
     }
-    return { readable: true, snapshot, backupState, restorePoints };
+    return { readable: true, snapshot, backupState, restorePoints, backupRetention };
   } catch {
     return empty;
   }
 }
 
-const SNAPSHOT_TYPES: CloudOperationType[] = ["SNAPSHOT_CREATE", "SNAPSHOT_REVERT", "SNAPSHOT_DELETE"];
-const BACKUP_TYPES: CloudOperationType[] = ["BACKUP_RESTORE"];
-
-async function blockIfUncertain(serviceId: string, types: CloudOperationType[]) {
-  const open = await findOpenCloudOperation({ cloudServiceId: serviceId, types });
+async function blockIfUncertain(serviceId: string) {
+  const open = await findConflictingCloudOperation(serviceId);
   if (!open) return null;
   if (open.status === "UNKNOWN") {
     return {
@@ -131,10 +146,13 @@ async function blockIfUncertain(serviceId: string, types: CloudOperationType[]) 
       error: "Lệnh trước chưa xác định kết quả. Hệ thống đang đối soát, chưa gửi lại.",
     };
   }
-  if (open.status === "RUNNING" || open.status === "PENDING") {
-    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
-  }
-  return null;
+  return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
+}
+
+async function readMachineState(credentials: OvhCredentials, serviceName: string) {
+  const { ovhGet } = await import("@/server/cloudops/ovh-client");
+  const detail = asRecord(await ovhGet(credentials, `/vps/${serviceName}`));
+  return typeof detail?.state === "string" ? detail.state : "";
 }
 
 export async function openCustomerCloudConsole(actor: CustomerActor, serviceId: string) {
@@ -145,7 +163,11 @@ export async function openCustomerCloudConsole(actor: CustomerActor, serviceId: 
   }
   const credentials = await resolveOvhCredentials();
   if (!credentials) return { ok: false as const, status: 503, error: "Chưa kết nối được máy" };
-  const operation = await beginCloudOperation({
+  const state = await readMachineState(credentials, owned.serviceName).catch(() => "");
+  if (state !== "running") {
+    return { ok: false as const, status: 409, error: "Chỉ mở console khi máy đang chạy." };
+  }
+  const claimed = await beginLockedCloudOperation({
     type: "CONSOLE",
     idempotencyKey: `cloudops-console:${serviceId}:${Date.now()}`,
     actorId: actor.id,
@@ -156,6 +178,13 @@ export async function openCustomerCloudConsole(actor: CustomerActor, serviceId: 
     orderItemId: owned.service.orderItemId,
     providerResourceId: owned.serviceName,
   });
+  if (claimed.blocked || !claimed.operation) {
+    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
+  }
+  const operation = claimed.operation;
+  if (claimed.replay) {
+    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
+  }
   try {
     const url = safeConsoleUrl(await ovhRecoveryCall(credentials, "POST", `/vps/${owned.serviceName}/getConsoleUrl`));
     if (!url) {
@@ -189,25 +218,30 @@ export async function runCustomerCloudSnapshot(input: {
   serviceId: string;
   action: "create" | "revert" | "delete";
   confirm: boolean;
+  idempotencyKey?: string | null;
 }) {
   const owned = await ownedMachine(input.actor, input.serviceId);
   if (!owned.ok) return owned;
   if (!machineUsable(owned.service)) {
     return { ok: false as const, status: 409, error: "Máy đã hết hạn. Gia hạn để dùng tiếp." };
   }
-  if ((input.action === "revert" || input.action === "delete") && !input.confirm) {
+  if (!input.confirm) {
     return { ok: false as const, status: 400, error: "Xác nhận thao tác trước khi tiếp tục." };
   }
-  const blocked = await blockIfUncertain(owned.service.id, SNAPSHOT_TYPES);
+  const blocked = await blockIfUncertain(owned.service.id);
   if (blocked) return blocked;
   const credentials = await resolveOvhCredentials();
   if (!credentials) return { ok: false as const, status: 503, error: "Chưa kết nối được máy" };
 
   const type =
     input.action === "create" ? "SNAPSHOT_CREATE" : input.action === "revert" ? "SNAPSHOT_REVERT" : "SNAPSHOT_DELETE";
-  const operation = await beginCloudOperation({
+  const claimed = await beginLockedCloudOperation({
     type,
-    idempotencyKey: `cloudops-snapshot:${owned.service.id}:${input.action}:${Date.now()}`,
+    idempotencyKey: cloudOpsIdempotencyKey(
+      `cloudops-snapshot:${owned.service.id}:${input.action}`,
+      `${Date.now()}`,
+      input.idempotencyKey,
+    ),
     actorId: input.actor.id,
     actorSource: "CUSTOMER",
     cloudServiceId: owned.service.id,
@@ -216,6 +250,21 @@ export async function runCustomerCloudSnapshot(input: {
     orderItemId: owned.service.orderItemId,
     providerResourceId: owned.serviceName,
   });
+  if (claimed.blocked || !claimed.operation) {
+    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
+  }
+  const operation = claimed.operation;
+  if (claimed.replay) {
+    if (operation.status === "SUCCEEDED") return { ok: true as const, status: 200 };
+    return {
+      ok: false as const,
+      status: 409,
+      error:
+        operation.status === "UNKNOWN"
+          ? "Lệnh trước chưa xác định kết quả. Hệ thống đang đối soát, chưa gửi lại."
+          : "Máy đang có thao tác chưa xong.",
+    };
+  }
 
   try {
     const current = asRecord(await readOptional(credentials, `/vps/${owned.serviceName}/snapshot`));
@@ -232,6 +281,18 @@ export async function runCustomerCloudSnapshot(input: {
       await ovhRecoveryCall(credentials, "POST", `/vps/${owned.serviceName}/createSnapshot`, {
         description: "KEYON",
       });
+      const created = asRecord(await readOptional(credentials, `/vps/${owned.serviceName}/snapshot`));
+      if (!asString(created?.creationDate) && !asString(created?.id)) {
+        await finishCloudOperation(operation.id, {
+          status: "UNKNOWN",
+          safeErrorMessage: "Chưa xác minh được ảnh chụp sau khi tạo",
+        });
+        return {
+          ok: false as const,
+          status: 409,
+          error: "Chưa xác định kết quả ảnh chụp. Hệ thống sẽ đối soát trước khi gửi lại.",
+        };
+      }
       await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
       return { ok: true as const, status: 200 };
     }
@@ -245,10 +306,25 @@ export async function runCustomerCloudSnapshot(input: {
     }
     if (input.action === "revert") {
       await ovhRecoveryCall(credentials, "POST", `/vps/${owned.serviceName}/snapshot/revert`);
-      await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
+      const state = await readMachineState(credentials, owned.serviceName).catch(() => "");
+      if (state) {
+        await prismaResourceState(owned.service.resources[0]?.id, state);
+      }
       return { ok: true as const, status: 200 };
     }
     await ovhRecoveryCall(credentials, "DELETE", `/vps/${owned.serviceName}/snapshot`);
+    const afterDelete = asRecord(await readOptional(credentials, `/vps/${owned.serviceName}/snapshot`));
+    if (asString(afterDelete?.creationDate) || asString(afterDelete?.id)) {
+      await finishCloudOperation(operation.id, {
+        status: "UNKNOWN",
+        safeErrorMessage: "Ảnh chụp vẫn còn sau lệnh xóa",
+      });
+      return {
+        ok: false as const,
+        status: 409,
+        error: "Chưa xác định kết quả xóa ảnh chụp. Hệ thống sẽ đối soát trước khi gửi lại.",
+      };
+    }
     await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
     return { ok: true as const, status: 200 };
   } catch (error) {
@@ -274,6 +350,7 @@ export async function restoreCustomerCloudBackup(input: {
   serviceId: string;
   restorePoint: string;
   confirm: boolean;
+  idempotencyKey?: string | null;
 }) {
   const owned = await ownedMachine(input.actor, input.serviceId);
   if (!owned.ok) return owned;
@@ -283,14 +360,18 @@ export async function restoreCustomerCloudBackup(input: {
   if (!input.confirm) {
     return { ok: false as const, status: 400, error: "Xác nhận thao tác trước khi tiếp tục." };
   }
-  const blocked = await blockIfUncertain(owned.service.id, BACKUP_TYPES);
+  const blocked = await blockIfUncertain(owned.service.id);
   if (blocked) return blocked;
   const credentials = await resolveOvhCredentials();
   if (!credentials) return { ok: false as const, status: 503, error: "Chưa kết nối được máy" };
 
-  const operation = await beginCloudOperation({
+  const claimed = await beginLockedCloudOperation({
     type: "BACKUP_RESTORE",
-    idempotencyKey: `cloudops-backup:${owned.service.id}:${input.restorePoint}:${Date.now()}`,
+    idempotencyKey: cloudOpsIdempotencyKey(
+      `cloudops-backup:${owned.service.id}:${input.restorePoint}`,
+      `${Date.now()}`,
+      input.idempotencyKey,
+    ),
     actorId: input.actor.id,
     actorSource: "CUSTOMER",
     cloudServiceId: owned.service.id,
@@ -300,6 +381,21 @@ export async function restoreCustomerCloudBackup(input: {
     providerResourceId: owned.serviceName,
     providerReference: input.restorePoint,
   });
+  if (claimed.blocked || !claimed.operation) {
+    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
+  }
+  const operation = claimed.operation;
+  if (claimed.replay) {
+    if (operation.status === "SUCCEEDED") return { ok: true as const, status: 200 };
+    return {
+      ok: false as const,
+      status: 409,
+      error:
+        operation.status === "UNKNOWN"
+          ? "Lệnh trước chưa xác định kết quả. Hệ thống đang đối soát, chưa gửi lại."
+          : "Máy đang có thao tác chưa xong.",
+    };
+  }
 
   try {
     const points = await ovhRecoveryCall(
@@ -321,7 +417,8 @@ export async function restoreCustomerCloudBackup(input: {
       type: "full",
       changePassword: false,
     });
-    await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
+    const state = await readMachineState(credentials, owned.serviceName).catch(() => "");
+    if (state) await prismaResourceState(owned.service.resources[0]?.id, state);
     return { ok: true as const, status: 200 };
   } catch (error) {
     const timedOut = error instanceof OvhHttpError && error.status === 0;

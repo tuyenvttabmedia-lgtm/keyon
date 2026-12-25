@@ -1,25 +1,65 @@
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { cloudOpsReinstallEnabled } from "@/server/cloudops/gates";
-import { findOpenCloudOperation } from "@/server/cloudops/operations";
+import { mappingOsImages } from "@/server/cloudops/pricing";
+import { prisma } from "@/lib/db";
+import { finishCloudOperation } from "@/server/cloudops/operations";
+import { beginLockedCloudOperation, findConflictingCloudOperation } from "@/server/cloudops/resource-lock";
 import type { CustomerActor } from "@/server/org/customer-order-access";
+
+export async function readCustomerCloudReinstallOffer(actor: CustomerActor, serviceId: string) {
+  const service = await getCustomerCloudService(actor, serviceId);
+  if (!service) return null;
+  const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: service.sku } });
+  return {
+    enabled: cloudOpsReinstallEnabled(),
+    osImages: mappingOsImages(mapping?.osImages),
+    currentOs: service.osImage,
+  };
+}
 
 export async function requestCustomerCloudReinstall(input: {
   actor: CustomerActor;
   serviceId: string;
   confirm: boolean;
+  confirmAgain: boolean;
+  osImage?: string;
 }) {
+  const service = await getCustomerCloudService(input.actor, input.serviceId);
+  if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
   if (!cloudOpsReinstallEnabled()) {
     return { ok: false as const, status: 409, error: "Cài lại máy đang tắt." };
   }
-  const service = await getCustomerCloudService(input.actor, input.serviceId);
-  if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
-  if (!input.confirm) {
-    return { ok: false as const, status: 400, error: "Xác nhận cài lại máy trước khi tiếp tục." };
+  if (!input.confirm || !input.confirmAgain) {
+    return { ok: false as const, status: 400, error: "Xác nhận mất dữ liệu hai lần trước khi cài lại máy." };
   }
-  const open = await findOpenCloudOperation({ cloudServiceId: service.id });
+  const offer = await readCustomerCloudReinstallOffer(input.actor, input.serviceId);
+  if (input.osImage && offer && !offer.osImages.includes(input.osImage)) {
+    return { ok: false as const, status: 400, error: "Hệ điều hành này chưa được hỗ trợ." };
+  }
+  const open = await findConflictingCloudOperation(service.id);
   if (open) {
     return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
   }
+  const claimed = await beginLockedCloudOperation({
+    type: "REINSTALL",
+    idempotencyKey: `cloudops-reinstall:${service.id}:${Date.now()}`,
+    actorId: input.actor.id,
+    actorSource: "CUSTOMER",
+    cloudServiceId: service.id,
+    cloudResourceId: service.resources[0]?.id,
+    orderId: service.orderId,
+    orderItemId: service.orderItemId,
+    providerResourceId: service.resources[0]?.providerResourceId,
+  });
+  if (claimed.blocked || !claimed.operation || claimed.replay) {
+    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
+  }
+  await finishCloudOperation(claimed.operation.id, {
+    status: "FAILED",
+    retryEligible: false,
+    safeErrorCode: "REINSTALL_NOT_ACCEPTED",
+    safeErrorMessage: "Cài lại máy chưa được mở trên máy thật.",
+  });
   return {
     ok: false as const,
     status: 409,

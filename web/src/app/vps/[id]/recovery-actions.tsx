@@ -21,6 +21,9 @@ export function VpsRecoveryActions({
   backupState,
   restorePoints,
   readable,
+  backupRetention,
+  backupFeeNote,
+  snapshotHistory,
 }: {
   serviceId: string;
   usable: boolean;
@@ -28,6 +31,9 @@ export function VpsRecoveryActions({
   backupState: "enabled" | "disabled" | "unknown";
   restorePoints: string[];
   readable: boolean;
+  backupRetention: string | null;
+  backupFeeNote: string;
+  snapshotHistory: string[];
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
@@ -35,13 +41,17 @@ export function VpsRecoveryActions({
   const [confirmRevert, setConfirmRevert] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmRestore, setConfirmRestore] = useState(false);
+  const [confirmCreate, setConfirmCreate] = useState(false);
   const [restorePoint, setRestorePoint] = useState(restorePoints[0] ?? "");
   const [consoleUrl, setConsoleUrl] = useState("");
 
   async function post(path: string, body: unknown) {
     const response = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": crypto.randomUUID(),
+      },
       body: JSON.stringify(body),
     });
     const payload = (await response.json()) as { error?: string; url?: string };
@@ -115,18 +125,28 @@ export function VpsRecoveryActions({
         {usable && readable ? (
           <div className="mt-3 space-y-3">
             {!snapshot ? (
-              <button
-                type="button"
-                disabled={pending !== null}
-                className={buttonClass}
-                onClick={() =>
-                  void run("snapshot-create", async () => {
-                    await post(`/api/vps/services/${serviceId}/snapshot`, { action: "create" });
-                  })
-                }
-              >
-                {pending === "snapshot-create" ? "Đang tạo…" : "Tạo ảnh chụp"}
-              </button>
+              <div className="space-y-3">
+                <label className={`flex items-start gap-2 ${FORM_LABEL_CLASS}`}>
+                  <input
+                    type="checkbox"
+                    checked={confirmCreate}
+                    onChange={(event) => setConfirmCreate(event.target.checked)}
+                  />
+                  Tôi xác nhận tạo ảnh chụp cho máy này.
+                </label>
+                <button
+                  type="button"
+                  disabled={pending !== null || !confirmCreate}
+                  className={buttonClass}
+                  onClick={() =>
+                    void run("snapshot-create", async () => {
+                      await post(`/api/vps/services/${serviceId}/snapshot`, { action: "create", confirm: true });
+                    })
+                  }
+                >
+                  {pending === "snapshot-create" ? "Đang tạo…" : "Tạo ảnh chụp"}
+                </button>
+              </div>
             ) : (
               <>
                 <label className={`flex items-start gap-2 ${FORM_LABEL_CLASS}`}>
@@ -181,6 +201,15 @@ export function VpsRecoveryActions({
             )}
           </div>
         ) : null}
+        {snapshotHistory.length > 0 ? (
+          <ul className="mt-3 space-y-1">
+            {snapshotHistory.map((row) => (
+              <li key={row} className={CARD_META_CLASS}>
+                {row}
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <section className={CARD_PORTAL}>
@@ -194,6 +223,8 @@ export function VpsRecoveryActions({
                 ? "Máy chưa có sao lưu tự động."
                 : "Chưa xác định được trạng thái sao lưu."}
         </p>
+        {backupRetention ? <p className={`mt-1 ${CARD_META_CLASS}`}>Giữ bản sao lưu {backupRetention}.</p> : null}
+        <p className={`mt-1 ${CARD_META_CLASS}`}>{backupFeeNote}</p>
         {usable && readable && backupState === "enabled" && restorePoints.length > 0 ? (
           <div className="mt-3 space-y-3">
             <label className={FORM_LABEL_CLASS}>
@@ -238,6 +269,12 @@ export function VpsRecoveryActions({
         {readable && backupState === "enabled" && restorePoints.length === 0 ? (
           <p className={`mt-2 ${CARD_META_CLASS}`}>Chưa có điểm sao lưu để khôi phục.</p>
         ) : null}
+      </section>
+      <section className={CARD_PORTAL}>
+        <h2 className={BODY_CLASS}>Cài lại máy</h2>
+        <p className={`mt-1 ${CARD_META_CLASS}`}>
+          Cài lại máy đang tắt. Thao tác này xóa dữ liệu trên máy và chưa được mở.
+        </p>
       </section>
       {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}
     </div>

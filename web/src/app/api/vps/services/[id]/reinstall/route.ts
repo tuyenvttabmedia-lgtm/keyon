@@ -6,6 +6,8 @@ import { requestCustomerCloudReinstall } from "@/server/cloudops/reinstall";
 
 const schema = z.object({
   confirm: z.boolean(),
+  confirmAgain: z.boolean(),
+  osImage: z.string().optional(),
 });
 
 export async function POST(
@@ -29,6 +31,8 @@ export async function POST(
     actor: { id: session.id, email: session.email },
     serviceId: id,
     confirm: parsed.data.confirm === true,
+    confirmAgain: parsed.data.confirmAgain === true,
+    osImage: parsed.data.osImage,
   });
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });

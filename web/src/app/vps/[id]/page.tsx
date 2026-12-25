@@ -9,6 +9,7 @@ import { listCloudOperations } from "@/server/cloudops/operations";
 import { cloudRenewalEligible, cloudServiceInGrace, cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
 import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
 import { cloudOpsGraceHours } from "@/server/cloudops/gates";
+import { readCloudBackupFee } from "@/server/cloudops/pricing";
 import {
   cloudOperationLabel,
   cloudOperationStatusLabel,
@@ -53,6 +54,10 @@ export default async function VpsPortalDetailPage({
   const latestRenewal = service.renewals[0];
   const graceHours = cloudOpsGraceHours();
   const canRenew = cloudRenewalEligible({ status: service.status, renewalStatus: latestRenewal?.status });
+  const backupFee = await readCloudBackupFee(service.sku);
+  const snapshotHistory = operations
+    .filter((row) => row.type === "SNAPSHOT_CREATE" || row.type === "SNAPSHOT_REVERT" || row.type === "SNAPSHOT_DELETE")
+    .map((row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)}`);
 
   return (
     <div className="space-y-6">
@@ -202,23 +207,26 @@ export default async function VpsPortalDetailPage({
         <section className={CARD_PORTAL}>
           <h2 className={BODY_CLASS}>Điều khiển máy</h2>
           <div className="mt-3">
-            <VpsPowerActions serviceId={service.id} />
+            <VpsPowerActions serviceId={service.id} providerState={resource?.providerState ?? null} />
           </div>
         </section>
       ) : null}
-      {operations.length > 0 ? (
-        <section className={CARD_PORTAL}>
-          <h2 className={BODY_CLASS}>Thao tác gần đây</h2>
+      <section className={CARD_PORTAL}>
+        <h2 className={BODY_CLASS}>Thao tác gần đây</h2>
+        {operations.length === 0 ? (
+          <p className={`mt-2 ${CARD_META_CLASS}`}>Chưa có thao tác trên máy này.</p>
+        ) : (
           <ul className="mt-3 space-y-2">
             {operations.map((row) => (
               <li key={row.id} className={CARD_META_CLASS}>
                 {cloudOperationLabel(row.type)} · {cloudOperationStatusLabel(row.status)}
-                {row.status === "UNKNOWN" ? " · Đang đối soát, chưa gửi lại" : ""}
+                {row.status === "UNKNOWN" || row.status === "RUNNING" ? " · Đang xử lý, chưa gửi lại" : ""}
+                {row.safeErrorMessage ? ` · ${row.safeErrorMessage}` : ""}
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
+        )}
+      </section>
       {recovery ? (
         <VpsRecoveryActions
           serviceId={service.id}
@@ -227,6 +235,13 @@ export default async function VpsPortalDetailPage({
           snapshot={recovery.snapshot}
           backupState={recovery.backupState}
           restorePoints={recovery.restorePoints}
+          backupRetention={recovery.backupRetention}
+          backupFeeNote={
+            backupFee.status === "RECORDED"
+              ? "Phí sao lưu đã có số liệu xác minh."
+              : "Phí sao lưu chưa có số liệu xác minh."
+          }
+          snapshotHistory={snapshotHistory}
         />
       ) : null}
     </div>

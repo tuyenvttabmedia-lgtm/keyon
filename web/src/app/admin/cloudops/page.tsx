@@ -15,6 +15,7 @@ import {
   loadCloudOpsPricing,
   loadCloudOpsProvider,
   loadCloudOpsRenewals,
+  loadCloudOpsResourceFindings,
   loadCloudOpsResources,
   loadCloudOpsServices,
   parseCloudOpsAdminQuery,
@@ -322,8 +323,13 @@ async function Services({
 
 async function Resources({ query }: { query: ReturnType<typeof parseCloudOpsAdminQuery> }) {
   const data = await loadCloudOpsResources(query);
+  const findings = await loadCloudOpsResourceFindings();
   return (
     <section className="space-y-3">
+      <p className={CARD_META_CLASS}>
+        Dịch vụ chưa gắn máy {findings.unlinked} · máy không thấy trên nhà cung cấp {findings.missing} · chưa đồng bộ gần đây{" "}
+        {findings.stale} · mã máy trùng {findings.duplicates}
+      </p>
       <CloudOpsFilterForm
         query={query}
         statusOptions={[
@@ -409,7 +415,9 @@ async function Operations({
           ["CONSOLE", "Console"],
           ["SNAPSHOT_CREATE", "Tạo ảnh chụp"],
           ["SNAPSHOT_REVERT", "Khôi phục ảnh chụp"],
+          ["SNAPSHOT_DELETE", "Xóa ảnh chụp"],
           ["BACKUP_RESTORE", "Khôi phục sao lưu"],
+          ["REINSTALL", "Cài lại"],
           ["RENEW", "Gia hạn"],
           ["EXPIRE_STOP", "Dừng khi hết hạn"],
           ["SYNC", "Đồng bộ"],
@@ -446,7 +454,7 @@ async function Operations({
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{formatWhen(row.finishedAt)}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
                     {row.safeErrorMessage ?? row.reconciliationNote ?? "—"}
-                    {canOperate && row.status === "UNKNOWN" ? (
+                    {canOperate && (row.status === "UNKNOWN" || row.status === "RUNNING") ? (
                       <div className="mt-2">
                         <CloudOpsReconcileButton operationId={row.id} />
                       </div>

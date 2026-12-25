@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CTA_COMPACT_CLASS, FORM_ERROR_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, CTA_COMPACT_CLASS, FORM_ERROR_CLASS } from "@/storefront/typography";
 import { HOVER_OUTLINE_FILL, OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
 
 const ACTIONS = [
@@ -11,7 +11,14 @@ const ACTIONS = [
   { id: "reboot", label: "Khởi động lại" },
 ] as const;
 
-export function VpsPowerActions({ serviceId }: { serviceId: string }) {
+function actionAllowed(action: (typeof ACTIONS)[number]["id"], state: string | null) {
+  if (state && ["stopping", "rebooting", "installing", "backuping"].includes(state)) return false;
+  if (!state) return true;
+  if (action === "start") return state === "stopped";
+  return state === "running";
+}
+
+export function VpsPowerActions({ serviceId, providerState }: { serviceId: string; providerState: string | null }) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -25,7 +32,10 @@ export function VpsPowerActions({ serviceId }: { serviceId: string }) {
     try {
       const response = await fetch(`/api/vps/services/${serviceId}/power`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": `${action}-${crypto.randomUUID()}`,
+        },
         body: JSON.stringify({ action }),
       });
       const body = (await response.json()) as { error?: string };
@@ -44,7 +54,7 @@ export function VpsPowerActions({ serviceId }: { serviceId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        {ACTIONS.map((action) => (
+        {ACTIONS.filter((action) => actionAllowed(action.id, providerState)).map((action) => (
           <button
             key={action.id}
             type="button"
@@ -56,6 +66,9 @@ export function VpsPowerActions({ serviceId }: { serviceId: string }) {
           </button>
         ))}
       </div>
+      {ACTIONS.every((action) => !actionAllowed(action.id, providerState)) ? (
+        <p className={CARD_META_CLASS}>Máy đang xử lý. Nút điều khiển tạm ẩn đến khi trạng thái ổn định.</p>
+      ) : null}
       {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}
     </div>
   );

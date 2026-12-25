@@ -31,6 +31,7 @@ export async function POST(
     actor: { id: session.id, email: session.email },
     serviceId: id,
     action,
+    idempotencyKey: req.headers.get("idempotency-key"),
   });
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });

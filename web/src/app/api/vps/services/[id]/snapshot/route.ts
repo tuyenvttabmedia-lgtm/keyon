@@ -23,8 +23,8 @@ export async function POST(
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json());
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Thao tác không hợp lệ" }, { status: 400 });
+  if (!parsed.success || parsed.data.confirm !== true) {
+    return NextResponse.json({ error: "Xác nhận thao tác trước khi tiếp tục." }, { status: 400 });
   }
   const { id } = await context.params;
   const result = await runCustomerCloudSnapshot({
@@ -32,6 +32,7 @@ export async function POST(
     serviceId: id,
     action: parsed.data.action,
     confirm: parsed.data.confirm === true,
+    idempotencyKey: req.headers.get("idempotency-key"),
   });
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });

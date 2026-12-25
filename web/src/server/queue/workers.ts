@@ -17,6 +17,7 @@ import {
   reconcileCloudExpiry,
 } from "@/server/cloudops/renewal";
 import { refreshCloudFxSnapshot } from "@/server/cloudops/fx";
+import { reconcileStaleCloudResourceOperations } from "@/server/cloudops/admin-reconcile";
 import { markPaymentSucceeded } from "@/server/payment/money";
 import { processFulfillmentForOrder, runFulfillmentJob } from "@/server/fulfillment/engine";
 import { sendMail } from "@/server/mail";
@@ -59,6 +60,7 @@ export function startWorkers() {
       await queuePaidCloudProvisionIntents();
       await runPaidCloudAutoProvisions();
       await syncCloudOpsResources();
+      await reconcileStaleCloudResourceOperations();
       await runPaidCloudRenewals();
       await expireOverdueCloudServices();
       await sendCloudRenewalReminders();

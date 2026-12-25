@@ -3,10 +3,10 @@ import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { ovhGet, ovhPowerCall, OvhHttpError } from "@/server/cloudops/ovh-client";
 import {
-  beginCloudOperation,
   findOpenCloudOperation,
   finishCloudOperation,
 } from "@/server/cloudops/operations";
+import { beginLockedCloudOperation, cloudOpsIdempotencyKey } from "@/server/cloudops/resource-lock";
 import type { CustomerActor } from "@/server/org/customer-order-access";
 import type { CloudOperationType } from "@prisma/client";
 
@@ -50,7 +50,7 @@ export async function reconcileCustomerCloudPower(input: {
     cloudServiceId: input.serviceId,
     types: POWER_TYPES,
   });
-  if (!open || open.status !== "UNKNOWN") return open;
+  if (!open || (open.status !== "UNKNOWN" && open.status !== "RUNNING")) return open;
   const service = await getCustomerCloudService(input.actor, input.serviceId);
   const serviceName = service?.resources[0]?.providerResourceId?.trim() ?? "";
   if (!service || !/^[A-Za-z0-9._-]+$/.test(serviceName)) return open;
@@ -69,6 +69,9 @@ export async function reconcileCustomerCloudPower(input: {
         reconciliationNote: `Đối soát thấy máy ${state}`,
       });
     }
+    if (open.status === "RUNNING" && state && ["stopping", "rebooting", "starting"].includes(state)) {
+      return open;
+    }
     return finishCloudOperation(open.id, {
       status: "UNKNOWN",
       reconciliationNote: state ? `Máy đang ${state}, chưa khớp lệnh` : "Chưa đọc được trạng thái máy",
@@ -85,6 +88,7 @@ export async function runCustomerCloudPower(input: {
   actor: CustomerActor;
   serviceId: string;
   action: CloudOpsPowerAction;
+  idempotencyKey?: string | null;
 }) {
   const service = await getCustomerCloudService(input.actor, input.serviceId);
   if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
@@ -97,11 +101,13 @@ export async function runCustomerCloudPower(input: {
     return { ok: false as const, status: 409, error: "Máy chưa sẵn sàng" };
   }
 
-  const open = await findOpenCloudOperation({ cloudServiceId: service.id, types: POWER_TYPES });
+  const open = await findOpenCloudOperation({ cloudServiceId: service.id });
   if (open?.status === "UNKNOWN") {
-    const reconciled = await reconcileCustomerCloudPower({ actor: input.actor, serviceId: service.id });
-    if (reconciled?.status === "SUCCEEDED") {
-      return { ok: true as const, status: 200, state: desiredState(input.action), action: input.action };
+    if (POWER_TYPES.includes(open.type)) {
+      const reconciled = await reconcileCustomerCloudPower({ actor: input.actor, serviceId: service.id });
+      if (reconciled?.status === "SUCCEEDED") {
+        return { ok: true as const, status: 200, state: desiredState(input.action), action: input.action };
+      }
     }
     return {
       ok: false as const,
@@ -110,7 +116,13 @@ export async function runCustomerCloudPower(input: {
     };
   }
   if (open && (open.status === "RUNNING" || open.status === "PENDING")) {
-    return { ok: false as const, status: 409, error: "Máy đang có lệnh điều khiển chưa xong." };
+    if (POWER_TYPES.includes(open.type)) {
+      const reconciled = await reconcileCustomerCloudPower({ actor: input.actor, serviceId: service.id });
+      if (reconciled?.status === "SUCCEEDED") {
+        return { ok: true as const, status: 200, state: desiredState(input.action), action: input.action };
+      }
+    }
+    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
   }
 
   const credentials = await resolveOvhCredentials();
@@ -118,9 +130,38 @@ export async function runCustomerCloudPower(input: {
     return { ok: false as const, status: 503, error: "Chưa kết nối được máy" };
   }
 
-  const operation = await beginCloudOperation({
+  let currentState: string | null = null;
+  try {
+    currentState = await readState(serviceName);
+  } catch {
+    return { ok: false as const, status: 502, error: "Chưa đọc được trạng thái máy" };
+  }
+  if (!currentState) {
+    return { ok: false as const, status: 409, error: "Chưa đọc được trạng thái máy" };
+  }
+  if (["stopping", "rebooting", "installing", "backuping"].includes(currentState)) {
+    return { ok: false as const, status: 409, error: "Máy đang xử lý. Chờ trạng thái ổn định rồi thử lại." };
+  }
+  if (input.action === "start" && currentState === "running") {
+    return { ok: true as const, status: 200, state: currentState, action: input.action };
+  }
+  if (input.action === "stop" && currentState === "stopped") {
+    return { ok: true as const, status: 200, state: currentState, action: input.action };
+  }
+  if (input.action === "start" && currentState !== "stopped") {
+    return { ok: false as const, status: 409, error: "Chỉ bật được máy đang dừng." };
+  }
+  if ((input.action === "stop" || input.action === "reboot") && currentState !== "running") {
+    return { ok: false as const, status: 409, error: "Chỉ tắt hoặc khởi động lại máy đang chạy." };
+  }
+
+  const claimed = await beginLockedCloudOperation({
     type: operationType(input.action),
-    idempotencyKey: `cloudops-power:${service.id}:${input.action}:${Date.now()}`,
+    idempotencyKey: cloudOpsIdempotencyKey(
+      `cloudops-power:${service.id}:${input.action}`,
+      `${Date.now()}`,
+      input.idempotencyKey,
+    ),
     actorId: input.actor.id,
     actorSource: "CUSTOMER",
     cloudServiceId: service.id,
@@ -129,6 +170,23 @@ export async function runCustomerCloudPower(input: {
     orderItemId: service.orderItemId,
     providerResourceId: serviceName,
   });
+  if (claimed.blocked || !claimed.operation) {
+    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
+  }
+  const operation = claimed.operation;
+  if (claimed.replay) {
+    if (operation.status === "SUCCEEDED") {
+      return { ok: true as const, status: 200, state: desiredState(input.action), action: input.action };
+    }
+    return {
+      ok: false as const,
+      status: 409,
+      error:
+        operation.status === "UNKNOWN"
+          ? "Lệnh trước chưa xác định kết quả. Hệ thống đang đối soát, chưa gửi lại."
+          : "Máy đang có thao tác chưa xong.",
+    };
+  }
 
   try {
     await ovhPowerCall(credentials, `/vps/${serviceName}/${input.action}`);
@@ -140,7 +198,10 @@ export async function runCustomerCloudPower(input: {
         data: { providerState: state, lastSyncedAt: new Date() },
       });
     }
-    await finishCloudOperation(operation.id, { status: "SUCCEEDED", reconciliationNote: state });
+    if (state === desiredState(input.action)) {
+      await finishCloudOperation(operation.id, { status: "SUCCEEDED", reconciliationNote: state });
+      return { ok: true as const, status: 200, state, action: input.action };
+    }
     return {
       ok: true as const,
       status: 200,

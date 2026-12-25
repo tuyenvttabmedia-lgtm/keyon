@@ -249,6 +249,25 @@ export async function loadCloudOpsServices(query: CloudOpsAdminQuery) {
   return { total, rows };
 }
 
+export async function loadCloudOpsResourceFindings() {
+  const [unlinked, missing, stale, duplicates] = await Promise.all([
+    prisma.cloudService.count({ where: { resources: { none: {} } } }),
+    prisma.cloudResource.count({ where: { status: "MISSING" } }),
+    prisma.cloudResource.count({
+      where: {
+        OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: new Date(Date.now() - STALE_SYNC_MS) } }],
+      },
+    }),
+    prisma.$queryRaw<Array<{ providerResourceId: string; total: bigint }>>`
+      SELECT "providerResourceId", COUNT(*)::bigint AS total
+      FROM "CloudResource"
+      GROUP BY "providerResourceId"
+      HAVING COUNT(*) > 1
+    `,
+  ]);
+  return { unlinked, missing, stale, duplicates: duplicates.length };
+}
+
 export async function loadCloudOpsResources(query: CloudOpsAdminQuery) {
   const where: Prisma.CloudResourceWhereInput = {
     ...(query.q
@@ -534,12 +553,19 @@ export async function loadCloudOpsResourceDetail(id: string) {
           id: true,
           customerEmail: true,
           sku: true,
+          planCode: true,
           status: true,
           startsAt: true,
           expiresAt: true,
           osImage: true,
           datacenter: true,
           order: { select: { id: true, code: true } },
+          orderItem: { select: { variant: { select: { name: true, planSpecs: true } } } },
+          operations: {
+            orderBy: { createdAt: "desc" },
+            take: 20,
+            include: { actor: { select: { email: true } } },
+          },
         },
       },
     },

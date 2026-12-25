@@ -57,7 +57,9 @@ export default async function CloudOpsOperationDetailPage({ params }: { params: 
           </p>
         ) : null}
       </section>
-      {canOperate && operation.status === "UNKNOWN" ? <CloudOpsReconcileButton operationId={operation.id} /> : null}
+      {canOperate && (operation.status === "UNKNOWN" || operation.status === "RUNNING") ? (
+        <CloudOpsReconcileButton operationId={operation.id} />
+      ) : null}
       {operation.status === "FAILED" && operation.retryEligible && operation.type === "PROVISION" ? (
         <p className={BODY_CLASS}>Cấp phát lỗi và đã xác định an toàn để xử lý lại từ danh sách đơn chờ.</p>
       ) : null}

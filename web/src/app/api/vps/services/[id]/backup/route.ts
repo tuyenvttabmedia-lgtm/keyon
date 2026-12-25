@@ -32,6 +32,7 @@ export async function POST(
     serviceId: id,
     restorePoint: parsed.data.restorePoint,
     confirm: parsed.data.confirm === true,
+    idempotencyKey: req.headers.get("idempotency-key"),
   });
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });
