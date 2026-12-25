@@ -10,6 +10,7 @@ import {
 import type { CustomerActor } from "@/server/org/customer-order-access";
 import { prisma } from "@/lib/db";
 import { cloudOpsFamilyAllowsVpsWorkflow } from "@/server/cloudops/family";
+import { cloudOpsLifecycleBlockReason } from "@/server/cloudops/gates";
 
 async function prismaResourceState(resourceId: string | undefined, state: string) {
   if (!resourceId) return;
@@ -171,6 +172,10 @@ export async function openCustomerCloudConsole(actor: CustomerActor, serviceId: 
   if (state !== "running") {
     return { ok: false as const, status: 409, error: "Chỉ mở console khi máy đang chạy." };
   }
+  const lifecycleBlock = cloudOpsLifecycleBlockReason();
+  if (lifecycleBlock) {
+    return { ok: false as const, status: 409, error: lifecycleBlock };
+  }
   const claimed = await beginLockedCloudOperation({
     type: "CONSOLE",
     idempotencyKey: `cloudops-console:${serviceId}:${Date.now()}`,
@@ -231,6 +236,10 @@ export async function runCustomerCloudSnapshot(input: {
   }
   if (!input.confirm) {
     return { ok: false as const, status: 400, error: "Xác nhận thao tác trước khi tiếp tục." };
+  }
+  const lifecycleBlock = cloudOpsLifecycleBlockReason();
+  if (lifecycleBlock) {
+    return { ok: false as const, status: 409, error: lifecycleBlock };
   }
   const blocked = await blockIfUncertain(owned.service.id);
   if (blocked) return blocked;
@@ -363,6 +372,10 @@ export async function restoreCustomerCloudBackup(input: {
   }
   if (!input.confirm) {
     return { ok: false as const, status: 400, error: "Xác nhận thao tác trước khi tiếp tục." };
+  }
+  const lifecycleBlock = cloudOpsLifecycleBlockReason();
+  if (lifecycleBlock) {
+    return { ok: false as const, status: 409, error: lifecycleBlock };
   }
   const blocked = await blockIfUncertain(owned.service.id);
   if (blocked) return blocked;

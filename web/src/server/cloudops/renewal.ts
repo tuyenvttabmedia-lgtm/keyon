@@ -10,7 +10,13 @@ import { refreshOrderCompletion } from "@/server/fulfillment/engine";
 import { encryptPayload } from "@/lib/crypto";
 import { enqueueEmail } from "@/server/queue";
 import { getCustomerCloudService } from "@/server/cloudops/access";
-import { cloudOpsGraceHours, cloudOpsGraceMs } from "@/server/cloudops/gates";
+import {
+  cloudOpsGraceHours,
+  cloudOpsGraceMs,
+  cloudOpsLifecycleBlockReason,
+  cloudOpsRenewalBlockReason,
+} from "@/server/cloudops/gates";
+import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import {
   beginCloudOperation,
@@ -62,7 +68,6 @@ function note(text: string) {
 }
 
 const OPEN_RENEWAL = ["PENDING_PAYMENT", "PAID", "RENEWING", "UNKNOWN"] as const;
-const PAID_ORDER = ["PAID", "FULFILLING", "COMPLETED"] as const;
 const STALE_CLAIM_MS = 120_000;
 
 export function cloudRenewalPaymentValid(order: {
@@ -70,12 +75,7 @@ export function cloudRenewalPaymentValid(order: {
   paidAt: Date | null;
   payments?: { status: string }[];
 }) {
-  if (!PAID_ORDER.includes(order.status as (typeof PAID_ORDER)[number])) return false;
-  if (!order.paidAt) return false;
-  if (order.payments && order.payments.length > 0) {
-    return order.payments.some((row) => row.status === "SUCCEEDED");
-  }
-  return true;
+  return cloudOpsPaymentVerified(order);
 }
 
 function renewOperationKey(renewalId: string) {
@@ -194,16 +194,21 @@ async function finishRenewal(renewalId: string, renewedUntil: Date) {
   const resource = renewal.cloudService.resources[0];
   const serviceName = resource?.providerResourceId ?? "";
   if (resource && /^[A-Za-z0-9._-]+$/.test(serviceName) && resource.providerState === "stopped") {
-    const credentials = await resolveOvhCredentials();
-    if (credentials) {
-      try {
-        await ovhPowerCall(credentials, `/vps/${serviceName}/start`);
-        await prisma.cloudResource.update({
-          where: { id: resource.id },
-          data: { providerState: "running", lastSyncedAt: new Date() },
-        });
-      } catch (error) {
-        log.warn({ err: error instanceof Error ? error.message : "start failed" }, "cloudops renew start failed");
+    const lifecycleBlock = cloudOpsLifecycleBlockReason();
+    if (lifecycleBlock) {
+      log.info({ serviceId: renewal.cloudServiceId }, "cloudops renew start skipped because lifecycle gate is off");
+    } else {
+      const credentials = await resolveOvhCredentials();
+      if (credentials) {
+        try {
+          await ovhPowerCall(credentials, `/vps/${serviceName}/start`);
+          await prisma.cloudResource.update({
+            where: { id: resource.id },
+            data: { providerState: "running", lastSyncedAt: new Date() },
+          });
+        } catch (error) {
+          log.warn({ err: error instanceof Error ? error.message : "start failed" }, "cloudops renew start failed");
+        }
       }
     }
   }
@@ -420,6 +425,7 @@ export async function renewPaidCloudService(renewalId: string) {
     await reconcileCloudRenewal(renewal.id);
     return;
   }
+  if (cloudOpsRenewalBlockReason()) return;
   if (renewal.status === "RENEWING" && Date.now() - renewal.updatedAt.getTime() < STALE_CLAIM_MS) return;
   if (renewal.status === "FAILED" && Date.now() - renewal.updatedAt.getTime() < RETRY_FAILED_MS) return;
 
@@ -570,6 +576,10 @@ export async function retryFailedCloudRenewal(renewalId: string) {
   if (renewal.status !== "FAILED" && renewal.status !== "PAID") {
     throw new AppError("Chỉ gửi lại lần gia hạn đã lỗi hoặc đã thanh toán.", 409, "RENEWAL_NOT_RETRYABLE");
   }
+  const blocked = cloudOpsRenewalBlockReason();
+  if (blocked) {
+    throw new AppError(blocked, 409, "RENEWAL_LIVE_OFF");
+  }
   await renewPaidCloudService(renewal.id);
   return prisma.cloudRenewal.findUniqueOrThrow({ where: { id: renewal.id } });
 }
@@ -624,6 +634,7 @@ export async function expireOverdueCloudServices() {
     const serviceName = resource?.providerResourceId ?? "";
     if (!credentials || !resource || !/^[A-Za-z0-9._-]+$/.test(serviceName)) continue;
     if (resource.providerState === "stopped") continue;
+    if (cloudOpsLifecycleBlockReason()) continue;
     const operation = await beginCloudOperation({
       type: "EXPIRE_STOP",
       idempotencyKey: expireStopKey(service.id, service.expiresAt),
@@ -813,7 +824,7 @@ export async function sendCloudRenewalReminders() {
       kind: "EXPIRED",
       expiresAt: service.expiresAt,
       subject: `[KEYON] Máy VPS đã hết hạn ngày ${until}`,
-      text: `Máy VPS của bạn đã hết hạn ngày ${until} và đã được dừng. Thanh toán gia hạn để khôi phục dịch vụ.`,
+      text: `Máy VPS của bạn đã hết hạn ngày ${until}. KEYON đã ghi nhận hết hạn. Thanh toán gia hạn để dùng tiếp.`,
     });
     if (ok) sent += 1;
   }
@@ -845,7 +856,7 @@ export async function reconcileCloudExpiry() {
 
 export function startCloudOpsRenewalSweeper() {
   const everyMs = Number(process.env.CLOUDOPS_RENEWAL_MS ?? 30_000);
-  if (!Number.isFinite(everyMs) || everyMs <= 0) return;
+  if (!Number.isFinite(everyMs) || everyMs <= 0) return () => {};
   const tick = () => {
     void runPaidCloudRenewals()
       .then(() => expireOverdueCloudServices())
@@ -856,4 +867,5 @@ export function startCloudOpsRenewalSweeper() {
   tick();
   const timer = setInterval(tick, everyMs);
   timer.unref?.();
+  return () => clearInterval(timer);
 }

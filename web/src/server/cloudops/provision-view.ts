@@ -1,3 +1,17 @@
+export function cloudCustomerResourceVerified(resource?: {
+  status?: string | null;
+  providerState?: string | null;
+  ipv4?: string | null;
+} | null) {
+  const ipv4 = resource?.ipv4?.trim() ?? "";
+  return Boolean(
+    resource &&
+      resource.status === "SYNCED" &&
+      resource.providerState === "running" &&
+      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(ipv4),
+  );
+}
+
 export function cloudCustomerProvisionLabel(input: {
   orderStatus: string;
   paid: boolean;
@@ -6,6 +20,7 @@ export function cloudCustomerProvisionLabel(input: {
   attemptStatus?: string | null;
   hasService?: boolean;
   hasDelivery?: boolean;
+  resourceReady?: boolean;
 }) {
   if (input.renewal) {
     if (input.hasDelivery) return "Máy đã được gia hạn";
@@ -13,7 +28,7 @@ export function cloudCustomerProvisionLabel(input: {
     return "Đơn gia hạn đang được xử lý";
   }
   if (!input.paid) return "Chờ thanh toán";
-  if (input.hasDelivery && input.hasService) return "Đã sẵn sàng";
+  if (input.resourceReady && input.hasDelivery) return "Đã sẵn sàng";
   if (input.attemptStatus === "FAILED") {
     return "Cần xử lý. Cấp phát chưa thành công, thông tin truy cập chưa được giao.";
   }
@@ -25,8 +40,11 @@ export function cloudCustomerProvisionLabel(input: {
   if (input.attemptStatus === "QUEUED" || input.jobStatus === "WAITING_HUMAN") {
     return "Thanh toán thành công. Đơn đang chờ cấp phát";
   }
-  if (input.attemptStatus === "SUCCEEDED" || input.hasService) {
-    return "Đã sẵn sàng. Thông tin truy cập sẽ hiện sau khi KEYON bàn giao.";
+  if (input.hasService && !input.resourceReady) {
+    return "Máy đã được ghi nhận. KEYON đang xác minh trước khi giao thông tin truy cập.";
+  }
+  if (input.attemptStatus === "SUCCEEDED" || input.resourceReady) {
+    return "Máy đã sẵn sàng để bàn giao. Thông tin truy cập sẽ hiện sau khi KEYON giao.";
   }
   return "Thanh toán thành công. Đơn đang chờ cấp phát";
 }

@@ -397,7 +397,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
   return (
     <div
-      className="bg-white pb-20 md:pb-0"
+      className="bg-white pb-28 lg:pb-0"
       data-pdp-template="cloud"
       data-pdp-mode={data.pdpMode}
       data-pdp-cta={cta.primaryKind}
@@ -593,7 +593,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                         >
                           {regionLabel}
                         </button>
-                        <p className={`mt-1 ${CARD_META_CLASS}`}>Máy được đặt tại datacenter đang mở bán cho gói này.</p>
+                        <p className={`mt-1 scroll-mb-28 ${CARD_META_CLASS}`}>Máy được đặt tại datacenter đang mở bán cho gói này.</p>
                       </fieldset>
                     ) : null}
                     {pilot ? (
@@ -1101,7 +1101,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
       </section>
 
       <div
-        className={`fixed inset-x-0 bottom-0 md:hidden ${Z_BANNER} border-t border-border bg-white/95 ${ELEVATION_STICKY_UP} pb-[max(0.75rem,env(safe-area-inset-bottom))]`}
+        className={`fixed inset-x-0 bottom-0 lg:hidden ${Z_BANNER} border-t border-border bg-white/95 ${ELEVATION_STICKY_UP} pb-[max(0.75rem,env(safe-area-inset-bottom))]`}
         data-pdp-sticky-cta={cta.stickyKind}
       >
         <div className="home-container flex items-center gap-3 py-2.5">

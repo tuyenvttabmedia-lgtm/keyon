@@ -68,5 +68,5 @@ export function cloudFamilyLifecycleLabel(input: {
 }
 
 export function cloudOpsFamilyAllowsVpsWorkflow(family: CloudProductFamily | string | null | undefined) {
-  return !family || family === "VPS";
+  return family === "VPS";
 }

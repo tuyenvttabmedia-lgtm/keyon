@@ -65,7 +65,7 @@ async function i2() {
   const hit = forbidden.filter((f) => schema.includes(f));
   // Also ensure no second inventory table migration creating quantity columns
   const migDir = join(process.cwd(), "prisma", "migrations");
-  let migHit: string[] = [];
+  const migHit: string[] = [];
   if (existsSync(migDir)) {
     for (const dir of readdirSync(migDir)) {
       const sql = join(migDir, dir, "migration.sql");

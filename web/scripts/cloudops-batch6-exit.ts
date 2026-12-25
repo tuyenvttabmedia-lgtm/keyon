@@ -39,6 +39,7 @@ async function main() {
   }
 
   process.env.CLOUDOPS_LIVE_PROVISION = "0";
+  process.env.CLOUDOPS_LIVE_LIFECYCLE = "1";
   process.env.CLOUDOPS_AUTO_PROVISION = "0";
   process.env.CLOUDOPS_REINSTALL = "0";
   assert(!cloudOpsReinstallEnabled(), "cờ cài lại không tắt mặc định");
@@ -350,7 +351,7 @@ async function main() {
     data: { startedAt: new Date(Date.now() - 6_000) },
   });
   const restoreReconcile = await reconcileAdminCloudOperation(restoreOp.id);
-  assert(restoreReconcile.status === "SUCCEEDED", "đối soát khôi phục không hoàn tất khi máy đang chạy");
+  assert(restoreReconcile.status !== "SUCCEEDED", "đối soát khôi phục báo xong chỉ vì máy đang chạy");
   timeoutNextRestore = true;
   const restoreTimeout = await restoreCustomerCloudBackup({
     actor: actorA,
@@ -380,7 +381,7 @@ async function main() {
     data: { startedAt: new Date(Date.now() - 6_000) },
   });
   const restoreTimeoutReconcile = await reconcileAdminCloudOperation(unknownRestore.id);
-  assert(restoreTimeoutReconcile.status === "SUCCEEDED", "đối soát timeout khôi phục không hoàn tất");
+  assert(restoreTimeoutReconcile.status !== "SUCCEEDED", "đối soát timeout khôi phục báo xong khi chưa có bằng chứng task");
   console.log("PASS backup restore cần xác nhận, khóa thao tác và không retry khi timeout");
 
   const reinstallOff = await requestCustomerCloudReinstall({

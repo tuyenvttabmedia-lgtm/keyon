@@ -22,7 +22,11 @@ import {
 } from "@/lib/cloudops-manual-delivery";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
-import { cloudCustomerMayRevealAccess, cloudCustomerProvisionLabel } from "@/server/cloudops/provision-view";
+import {
+  cloudCustomerMayRevealAccess,
+  cloudCustomerProvisionLabel,
+  cloudCustomerResourceVerified,
+} from "@/server/cloudops/provision-view";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { CloudRenewPanel } from "./renew-panel";
 import { CloudServicesPanel } from "./cloud-services-panel";
@@ -129,7 +133,7 @@ export default async function AssetsPage() {
       cloudCustomerMayRevealAccess({
         pilot: vpsSku,
         hasDelivery: true,
-        resourceReady: Boolean(cloud?.resources[0]),
+        resourceReady: cloudCustomerResourceVerified(cloud?.resources[0]),
       })
         ? presentCustomerDelivery(rawPayload)
         : vpsSku
@@ -195,11 +199,13 @@ export default async function AssetsPage() {
                 paid: cloudOpsPaymentVerified({
                   status: item.order.status,
                   paidAt: item.order.paidAt,
+                  payments: item.order.payments,
                 }),
                 jobStatus: item.fulfillmentJobs[0]?.status,
                 attemptStatus: item.cloudProvisionAttempt?.status,
                 hasService: Boolean(item.cloudService),
                 hasDelivery: false,
+                resourceReady: cloudCustomerResourceVerified(item.cloudService?.resources[0]),
               })}
             </p>
           ))}

@@ -100,45 +100,60 @@ export async function createCheckoutOrder(input: {
   }
 
   const totalVnd = variant.priceVnd * qty;
-  const code = await nextOrderCode();
-  const paymentReference = await allocatePaymentReference(code);
   const ttlMs = Number(process.env.PAYMENT_EXPIRE_MS ?? 15 * 60 * 1000);
   const expiresAt = new Date(Date.now() + ttlMs);
 
-  const order = await prisma.$transaction(async (tx) => {
-    const o = await tx.order.create({
-      data: {
-        code,
-        email: input.email,
-        userId: input.userId,
-        status: "PENDING_PAYMENT",
-        totalVnd,
-        items: {
-          create: {
-            variantId: variant.id,
-            quantity: qty,
-            unitPriceVnd: variant.priceVnd,
-            title: pilot
-              ? cloudOpsPilotOrderTitle(variant.product.name, variant.name, osImage)
-              : `${variant.product.name} — ${variant.name}`,
+  let code = "";
+  let paymentReference = "";
+  let order: Awaited<ReturnType<typeof prisma.order.create>> & { items: { id: string }[] } | null = null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    code = await nextOrderCode();
+    paymentReference = await allocatePaymentReference(code);
+    try {
+      order = await prisma.$transaction(async (tx) => {
+        const o = await tx.order.create({
+          data: {
+            code,
+            email: input.email,
+            userId: input.userId,
+            status: "PENDING_PAYMENT",
+            totalVnd,
+            items: {
+              create: {
+                variantId: variant.id,
+                quantity: qty,
+                unitPriceVnd: variant.priceVnd,
+                title: pilot
+                  ? cloudOpsPilotOrderTitle(variant.product.name, variant.name, osImage)
+                  : `${variant.product.name} — ${variant.name}`,
+              },
+            },
           },
-        },
-      },
-      include: { items: true },
-    });
-    await tx.payment.create({
-      data: {
-        orderId: o.id,
-        provider: await PaymentService.providerName(),
-        paymentReference,
-        amountVnd: totalVnd,
-        currency: "VND",
-        status: "AWAITING",
-        expiresAt,
-      },
-    });
-    return o;
-  });
+          include: { items: true },
+        });
+        await tx.payment.create({
+          data: {
+            orderId: o.id,
+            provider: await PaymentService.providerName(),
+            paymentReference,
+            amountVnd: totalVnd,
+            currency: "VND",
+            status: "AWAITING",
+            expiresAt,
+          },
+        });
+        return o;
+      });
+      break;
+    } catch (error) {
+      const duplicate =
+        typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
+      if (!duplicate || attempt === 4) throw error;
+    }
+  }
+  if (!order || !code || !paymentReference) {
+    throw new AppError("Không tạo được đơn hàng", 500, "ORDER_CODE");
+  }
 
   const payment = await prisma.payment.findFirstOrThrow({
     where: { paymentReference },

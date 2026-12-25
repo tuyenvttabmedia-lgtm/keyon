@@ -107,6 +107,7 @@ async function main() {
       paid: true,
       hasService: true,
       hasDelivery: true,
+      resourceReady: true,
     }) === "Đã sẵn sàng",
     "nhãn sẵn sàng",
   );

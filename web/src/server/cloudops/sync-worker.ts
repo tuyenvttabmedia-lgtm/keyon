@@ -31,4 +31,5 @@ export function startCloudOpsSyncSweeper() {
 
   const timer = setInterval(tick, everyMs);
   timer.unref?.();
+  return () => clearInterval(timer);
 }

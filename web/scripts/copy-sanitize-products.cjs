@@ -6,9 +6,11 @@
  *   node scripts/copy-sanitize-products.cjs            # dry-run
  *   node scripts/copy-sanitize-products.cjs --write    # apply + JSON backup next to cwd
  */
+/* eslint-disable @typescript-eslint/no-require-imports */
 const { PrismaClient } = require("@prisma/client");
 const fs = require("fs");
 const path = require("path");
+
 
 const WRITE = process.argv.includes("--write");
 const prisma = new PrismaClient();

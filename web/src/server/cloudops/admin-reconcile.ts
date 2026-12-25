@@ -35,6 +35,57 @@ async function readMachineState(serviceName: string) {
   return typeof detail?.state === "string" ? detail.state : null;
 }
 
+function restoreTaskMatches(type: CloudOperationType, fn: string) {
+  const value = fn.toLowerCase();
+  if (type === "SNAPSHOT_REVERT") return value.includes("revert");
+  return value.includes("restore");
+}
+
+function taskTime(task: Record<string, unknown> | null) {
+  const raw = asString(task?.date) || asString(task?.todoDate) || asString(task?.lastUpdate);
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+async function readRestoreTaskEvidence(
+  credentials: NonNullable<Awaited<ReturnType<typeof resolveOvhCredentials>>>,
+  serviceName: string,
+  type: CloudOperationType,
+  startedAt: Date | null,
+) {
+  try {
+    const listed = await ovhRecoveryCall(credentials, "GET", `/vps/${serviceName}/tasks`);
+    const ids = Array.isArray(listed)
+      ? listed.map((item) => (typeof item === "number" ? String(item) : asString(item))).filter((id) => /^[0-9]+$/.test(id))
+      : [];
+    if (ids.length === 0) {
+      return { done: false, inProgress: false, note: "Chưa thấy task khôi phục trên OVHcloud. Không gửi lại lệnh." };
+    }
+    let inProgress = false;
+    for (const id of ids.slice(-8)) {
+      const task = asRecord(await ovhRecoveryCall(credentials, "GET", `/vps/${serviceName}/tasks/${id}`));
+      const fn = asString(task?.function) || asString(task?.type);
+      const state = asString(task?.state).toLowerCase();
+      if (!restoreTaskMatches(type, fn)) continue;
+      const taskAt = taskTime(task);
+      if (!taskAt || (startedAt && taskAt.getTime() + 1000 < startedAt.getTime())) continue;
+      if (state === "done" || state === "success") {
+        return { done: true, inProgress: false, note: `Đối soát thấy task ${fn} đã ${state}` };
+      }
+      if (["todo", "doing", "init", "pending", "running"].includes(state)) {
+        inProgress = true;
+      }
+    }
+    if (inProgress) {
+      return { done: false, inProgress: true, note: "Task khôi phục vẫn đang chạy. Không gửi lại lệnh." };
+    }
+    return { done: false, inProgress: false, note: "Chưa thấy task khôi phục thành công. Không gửi lại lệnh." };
+  } catch {
+    return null;
+  }
+}
+
 async function readSnapshot(serviceName: string) {
   const credentials = await resolveOvhCredentials();
   if (!credentials) return { readable: false, present: false };
@@ -209,22 +260,32 @@ export async function reconcileAdminCloudOperation(operationId: string) {
       });
     }
     try {
+      const credentials = await resolveOvhCredentials();
       const state = await readMachineState(serviceName);
-      const ageMs = Date.now() - (operation.startedAt ?? operation.createdAt).getTime();
-      if (state === "running" && ageMs >= 5_000) {
+      const evidence = credentials
+        ? await readRestoreTaskEvidence(credentials, serviceName, operation.type, operation.startedAt)
+        : null;
+      if (evidence?.done) {
         return finishCloudOperation(operation.id, {
           status: "SUCCEEDED",
-          reconciliationNote: "Máy đang chạy sau lệnh khôi phục. Không gửi lại lệnh.",
+          reconciliationNote: evidence.note,
         });
       }
+      const note = evidence?.note
+        ? evidence.note
+        : state
+          ? `Máy đang ${state}. Chưa có bằng chứng task khôi phục thành công. Không gửi lại lệnh.`
+          : "Chưa đọc được trạng thái máy sau lệnh khôi phục. Không gửi lại lệnh.";
       if (operation.status === "RUNNING") {
-        return operation;
+        await prisma.cloudOperation.update({
+          where: { id: operation.id },
+          data: { reconciliationNote: note.slice(0, 240) },
+        });
+        return prisma.cloudOperation.findUniqueOrThrow({ where: { id: operation.id } });
       }
       return finishCloudOperation(operation.id, {
         status: "UNKNOWN",
-        reconciliationNote: state
-          ? `Máy đang ${state}. Chưa gửi lại lệnh khôi phục.`
-          : "Chưa đọc được trạng thái máy sau lệnh khôi phục.",
+        reconciliationNote: note,
       });
     } catch {
       return finishCloudOperation(operation.id, {

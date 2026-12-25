@@ -67,6 +67,8 @@ async function main() {
 
   process.env.CLOUDOPS_GRACE_HOURS = "0";
   process.env.OVH_APPLICATION_KEY = process.env.OVH_APPLICATION_KEY || "batch4-ak";
+  process.env.CLOUDOPS_LIVE_RENEWAL = "1";
+  process.env.CLOUDOPS_LIVE_LIFECYCLE = "1";
   process.env.OVH_APPLICATION_SECRET = process.env.OVH_APPLICATION_SECRET || "batch4-as";
   process.env.OVH_CONSUMER_KEY = process.env.OVH_CONSUMER_KEY || "batch4-ck";
 

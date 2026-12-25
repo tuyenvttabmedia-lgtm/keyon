@@ -23,7 +23,7 @@ const RENEW_POST =
 const RENEW_PUT = /^\/vps\/[A-Za-z0-9._-]+\/serviceInfos$/;
 
 const RECOVERY_GET =
-  /^\/vps\/[A-Za-z0-9._-]+\/(?:snapshot|automatedBackup|automatedBackup\/restorePoints\?state=available)$/;
+  /^\/vps\/[A-Za-z0-9._-]+\/(?:snapshot|automatedBackup|automatedBackup\/restorePoints\?state=available|tasks|tasks\/[0-9]+)$/;
 
 const RECOVERY_POST =
   /^\/vps\/[A-Za-z0-9._-]+\/(?:getConsoleUrl|createSnapshot|snapshot\/revert|automatedBackup\/restore)$/;

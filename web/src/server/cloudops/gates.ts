@@ -1,18 +1,32 @@
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 
+function envFlagOn(name: string) {
+  return (process.env[name] ?? "0").trim() === "1";
+}
+
 /** Auto-provision stays off unless Owner sets CLOUDOPS_AUTO_PROVISION=1. */
 export function cloudOpsAutoProvisionEnabled() {
-  return (process.env.CLOUDOPS_AUTO_PROVISION ?? "0").trim() === "1";
+  return envFlagOn("CLOUDOPS_AUTO_PROVISION");
 }
 
 /** Live provider checkout stays off unless Owner sets CLOUDOPS_LIVE_PROVISION=1. */
 export function cloudOpsLiveProvisionEnabled() {
-  return (process.env.CLOUDOPS_LIVE_PROVISION ?? "0").trim() === "1";
+  return envFlagOn("CLOUDOPS_LIVE_PROVISION");
+}
+
+/** Live renewal stays off unless Owner sets CLOUDOPS_LIVE_RENEWAL=1. Independent of provision. */
+export function cloudOpsLiveRenewalEnabled() {
+  return envFlagOn("CLOUDOPS_LIVE_RENEWAL");
+}
+
+/** Live lifecycle actions stay off unless Owner sets CLOUDOPS_LIVE_LIFECYCLE=1. Independent of provision and renewal. */
+export function cloudOpsLiveLifecycleEnabled() {
+  return envFlagOn("CLOUDOPS_LIVE_LIFECYCLE");
 }
 
 /** Reinstall stays off unless Owner sets CLOUDOPS_REINSTALL=1. */
 export function cloudOpsReinstallEnabled() {
-  return (process.env.CLOUDOPS_REINSTALL ?? "0").trim() === "1";
+  return envFlagOn("CLOUDOPS_REINSTALL");
 }
 
 export function cloudOpsLiveSkuAllowed(sku: string) {
@@ -35,6 +49,20 @@ export function cloudOpsProvisionBlockReason(sku: string) {
   }
   if (!cloudOpsLiveSkuAllowed(sku)) {
     return "SKU này chưa nằm trong danh sách cấp phát live";
+  }
+  return null;
+}
+
+export function cloudOpsRenewalBlockReason() {
+  if (!cloudOpsLiveRenewalEnabled()) {
+    return "Gia hạn live đang tắt";
+  }
+  return null;
+}
+
+export function cloudOpsLifecycleBlockReason() {
+  if (!cloudOpsLiveLifecycleEnabled()) {
+    return "Thao tác vòng đời máy đang tắt";
   }
   return null;
 }

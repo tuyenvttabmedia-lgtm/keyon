@@ -105,7 +105,7 @@ export async function runPaidCloudAutoProvisions() {
 
 export function startCloudOpsAutoProvisionSweeper() {
   const everyMs = Number(process.env.CLOUDOPS_AUTO_PROVISION_MS ?? 30_000);
-  if (!Number.isFinite(everyMs) || everyMs <= 0) return;
+  if (!Number.isFinite(everyMs) || everyMs <= 0) return () => {};
 
   const tick = () => {
     void enqueueCloudOpsSweep().catch((err) => log.warn({ err }, "cloudops queue enqueue failed"));
@@ -122,4 +122,5 @@ export function startCloudOpsAutoProvisionSweeper() {
   tick();
   const timer = setInterval(tick, everyMs);
   timer.unref?.();
+  return () => clearInterval(timer);
 }

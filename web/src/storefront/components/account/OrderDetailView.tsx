@@ -60,6 +60,7 @@ export type OrderDetailLine = {
   licensePlain: string | null;
   secretLabel?: string;
   statusNote?: string;
+  warrantyBadge?: string | null;
 };
 
 export type OrderDetailViewProps = {
@@ -219,11 +220,13 @@ export function OrderDetailView({
                           </ul>
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             <span className={CHIP}>x{line.quantity}</span>
-                            <span
-                              className={`rounded-full bg-accent-soft px-2.5 py-0.5 ${BADGE_CLASS} text-accent`}
-                            >
-                              {cms.warrantyBadge}
-                            </span>
+                            {line.warrantyBadge ? (
+                              <span
+                                className={`rounded-full bg-accent-soft px-2.5 py-0.5 ${BADGE_CLASS} text-accent`}
+                              >
+                                {line.warrantyBadge}
+                              </span>
+                            ) : null}
                           </div>
                         </div>
                         <p className={`shrink-0 ${INLINE_PRICE_CLASS}`}>

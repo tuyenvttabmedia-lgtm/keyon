@@ -8,6 +8,7 @@ import {
 } from "@/server/cloudops/operations";
 import { beginLockedCloudOperation, cloudOpsIdempotencyKey } from "@/server/cloudops/resource-lock";
 import { cloudOpsFamilyAllowsVpsWorkflow } from "@/server/cloudops/family";
+import { cloudOpsLifecycleBlockReason } from "@/server/cloudops/gates";
 import type { CustomerActor } from "@/server/org/customer-order-access";
 import type { CloudOperationType } from "@prisma/client";
 
@@ -157,6 +158,10 @@ export async function runCustomerCloudPower(input: {
   }
   if ((input.action === "stop" || input.action === "reboot") && currentState !== "running") {
     return { ok: false as const, status: 409, error: "Chỉ tắt hoặc khởi động lại máy đang chạy." };
+  }
+  const lifecycleBlock = cloudOpsLifecycleBlockReason();
+  if (lifecycleBlock) {
+    return { ok: false as const, status: 409, error: lifecycleBlock };
   }
 
   const claimed = await beginLockedCloudOperation({

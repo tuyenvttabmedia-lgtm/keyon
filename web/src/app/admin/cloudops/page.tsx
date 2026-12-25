@@ -7,7 +7,13 @@ import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
 import { cloudFamilyLabel, cloudFamilyLifecycleLabel, cloudResourceKindLabel } from "@/server/cloudops/family";
 import { cloudCapabilityStatusLabel } from "@/server/cloudops/capabilities";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
-import { cloudOpsAutoProvisionEnabled, cloudOpsLiveProvisionEnabled } from "@/server/cloudops/gates";
+import {
+  cloudOpsAutoProvisionEnabled,
+  cloudOpsLiveLifecycleEnabled,
+  cloudOpsLiveProvisionEnabled,
+  cloudOpsLiveRenewalEnabled,
+  cloudOpsReinstallEnabled,
+} from "@/server/cloudops/gates";
 import {
   cloudOpsAdminHref,
   loadCloudOpsAlerts,
@@ -111,14 +117,14 @@ async function Overview({ canSeeCost }: { canSeeCost: boolean }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <AdminStatCard
             label="Giá vốn đã ghi"
-            value={data.hasMoney ? moneyVnd(data.costVnd) : "Chưa có"}
+            value={data.marginComplete ? moneyVnd(data.costVnd) : "Chưa đủ dữ liệu chi phí"}
             href={cloudOpsAdminHref("pricing")}
           />
           <AdminStatCard
             label="Lợi nhuận tạm tính"
-            value={data.hasMoney ? moneyVnd(data.profitVnd) : "Chưa có"}
+            value={data.marginComplete && data.profitVnd != null ? moneyVnd(data.profitVnd) : "Chưa đủ dữ liệu chi phí"}
             href={cloudOpsAdminHref("pricing")}
-            hint="Chưa gồm phí Backup Standard"
+            hint={data.marginComplete ? "Đã gồm giá vốn và phí Backup Standard đã xác minh" : "Chỉ hiện khi giá vốn, phí backup và tỷ giá đã đủ"}
           />
         </div>
       ) : (
@@ -126,7 +132,10 @@ async function Overview({ canSeeCost }: { canSeeCost: boolean }) {
       )}
       <p className={BODY_CLASS}>
         Cấp phát live: {cloudOpsLiveProvisionEnabled() ? "đang bật" : "đang tắt"}. Cấp phát tự động:{" "}
-        {cloudOpsAutoProvisionEnabled() ? "đang bật" : "đang tắt"}. Thời gian gia hạn thêm sau hạn: {data.graceHours} giờ.
+        {cloudOpsAutoProvisionEnabled() ? "đang bật" : "đang tắt"}. Gia hạn live:{" "}
+        {cloudOpsLiveRenewalEnabled() ? "đang bật" : "đang tắt"}. Vòng đời máy:{" "}
+        {cloudOpsLiveLifecycleEnabled() ? "đang bật" : "đang tắt"}. Cài lại máy:{" "}
+        {cloudOpsReinstallEnabled() ? "đang bật" : "đang tắt"}. Thời gian gia hạn thêm sau hạn: {data.graceHours} giờ.
       </p>
       <p className={CARD_META_CLASS}>
         Đồng bộ gần nhất: {formatWhen(data.account?.lastSyncAt)}.

@@ -122,6 +122,19 @@ export async function enqueueFulfillmentOrder(orderId: string) {
   );
 }
 
+export async function closeQueueResources() {
+  const queues = [paymentQueue, fulfillmentQueue, emailQueue, cloudOpsQueue];
+  paymentQueue = null;
+  fulfillmentQueue = null;
+  emailQueue = null;
+  cloudOpsQueue = null;
+  await Promise.all(queues.map((queue) => queue?.close()));
+  if (connection) {
+    await connection.quit();
+    connection = null;
+  }
+}
+
 export async function enqueueEmail(data: EmailJobData) {
   await getEmailQueue().add("send", data, {
     removeOnComplete: 1000,

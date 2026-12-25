@@ -99,6 +99,8 @@ export async function loadCloudOpsOverview() {
     money,
     account,
     fx,
+    snapshots,
+    backupFees,
   ] = await Promise.all([
     prisma.cloudService.count(),
     prisma.fulfillmentJob.count({
@@ -121,7 +123,9 @@ export async function loadCloudOpsOverview() {
     prisma.cloudService.count({
       where: { status: "ACTIVE", expiresAt: { lte: expiringBefore, gte: new Date(now) } },
     }),
-    prisma.cloudService.aggregate({ _sum: { salePriceVnd: true, costVnd: true }, _count: true }),
+    prisma.cloudService.findMany({
+      select: { id: true, sku: true, salePriceVnd: true, costVnd: true },
+    }),
     prisma.cloudProviderAccount.findFirst({
       where: { id: "cloudops-ovh-we" },
       select: {
@@ -133,11 +137,37 @@ export async function loadCloudOpsOverview() {
       },
     }),
     readLatestCloudFx(),
+    prisma.cloudCostSnapshot.findMany({
+      orderBy: { createdAt: "desc" },
+      select: { cloudServiceId: true, sku: true, marginComplete: true, estimatedCostVnd: true, backupFeeStatus: true },
+    }),
+    prisma.cloudBackupFee.findMany({ select: { sku: true, status: true, amountCents: true } }),
   ]);
 
-  const sale = money._sum.salePriceVnd ?? 0;
-  const cost = money._sum.costVnd ?? 0;
-  const hasMoney = money._count > 0;
+  const sale = money.reduce((sum, row) => sum + row.salePriceVnd, 0);
+  const cost = money.reduce((sum, row) => sum + row.costVnd, 0);
+  const hasMoney = money.length > 0;
+  const latestByService = new Map<string, (typeof snapshots)[number]>();
+  for (const snapshot of snapshots) {
+    if (snapshot.cloudServiceId && !latestByService.has(snapshot.cloudServiceId)) {
+      latestByService.set(snapshot.cloudServiceId, snapshot);
+    }
+  }
+  const backupBySku = new Map(backupFees.map((row) => [row.sku, row]));
+  const marginComplete =
+    hasMoney &&
+    !fx.stale &&
+    money.every((row) => {
+      const snapshot = latestByService.get(row.id);
+      const backup = backupBySku.get(row.sku);
+      return (
+        row.costVnd > 0 &&
+        Boolean(snapshot?.marginComplete) &&
+        snapshot?.estimatedCostVnd != null &&
+        backup?.status === "RECORDED" &&
+        backup.amountCents != null
+      );
+    });
   const syncStale =
     !account?.lastSyncAt || Date.now() - account.lastSyncAt.getTime() > STALE_SYNC_MS || account.lastSyncOk === false;
 
@@ -152,8 +182,8 @@ export async function loadCloudOpsOverview() {
     hasMoney,
     saleVnd: sale,
     costVnd: cost,
-    profitVnd: sale - cost,
-    marginComplete: false,
+    profitVnd: marginComplete ? sale - cost : null,
+    marginComplete,
     account,
     syncStale,
     fx,
@@ -162,35 +192,55 @@ export async function loadCloudOpsOverview() {
 }
 
 export async function loadCloudOpsOrders(query: CloudOpsAdminQuery) {
+  const family = isCloudProductFamily(query.family) ? query.family : null;
+  const familySkus = family
+    ? (
+        await prisma.cloudPlanMapping.findMany({
+          where: { family },
+          select: { sku: true },
+        })
+      ).map((row) => row.sku)
+    : [];
   const where: Prisma.OrderItemWhereInput = {
-    variant: { sku: { startsWith: CLOUD_SKU_PREFIX } },
-    ...(query.q
-      ? {
-          OR: [
-            { title: contains(query.q) },
-            { order: { code: contains(query.q) } },
-            { order: { email: contains(query.q) } },
-            { variant: { sku: contains(query.q) } },
-          ],
-        }
-      : {}),
-    ...(query.status === "pending"
-      ? {
-          cloudRenewal: { is: null },
-          fulfillmentJobs: { some: { status: "WAITING_HUMAN" } },
-          OR: [{ cloudProvisionAttempt: { is: null } }, { cloudProvisionAttempt: { status: "QUEUED" } }],
-        }
-      : query.status === "running"
-        ? { cloudProvisionAttempt: { status: { in: ["RUNNING", "WAITING_MACHINE"] } } }
-        : query.status === "unknown"
-          ? { cloudProvisionAttempt: { status: "UNKNOWN" } }
-          : query.status === "failed"
-            ? { cloudProvisionAttempt: { status: "FAILED" } }
-            : query.status === "ready"
-              ? { cloudProvisionAttempt: { status: "SUCCEEDED" } }
-              : query.status
-                ? { order: { status: query.status as Prisma.EnumOrderStatusFilter["equals"] } }
-                : {}),
+    AND: [
+      { variant: { sku: { startsWith: CLOUD_SKU_PREFIX } } },
+      query.q
+        ? {
+            OR: [
+              { title: contains(query.q) },
+              { order: { code: contains(query.q) } },
+              { order: { email: contains(query.q) } },
+              { variant: { sku: contains(query.q) } },
+            ],
+          }
+        : {},
+      query.status === "pending"
+        ? {
+            cloudRenewal: { is: null },
+            fulfillmentJobs: { some: { status: "WAITING_HUMAN" } },
+            OR: [{ cloudProvisionAttempt: { is: null } }, { cloudProvisionAttempt: { status: "QUEUED" } }],
+          }
+        : query.status === "running"
+          ? { cloudProvisionAttempt: { status: { in: ["RUNNING", "WAITING_MACHINE"] } } }
+          : query.status === "unknown"
+            ? { cloudProvisionAttempt: { status: "UNKNOWN" } }
+            : query.status === "failed"
+              ? { cloudProvisionAttempt: { status: "FAILED" } }
+              : query.status === "ready"
+                ? { cloudProvisionAttempt: { status: "SUCCEEDED" } }
+                : query.status
+                  ? { order: { status: query.status as Prisma.EnumOrderStatusFilter["equals"] } }
+                  : {},
+      family
+        ? {
+            OR: [
+              { cloudService: { family } },
+              { cloudRenewal: { cloudService: { family } } },
+              { variant: { sku: { in: familySkus.length > 0 ? familySkus : ["__none__"] } } },
+            ],
+          }
+        : {},
+    ],
   };
 
   const [total, rows] = await Promise.all([

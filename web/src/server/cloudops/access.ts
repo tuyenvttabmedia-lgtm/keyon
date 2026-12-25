@@ -88,10 +88,23 @@ export async function listCustomerPendingCloudOrders(actor: CustomerActor) {
       },
     },
     include: {
-      order: { select: { id: true, code: true, status: true, paidAt: true } },
+      order: {
+        select: {
+          id: true,
+          code: true,
+          status: true,
+          paidAt: true,
+          payments: { select: { status: true } },
+        },
+      },
       fulfillmentJobs: { orderBy: { createdAt: "desc" }, take: 1 },
       cloudProvisionAttempt: { select: { status: true } },
-      cloudService: { select: { id: true } },
+      cloudService: {
+        select: {
+          id: true,
+          resources: { select: { status: true, providerState: true, ipv4: true }, take: 1 },
+        },
+      },
     },
     orderBy: { order: { createdAt: "desc" } },
     take: 20,

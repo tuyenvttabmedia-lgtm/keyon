@@ -1,4 +1,8 @@
-import { decryptPayload, encryptPayload } from "@/lib/crypto";
+import {
+  cloudOpsSecretNeedsReencrypt,
+  decryptCloudOpsSecret,
+  encryptCloudOpsSecret,
+} from "@/lib/crypto";
 import { prisma } from "@/lib/db";
 import {
   CLOUDOPS_OVH_ENDPOINT,
@@ -23,31 +27,62 @@ function envCredentials(): OvhCredentials | null {
 
 function decryptField(value: string) {
   try {
-    return decryptPayload(value).trim();
+    return decryptCloudOpsSecret(value).trim();
   } catch {
     return "";
   }
 }
 
+async function reencryptLegacyCredential(row: {
+  id: string;
+  applicationKeyEnc: string;
+  applicationSecretEnc: string;
+  consumerKeyEnc: string;
+}) {
+  if (
+    !cloudOpsSecretNeedsReencrypt(row.applicationKeyEnc) &&
+    !cloudOpsSecretNeedsReencrypt(row.applicationSecretEnc) &&
+    !cloudOpsSecretNeedsReencrypt(row.consumerKeyEnc)
+  ) {
+    return;
+  }
+  const applicationKey = decryptField(row.applicationKeyEnc);
+  const applicationSecret = decryptField(row.applicationSecretEnc);
+  const consumerKey = decryptField(row.consumerKeyEnc);
+  if (!applicationKey || !applicationSecret || !consumerKey) return;
+  await prisma.cloudProviderCredential.update({
+    where: { id: row.id },
+    data: {
+      applicationKeyEnc: encryptCloudOpsSecret(applicationKey),
+      applicationSecretEnc: encryptCloudOpsSecret(applicationSecret),
+      consumerKeyEnc: encryptCloudOpsSecret(consumerKey),
+    },
+  });
+}
+
 export async function sealOvhCredentialsFromEnv() {
   const env = envCredentials();
   if (!env) return false;
-  await prisma.cloudProviderCredential.upsert({
-    where: { providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID },
-    create: {
-      id: CREDENTIAL_ID,
-      providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID,
-      applicationKeyEnc: encryptPayload(env.applicationKey),
-      applicationSecretEnc: encryptPayload(env.applicationSecret),
-      consumerKeyEnc: encryptPayload(env.consumerKey),
-    },
-    update: {
-      applicationKeyEnc: encryptPayload(env.applicationKey),
-      applicationSecretEnc: encryptPayload(env.applicationSecret),
-      consumerKeyEnc: encryptPayload(env.consumerKey),
-    },
-  });
-  return true;
+  try {
+    await prisma.cloudProviderCredential.upsert({
+      where: { providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID },
+      create: {
+        id: CREDENTIAL_ID,
+        providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID,
+        applicationKeyEnc: encryptCloudOpsSecret(env.applicationKey),
+        applicationSecretEnc: encryptCloudOpsSecret(env.applicationSecret),
+        consumerKeyEnc: encryptCloudOpsSecret(env.consumerKey),
+      },
+      update: {
+        applicationKeyEnc: encryptCloudOpsSecret(env.applicationKey),
+        applicationSecretEnc: encryptCloudOpsSecret(env.applicationSecret),
+        consumerKeyEnc: encryptCloudOpsSecret(env.consumerKey),
+      },
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function resolveOvhCredentials(): Promise<OvhCredentials | null> {
@@ -62,6 +97,7 @@ export async function resolveOvhCredentials(): Promise<OvhCredentials | null> {
     const applicationSecret = decryptField(account.credential.applicationSecretEnc);
     const consumerKey = decryptField(account.credential.consumerKeyEnc);
     if (applicationKey && applicationSecret && consumerKey) {
+      await reencryptLegacyCredential(account.credential).catch(() => undefined);
       return { applicationKey, applicationSecret, consumerKey, endpoint };
     }
   }

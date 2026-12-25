@@ -11,11 +11,16 @@ import { OrderDetailView } from "@/storefront/components/account/OrderDetailView
 import { resolveAccountCopy } from "@/storefront/lib/account-cms";
 import { mergeCheckoutCms } from "@/storefront/lib/checkout-cms";
 import { parseStringList } from "@/storefront/lib/product-cms";
-import { buildCustomerOrderTimeline } from "@/storefront/lib/order-timeline";
+import { buildCustomerOrderTimeline, type OrderTimelineStep } from "@/storefront/lib/order-timeline";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
-import { cloudCustomerMayRevealAccess, cloudCustomerProvisionLabel } from "@/server/cloudops/provision-view";
+import {
+  cloudCustomerMayRevealAccess,
+  cloudCustomerProvisionLabel,
+  cloudCustomerResourceVerified,
+} from "@/server/cloudops/provision-view";
+import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +45,12 @@ export default async function OrderDetailPage({
             fulfillmentJobs: true,
             cloudProvisionAttempt: { select: { status: true } },
             cloudRenewal: { select: { id: true } },
-            cloudService: { select: { id: true, resources: { select: { status: true, providerState: true }, take: 1 } } },
+            cloudService: {
+              select: {
+                id: true,
+                resources: { select: { status: true, providerState: true, ipv4: true }, take: 1 },
+              },
+            },
           },
         },
         payments: { orderBy: { createdAt: "desc" } },
@@ -77,13 +87,28 @@ export default async function OrderDetailPage({
       .map((d) => d.createdAt)
       .sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
 
-  const paid =
-    latestPayment?.status === "SUCCEEDED" ||
-    order.status === "PAID" ||
-    order.status === "FULFILLING" ||
-    order.status === "COMPLETED";
+  const cloudOrder = order.items.some((item) => isCloudOpsPilotSku(item.variant.sku));
+  const cloudRenewalOrder = order.items.some((item) => Boolean(item.cloudRenewal));
+  const paid = cloudOrder
+    ? cloudOpsPaymentVerified({
+        status: order.status,
+        paidAt: order.paidAt,
+        payments: order.payments,
+      })
+    : latestPayment?.status === "SUCCEEDED" ||
+      order.status === "PAID" ||
+      order.status === "FULFILLING" ||
+      order.status === "COMPLETED";
 
-  const completed = order.status === "COMPLETED" || (paid && hasDelivery);
+  const cloudReady = order.items.some((item) => {
+    if (!isCloudOpsPilotSku(item.variant.sku) || item.deliveries.length === 0) return false;
+    return cloudCustomerResourceVerified(item.cloudService?.resources[0]);
+  });
+  const completed = cloudOrder
+    ? cloudRenewalOrder
+      ? paid && hasDelivery
+      : paid && cloudReady
+    : order.status === "COMPLETED" || (paid && hasDelivery);
 
   const overallStatus = !paid
     ? ("pending_pay" as const)
@@ -125,6 +150,14 @@ export default async function OrderDetailPage({
         };
       }
       if (s.id === "paid") {
+        if (cloudOrder && !paid) {
+          return {
+            ...s,
+            title: "Chờ thanh toán",
+            detail: "Đơn VPS chưa có thanh toán được xác nhận.",
+            state: "current",
+          };
+        }
         return {
           ...s,
           title: "Thanh toán thành công",
@@ -132,6 +165,24 @@ export default async function OrderDetailPage({
         };
       }
       if (s.id === "delivered") {
+        if (cloudOrder) {
+          return {
+            ...s,
+            title: cloudRenewalOrder ? "Gia hạn máy" : "Cấp phát máy",
+            detail: cloudRenewalOrder
+              ? hasDelivery
+                ? "Máy đã được gia hạn."
+                : paid
+                  ? "KEYON đang xử lý gia hạn máy."
+                  : "Máy sẽ được gia hạn sau khi thanh toán được xác nhận."
+              : cloudReady
+                ? "Máy đã được xác minh. Thông tin truy cập hiện bên trên hoặc trong Tài sản."
+                : paid
+                  ? "KEYON đang cấp phát và xác minh máy. Thông tin truy cập chưa được giao."
+                  : "Máy sẽ được cấp phát sau khi thanh toán được xác nhận.",
+            state: paid ? s.state : ("pending" as const),
+          };
+        }
         return {
           ...s,
           title: "Xác nhận & giao license",
@@ -145,7 +196,13 @@ export default async function OrderDetailPage({
         title: "Hoàn thành",
         detail: completed
           ? "Đơn hàng đã hoàn tất."
-          : "Đơn sẽ hoàn tất khi license đã giao.",
+          : cloudOrder
+            ? paid
+              ? cloudRenewalOrder
+                ? "Đơn sẽ hoàn tất khi máy đã được gia hạn."
+                : "Đơn sẽ hoàn tất khi máy đã được xác minh và thông tin truy cập đã giao."
+              : "Đơn sẽ hoàn tất sau khi thanh toán được xác nhận và máy đã sẵn sàng."
+            : "Đơn sẽ hoàn tất khi license đã giao.",
       };
     });
 
@@ -176,7 +233,7 @@ export default async function OrderDetailPage({
     const gallery = parseStringList(product.galleryUrls);
     const delivery = item.deliveries[0];
     const pilot = isCloudOpsPilotSku(item.variant.sku);
-    const resourceReady = Boolean(item.cloudService?.resources[0]);
+    const resourceReady = cloudCustomerResourceVerified(item.cloudService?.resources[0]);
     const mayReveal = cloudCustomerMayRevealAccess({
       pilot,
       hasDelivery: Boolean(delivery),
@@ -205,15 +262,21 @@ export default async function OrderDetailPage({
       quantity: item.quantity,
       licensePlain,
       secretLabel: pilot ? "Thông tin truy cập" : undefined,
+      warrantyBadge: pilot ? null : cms.warrantyBadge,
       statusNote: pilot
         ? cloudCustomerProvisionLabel({
             orderStatus: order.status,
-            paid,
+            paid: cloudOpsPaymentVerified({
+              status: order.status,
+              paidAt: order.paidAt,
+              payments: order.payments,
+            }),
             renewal: Boolean(item.cloudRenewal),
             jobStatus: item.fulfillmentJobs[0]?.status,
             attemptStatus: item.cloudProvisionAttempt?.status,
             hasService: Boolean(item.cloudService),
-            hasDelivery: Boolean(delivery) && resourceReady,
+            hasDelivery: item.cloudRenewal ? Boolean(delivery) : Boolean(delivery) && resourceReady,
+            resourceReady,
           })
         : undefined,
     };
@@ -241,7 +304,7 @@ export default async function OrderDetailPage({
         discountPct,
         pay,
       }}
-      timeline={timeline}
+      timeline={timeline as OrderTimelineStep[]}
       lines={lines}
     />
   );

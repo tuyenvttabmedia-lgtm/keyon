@@ -26,7 +26,11 @@ import { mapProductsToShopCards } from "@/storefront/lib/related-products";
 import { maskEmail } from "@/lib/mask-email";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
-import { cloudCustomerMayRevealAccess, cloudCustomerProvisionLabel } from "@/server/cloudops/provision-view";
+import {
+  cloudCustomerMayRevealAccess,
+  cloudCustomerProvisionLabel,
+  cloudCustomerResourceVerified,
+} from "@/server/cloudops/provision-view";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +51,12 @@ export default async function CheckoutSuccessPage({
             deliveries: { orderBy: { createdAt: "desc" }, take: 1 },
             fulfillmentJobs: { orderBy: { createdAt: "desc" }, take: 1 },
             cloudProvisionAttempt: { select: { status: true } },
-            cloudService: { select: { id: true, resources: { select: { id: true }, take: 1 } } },
+            cloudService: {
+              select: {
+                id: true,
+                resources: { select: { status: true, providerState: true, ipv4: true }, take: 1 },
+              },
+            },
           },
         },
         payments: { orderBy: { createdAt: "desc" }, take: 1 },
@@ -84,7 +93,7 @@ export default async function CheckoutSuccessPage({
     );
     canSeePii = allowed;
     const pilotReveal = Boolean(line && isCloudOpsPilotSku(line.variant.sku));
-    const resourceReady = Boolean(line?.cloudService?.resources[0]);
+    const resourceReady = cloudCustomerResourceVerified(line?.cloudService?.resources[0]);
     const mayReveal = cloudCustomerMayRevealAccess({
       pilot: pilotReveal,
       hasDelivery: Boolean(deliveryRow),
@@ -184,13 +193,21 @@ export default async function CheckoutSuccessPage({
           ? {
               statusLabel: cloudCustomerProvisionLabel({
                 orderStatus: order.status,
-                paid: cloudOpsPaymentVerified({ status: order.status, paidAt: order.paidAt }) || paid,
+                paid: cloudOpsPaymentVerified({
+                  status: order.status,
+                  paidAt: order.paidAt,
+                  payments: order.payments,
+                }),
                 jobStatus: line.fulfillmentJobs[0]?.status,
                 attemptStatus: line.cloudProvisionAttempt?.status,
                 hasService: Boolean(line.cloudService),
-                hasDelivery: Boolean(deliveryRow) && Boolean(line.cloudService?.resources[0]),
+                hasDelivery: Boolean(deliveryRow) && cloudCustomerResourceVerified(line.cloudService?.resources[0]),
+                resourceReady: cloudCustomerResourceVerified(line.cloudService?.resources[0]),
               }),
-              ready: Boolean(deliveryRow) && Boolean(line.cloudService?.resources[0]) && licenseAccess === "ok",
+              ready:
+                Boolean(deliveryRow) &&
+                cloudCustomerResourceVerified(line.cloudService?.resources[0]) &&
+                licenseAccess === "ok",
             }
           : null
       }

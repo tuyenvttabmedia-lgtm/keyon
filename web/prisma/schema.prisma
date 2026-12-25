@@ -1009,7 +1009,7 @@ model CloudRenewalNotice {
 model CloudResource {
   id                 String              @id @default(cuid())
   cloudServiceId     String
-  cloudService       CloudService        @relation(fields: [cloudServiceId], references: [id], onDelete: Cascade)
+  cloudService       CloudService        @relation(fields: [cloudServiceId], references: [id], onDelete: Restrict)
   providerAccountId  String
   providerAccount    CloudProviderAccount @relation(fields: [providerAccountId], references: [id])
   providerResourceId String
@@ -1066,7 +1066,7 @@ model CloudDedicatedSpec {
 model CloudUsageRecord {
   id                  String                     @id @default(cuid())
   cloudServiceId      String
-  cloudService        CloudService               @relation(fields: [cloudServiceId], references: [id], onDelete: Cascade)
+  cloudService        CloudService               @relation(fields: [cloudServiceId], references: [id], onDelete: Restrict)
   cloudResourceId     String?
   source              String
   providerResourceId  String
