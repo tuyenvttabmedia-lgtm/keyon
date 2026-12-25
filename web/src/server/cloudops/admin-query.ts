@@ -1,7 +1,8 @@
 import type { CloudOperationStatus, CloudOperationType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { cloudOpsGraceMs } from "@/server/cloudops/gates";
-import { readLatestCloudFx } from "@/server/cloudops/fx";
+import { cloudFxProviderStatus, readLatestCloudFx } from "@/server/cloudops/fx";
+import { mappingOsImages } from "@/server/cloudops/pricing";
 
 export const CLOUDOPS_ADMIN_PAGE_SIZE = 25;
 const CLOUD_SKU_PREFIX = "KYN-CS-";
@@ -357,7 +358,7 @@ export async function loadCloudOpsProvider() {
 }
 
 export async function loadCloudOpsPricing() {
-  const [mappings, catalog, fx, snapshots, variants] = await Promise.all([
+  const [mappings, catalog, fx, snapshots, variants, backupFees] = await Promise.all([
     prisma.cloudPlanMapping.findMany({ orderBy: { sku: "asc" } }),
     prisma.cloudCatalogPlan.findMany({ orderBy: [{ planCode: "asc" }, { duration: "asc" }] }),
     readLatestCloudFx(),
@@ -367,8 +368,17 @@ export async function loadCloudOpsPricing() {
       select: { sku: true, name: true, priceVnd: true, costVnd: true, active: true },
       orderBy: { sku: "asc" },
     }),
+    prisma.cloudBackupFee.findMany({ orderBy: { sku: "asc" } }),
   ]);
-  return { mappings, catalog, fx, snapshots, variants };
+  return {
+    mappings: mappings.map((row) => ({ ...row, osImages: mappingOsImages(row.osImages) })),
+    catalog,
+    fx,
+    fxProvider: cloudFxProviderStatus(),
+    snapshots,
+    variants,
+    backupFees,
+  };
 }
 
 export async function loadCloudOpsRenewals(query: CloudOpsAdminQuery) {

@@ -874,6 +874,8 @@ model CloudPlanMapping {
   planCode       String
   datacenter     String
   durationMonths Int
+  /// Allowed OS labels for this SKU. Empty means the KEYON Linux pilot list.
+  osImages       Json?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
@@ -1095,6 +1097,20 @@ model CloudCatalogPlan {
   updatedAt    DateTime @updatedAt
 
   @@unique([planCode, datacenter, duration])
+}
+
+/// Backup Standard fee. Amount stays null until a verified source is recorded.
+model CloudBackupFee {
+  id          String    @id @default(cuid())
+  sku         String    @unique
+  status      String
+  currency    String?
+  amountCents Int?
+  source      String?
+  capturedAt  DateTime?
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 /// Historical cost view for one service or order item. Does not rewrite sale price.

@@ -3,6 +3,7 @@ import { CLOUDOPS_PILOT_DATACENTER, CLOUDOPS_PILOT_PLAN_CODE } from "@/lib/cloud
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { ovhCatalogGet } from "@/server/cloudops/ovh-client";
 import { openCloudOpsAlert } from "@/server/cloudops/alerts";
+import { refreshCloudCostSnapshotsFromCatalog } from "@/server/cloudops/pricing";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -11,6 +12,22 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function asString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function catalogChoices(plan: Record<string, unknown> | null, kind: "os" | "datacenter") {
+  const configurations = Array.isArray(plan?.configurations) ? plan.configurations : [];
+  const values: string[] = [];
+  for (const item of configurations) {
+    const row = asRecord(item);
+    const name = asString(row?.name).toLowerCase();
+    const matched = kind === "os" ? name.includes("os") : name.includes("datacenter") || name.includes("region");
+    if (!matched || !Array.isArray(row?.values)) continue;
+    for (const value of row.values) {
+      const text = asString(value);
+      if (text) values.push(text);
+    }
+  }
+  return [...new Set(values)];
 }
 
 export async function syncCloudOpsCatalog() {
@@ -29,6 +46,8 @@ export async function syncCloudOpsCatalog() {
       const row = asRecord(plan);
       const planCode = asString(row?.planCode);
       if (planCode !== CLOUDOPS_PILOT_PLAN_CODE) continue;
+      const osImages = catalogChoices(row, "os");
+      const datacenter = CLOUDOPS_PILOT_DATACENTER;
       const pricings = Array.isArray(row?.pricings) ? row.pricings : [];
       for (const pricing of pricings) {
         const price = asRecord(pricing);
@@ -45,23 +64,25 @@ export async function syncCloudOpsCatalog() {
           where: {
             planCode_datacenter_duration: {
               planCode,
-              datacenter: CLOUDOPS_PILOT_DATACENTER,
+              datacenter,
               duration: normalizedDuration,
             },
           },
           create: {
             planCode,
-            datacenter: CLOUDOPS_PILOT_DATACENTER,
+            datacenter,
             duration: normalizedDuration,
             currency,
             amountCents,
             priceText: text || (amountCents == null ? "Giá catalog chưa đọc được" : `${amountCents} cents`),
+            osImages: osImages.length > 0 ? osImages : undefined,
             syncedAt: now,
           },
           update: {
             currency,
             amountCents,
             priceText: text || (amountCents == null ? "Giá catalog chưa đọc được" : `${amountCents} cents`),
+            osImages: osImages.length > 0 ? osImages : undefined,
             syncedAt: now,
           },
         });
@@ -75,6 +96,7 @@ export async function syncCloudOpsCatalog() {
         lastCatalogSyncNote: saved > 0 ? `Đã ghi ${saved} dòng catalog` : "Catalog không có plan pilot",
       },
     });
+    if (saved > 0) await refreshCloudCostSnapshotsFromCatalog();
     return { ok: saved > 0, note: saved > 0 ? "Đã đồng bộ catalog" : "Catalog không có plan pilot", plans: saved };
   } catch {
     await prisma.cloudProviderAccount.updateMany({

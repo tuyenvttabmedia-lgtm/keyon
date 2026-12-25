@@ -24,6 +24,7 @@ import { CloudOpsProvisionButton } from "./provision-button";
 import { CloudOpsCatalogButton } from "./catalog-button";
 import { CloudOpsBackfillButton } from "./backfill-button";
 import { CloudOpsAlertAckButton, CloudOpsReconcileButton } from "./cloudops-actions";
+import { CloudOpsBackupFeeForm, CloudOpsCostRefreshButton, CloudOpsMappingForm } from "./pricing-forms";
 import {
   CloudOpsEmpty,
   CloudOpsError,
@@ -498,16 +499,77 @@ async function Provider({ canOperate }: { canOperate: boolean }) {
 
 async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
   const data = await loadCloudOpsPricing();
+  const backupUnknown = data.backupFees.some((row) => row.status !== "RECORDED" || row.amountCents == null);
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <p className={BODY_CLASS}>
         Giá bán KEYON giữ nguyên. Tỷ giá giá vốn:{" "}
         {data.fx.snapshot
           ? `${data.fx.snapshot.rateVnd.toLocaleString("vi-VN")} · ${data.fx.snapshot.source} · ${formatWhen(data.fx.snapshot.capturedAt)}`
           : "chưa có snapshot"}
-        . {data.fx.stale ? "Tỷ giá đã cũ." : ""} Phí Backup Standard chưa xác minh nên margin chưa đầy đủ.
+        . {data.fx.stale ? "Tỷ giá đã cũ." : ""} {data.fxProvider.note}
       </p>
       {!canSeeCost ? <p className={CARD_META_CLASS}>Chi phí nhà cung cấp chỉ hiện với vai trò vận hành.</p> : null}
+      {canSeeCost ? <CloudOpsCostRefreshButton /> : null}
+
+      <h2 className={SECTION_LEAD_CLASS}>Catalog KEYON</h2>
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="min-w-full text-left">
+          <thead>
+            <tr className={CARD_META_CLASS}>
+              <th className="px-3 py-2 font-medium">SKU</th>
+              <th className="px-3 py-2 font-medium">Tên</th>
+              <th className="px-3 py-2 font-medium">Giá bán</th>
+              <th className="px-3 py-2 font-medium">Đang bán</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.variants.map((row) => (
+              <tr key={row.sku} className="border-t border-border">
+                <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.sku}</td>
+                <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.name}</td>
+                <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{moneyVnd(row.priceVnd)}</td>
+                <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.active ? "Có" : "Không"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className={SECTION_LEAD_CLASS}>Catalog provider</h2>
+      {data.catalog.length === 0 ? <CloudOpsEmpty text="Chưa đồng bộ catalog OVHcloud." /> : null}
+      {data.catalog.length > 0 ? (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="min-w-full text-left">
+            <thead>
+              <tr className={CARD_META_CLASS}>
+                <th className="px-3 py-2 font-medium">Plan</th>
+                <th className="px-3 py-2 font-medium">Region</th>
+                <th className="px-3 py-2 font-medium">Kỳ hạn</th>
+                <th className="px-3 py-2 font-medium">Giá catalog</th>
+                <th className="px-3 py-2 font-medium">Hệ điều hành catalog</th>
+                <th className="px-3 py-2 font-medium">Đồng bộ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.catalog.map((row) => (
+                <tr key={row.id} className="border-t border-border">
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.planCode}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.datacenter}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.duration}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{canSeeCost ? (row.priceText ?? "—") : "Ẩn"}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                    {Array.isArray(row.osImages) ? `${row.osImages.length} hệ điều hành` : "Catalog chưa trả danh sách"}
+                  </td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{formatWhen(row.syncedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      <h2 className={SECTION_LEAD_CLASS}>Mapping và margin</h2>
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="min-w-full text-left">
           <thead>
@@ -516,10 +578,10 @@ async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
               <th className="px-3 py-2 font-medium">Plan</th>
               <th className="px-3 py-2 font-medium">Region</th>
               <th className="px-3 py-2 font-medium">Kỳ hạn</th>
+              <th className="px-3 py-2 font-medium">OS</th>
               <th className="px-3 py-2 font-medium">Giá bán</th>
-              <th className="px-3 py-2 font-medium">Catalog provider</th>
-              {canSeeCost ? <th className="px-3 py-2 font-medium">Giá vốn đã ghi</th> : null}
-              {canSeeCost ? <th className="px-3 py-2 font-medium">Margin tạm tính</th> : null}
+              {canSeeCost ? <th className="px-3 py-2 font-medium">Giá catalog</th> : null}
+              {canSeeCost ? <th className="px-3 py-2 font-medium">Margin</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -527,22 +589,24 @@ async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
               const duration = row.durationMonths === 12 ? "P1Y" : row.durationMonths === 6 ? "P6M" : "P1M";
               const plan = data.catalog.find((item) => item.planCode === row.planCode && item.duration === duration);
               const variant = data.variants.find((item) => item.sku === row.sku);
-              const margin =
-                variant && variant.costVnd > 0 ? variant.priceVnd - variant.costVnd : null;
+              const latest = data.snapshots.find((item) => item.sku === row.sku);
+              const marginComplete = Boolean(latest?.marginComplete && latest.estimatedCostVnd != null && variant);
               return (
                 <tr key={row.id} className="border-t border-border">
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.sku}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.planCode}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.datacenter}</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.durationMonths} tháng</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.osImages.length} hệ điều hành</td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{variant ? moneyVnd(variant.priceVnd) : "—"}</td>
-                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{plan?.priceText ?? "Chưa đồng bộ catalog"}</td>
                   {canSeeCost ? (
-                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{variant ? moneyVnd(variant.costVnd) : "—"}</td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{plan?.priceText ?? "Chưa đồng bộ catalog"}</td>
                   ) : null}
                   {canSeeCost ? (
                     <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                      {margin == null ? "Chưa đủ chi phí" : `${moneyVnd(margin)} · chưa gồm backup`}
+                      {marginComplete && variant && latest?.estimatedCostVnd != null
+                        ? moneyVnd(variant.priceVnd - latest.estimatedCostVnd)
+                        : "Chưa đủ chi phí"}
                     </td>
                   ) : null}
                 </tr>
@@ -551,12 +615,50 @@ async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
           </tbody>
         </table>
       </div>
+
+      {canSeeCost ? (
+        <div className="grid gap-3 lg:grid-cols-3">
+          {data.mappings.map((row) => (
+            <CloudOpsMappingForm
+              key={row.id}
+              sku={row.sku}
+              planCode={row.planCode}
+              datacenter={row.datacenter}
+              durationMonths={row.durationMonths}
+              osImages={row.osImages}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      <h2 className={SECTION_LEAD_CLASS}>Phí Backup Standard</h2>
+      <p className={CARD_META_CLASS}>
+        {backupUnknown
+          ? "Phí Backup Standard chưa xác minh. Không điền phí giả và không dùng margin như số đã chốt."
+          : "Phí backup đã được ghi từ nguồn xác minh."}
+      </p>
+      {data.backupFees.map((row) => (
+        <div key={row.id} className="space-y-2 rounded-xl border border-border bg-card px-4 py-3">
+          <p className={BODY_CLASS}>
+            {row.sku} · {row.status === "RECORDED" && row.amountCents != null ? `${row.amountCents} ${row.currency ?? ""}` : "chưa xác minh"}
+          </p>
+          <p className={CARD_META_CLASS}>
+            {row.source ? `Nguồn ${row.source}` : "Chưa có nguồn"}
+            {row.capturedAt ? ` · ${formatWhen(row.capturedAt)}` : ""}
+            {row.note ? ` · ${row.note}` : ""}
+          </p>
+          {canSeeCost ? <CloudOpsBackupFeeForm sku={row.sku} /> : null}
+        </div>
+      ))}
+
       <h2 className={SECTION_LEAD_CLASS}>Lịch sử giá vốn</h2>
       {data.snapshots.length === 0 ? <CloudOpsEmpty text="Chưa có snapshot giá vốn." /> : null}
       {data.snapshots.map((row) => (
         <p key={row.id} className={CARD_META_CLASS}>
           {formatWhen(row.createdAt)} · {row.sku} · bán {moneyVnd(row.salePriceVnd)}
           {canSeeCost && row.estimatedCostVnd != null ? ` · vốn ${moneyVnd(row.estimatedCostVnd)}` : ""}
+          {row.fxRateVnd ? ` · tỷ giá ${row.fxRateVnd.toLocaleString("vi-VN")}` : ""}
+          {row.fxSource ? ` · ${row.fxSource}` : ""}
           {` · backup ${row.backupFeeStatus}`}
           {row.marginComplete ? "" : " · margin chưa đầy đủ"}
         </p>

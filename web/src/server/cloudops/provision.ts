@@ -18,6 +18,7 @@ import {
   finishCloudOperation,
 } from "@/server/cloudops/operations";
 import { verifyCloudOpsMachineReady } from "@/server/cloudops/ready";
+import { recordCloudCostSnapshot } from "@/server/cloudops/pricing";
 
 const RUNNING_STALE_MS = 120_000;
 
@@ -101,6 +102,10 @@ function configValue(required: unknown, label: string, wanted: string) {
 async function saveCost(attemptId: string, orderItemId: string, checkout: unknown) {
   const price = priceFromCheckout(checkout);
   if (!price) return;
+  const item = await prisma.orderItem.findUnique({
+    where: { id: orderItemId },
+    select: { unitPriceVnd: true, variant: { select: { sku: true } } },
+  });
   await prisma.cloudCostRecord.upsert({
     where: { attemptId },
     create: {
@@ -118,6 +123,16 @@ async function saveCost(attemptId: string, orderItemId: string, checkout: unknow
       priceText: price.priceText,
     },
   });
+  if (item) {
+    await recordCloudCostSnapshot({
+      sku: item.variant.sku,
+      salePriceVnd: item.unitPriceVnd,
+      providerCurrency: price.currency,
+      providerAmountCents: price.amountCents,
+      orderItemId,
+      note: "Snapshot từ báo giá checkout OVHcloud. Giá bán không đổi.",
+    }).catch(() => undefined);
+  }
 }
 
 async function findServiceName(credentials: OvhCredentials, orderId: string) {
