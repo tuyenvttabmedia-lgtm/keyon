@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Bell, CircleHelp, Headset, Search } from "lucide-react";
 import { PortalNav } from "./portal-nav";
 import {
@@ -25,6 +26,9 @@ export function PortalChrome({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname() || "/";
+  const path = pathname.startsWith("/vps/") ? pathname.slice(4) : pathname;
+  const hostingSearch = path === "/hosting" || path.startsWith("/hosting/");
   const initial = displayName.trim().slice(0, 1).toUpperCase() || "K";
 
   return (
@@ -63,11 +67,11 @@ export function PortalChrome({
               >
                 Menu
               </button>
-              <form action="/servers" method="get" className="relative min-w-[12rem] flex-1">
+              <form action={hostingSearch ? "/hosting" : "/servers"} method="get" className="relative min-w-[12rem] flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
                 <input
                   name="q"
-                  placeholder="Tìm kiếm VPS, IP, mã dịch vụ..."
+                  placeholder={hostingSearch ? "Tìm kiếm hosting, tên miền hoặc mã dịch vụ..." : "Tìm kiếm VPS, IP, mã dịch vụ..."}
                   className={`h-10 w-full rounded-xl border border-border bg-navy-soft pl-9 pr-3 ${INPUT_TEXT_CLASS}`}
                 />
               </form>

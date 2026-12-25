@@ -151,7 +151,7 @@ export async function middleware(req: NextRequest) {
     if (pathname === "/" || pathname === "") {
       return rewritePortalPath(req, "/vps");
     }
-    if (/^\/[a-z0-9]+$/i.test(pathname)) {
+    if (/^\/[a-z0-9]+(?:\/[a-z0-9-]+)*$/i.test(pathname)) {
       return rewritePortalPath(req, `/vps${pathname}`);
     }
     return withPortalHeaders(NextResponse.redirect(new URL("/", publicOrigin(req))));
