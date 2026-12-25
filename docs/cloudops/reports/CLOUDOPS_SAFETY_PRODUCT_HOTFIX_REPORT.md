@@ -123,7 +123,7 @@ Sự cố local: hàng credential OVHcloud local bị ghi đè trong một lần
 - File CMS `*.bak-copy-20261220` giữ untracked, không commit
 - Commit hotfix: `02f0ae1afa406df93373f5af6e81cd373fe73142`
 - Commit cập nhật hash trong báo cáo: `ec8d5463027ed8e41ff410b2e31aacc043380b0f`
-- Push: `origin/main` đã nhận `3229825..ec8d546`. Không deploy production.
+- Push: `origin/main` đã nhận hotfix và các commit báo cáo. HEAD hiện tại được ghi ở dòng cuối. Không deploy production.
 
 Files changed:
 
@@ -158,5 +158,6 @@ Files changed:
 6. Payment gate mới dựa trên luồng code hiện tại và dữ liệu local. Production payment rows chưa được đối chiếu trong lượt này.
 7. Sau khi Owner review báo cáo này, chưa tự triển khai staging hoặc production.
 
-Commit hash: `02f0ae1afa406df93373f5af6e81cd373fe73142`, báo cáo hash `ec8d5463027ed8e41ff410b2e31aacc043380b0f`  
-Push status: đã push `origin/main` tới `ec8d546`. Không deploy production. Commit cập nhật trạng thái push này sẽ được push tiếp ngay sau đó.
+Commit hotfix: `02f0ae1afa406df93373f5af6e81cd373fe73142`  
+HEAD sau khi ghi trạng thái push: `4c9b2f7ce7f695fe92788660ceb6af7ffb6a7faa`  
+Push status: `origin/main` khớp HEAD `4c9b2f7`. Không deploy production. Commit ghi chú cuối này được tạo sau mốc đó và sẽ được push cùng báo cáo.
