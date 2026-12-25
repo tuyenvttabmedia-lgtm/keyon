@@ -31,6 +31,7 @@ import {
   SECTION_LEAD_CLASS,
 } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
+import { VpsDetailNav } from "./detail-nav";
 
 export const dynamic = "force-dynamic";
 
@@ -93,7 +94,8 @@ export default async function VpsPortalDetailPage({
         <h1 className={`mt-3 ${PAGE_TITLE_CLASS}`}>{service.osImage}</h1>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Đơn {service.order.code}</p>
       </div>
-      <section className={CARD_PORTAL}>
+      <VpsDetailNav />
+      <section id="overview" className={CARD_PORTAL}>
         <dl className="grid gap-4 sm:grid-cols-2">
           <div>
             <dt className={FORM_LABEL_CLASS}>IPv4</dt>
@@ -208,10 +210,12 @@ export default async function VpsPortalDetailPage({
           </p>
         ) : null}
         {canRenew ? (
-          <div className="mt-4">
+          <div id="renew" className="mt-4">
             <VpsRenewActions serviceId={service.id} />
           </div>
-        ) : null}
+        ) : (
+          <div id="renew" />
+        )}
       </section>
       {service.renewals.length > 0 ? (
         <section className={CARD_PORTAL}>
@@ -227,7 +231,7 @@ export default async function VpsPortalDetailPage({
         </section>
       ) : null}
       {usable ? (
-        <section className={CARD_PORTAL}>
+        <section id="power" className={CARD_PORTAL}>
           <h2 className={BODY_CLASS}>Điều khiển máy</h2>
           <div className="mt-3">
             <VpsPowerActions serviceId={service.id} providerState={resource?.providerState ?? null} />

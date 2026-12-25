@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Activity, Globe, HardDrive, Lock, Server } from "lucide-react";
+import { Activity, CalendarClock, Pause, Play, Server } from "lucide-react";
 import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
@@ -32,14 +32,17 @@ export default async function VpsPortalHomePage() {
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
   const storefront = cloudOpsStorefrontOrigin();
   const name = session.name?.trim() || session.email;
-  const preview = data.machines.slice(0, 5);
+  const vps = data.machines.filter((machine) => machine.family === "VPS");
+  const preview = vps.slice(0, 5);
+  const stopped = vps.filter((machine) => machine.providerState === "stopped").length;
+  const expiring = vps.filter((machine) => machine.active && machine.daysLeft <= 7).length;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className={SECTION_TITLE_CLASS}>Xin chào, {name}</h1>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý VPS, hosting và các dịch vụ của bạn tại KEYON.</p>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý VPS và các dịch vụ cloud của bạn tại KEYON.</p>
         </div>
         <a
           href={`${storefront}/services/cloud-server`}
@@ -50,23 +53,10 @@ export default async function VpsPortalHomePage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi
-          href="/servers"
-          icon={Server}
-          tone="bg-sky-50 text-sky-700"
-          label="VPS đang hoạt động"
-          value={String(data.activeVps)}
-          note={
-            data.expiringSoon > 0
-              ? `${data.expiringSoon} sắp hết hạn`
-              : data.activeVps > 0
-                ? "Theo máy đã ghi nhận"
-                : "Chưa có máy đang hoạt động"
-          }
-        />
-        <Kpi href="/hosting" icon={HardDrive} tone="bg-violet-50 text-violet-700" label="Hosting" value="0" note="Chưa ghi nhận trên portal" />
-        <Kpi href="/domains" icon={Globe} tone="bg-amber-50 text-amber-700" label="Tên miền" value="0" note="Chưa ghi nhận trên portal" />
-        <Kpi href="/ssl" icon={Lock} tone="bg-emerald-50 text-emerald-700" label="SSL" value="0" note="Chưa ghi nhận trên portal" />
+        <Kpi href="/servers" icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số VPS" value={String(vps.length)} note={vps.length > 0 ? "Theo máy đã ghi nhận" : "Chưa có VPS"} />
+        <Kpi href="/servers?view=active" icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={String(data.activeVps)} note={data.activeVps > 0 ? "Dịch vụ còn hạn" : "Chưa có máy đang hoạt động"} />
+        <Kpi href="/servers" icon={Pause} tone="bg-amber-50 text-amber-700" label="Đang tạm dừng" value={String(stopped)} note={stopped > 0 ? "Máy đang tắt" : "Không có máy đang tắt"} />
+        <Kpi href="/servers?view=expiring" icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Sắp hết hạn" value={String(expiring)} note="Trong 7 ngày" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,0.8fr)]">

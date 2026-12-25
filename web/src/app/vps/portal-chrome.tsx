@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Bell, CircleHelp, Headset, Search } from "lucide-react";
-import { PortalNav } from "./portal-nav";
+import { PortalNav, type PortalNavCounts } from "./portal-nav";
 import {
   BODY_CLASS,
   BODY_MUTED_CLASS,
@@ -19,28 +18,29 @@ import { ELEVATION_NONE, TRANSITION_UI } from "@/storefront/effects";
 export function PortalChrome({
   storefront,
   displayName,
+  counts,
   children,
 }: {
   storefront: string;
   displayName: string;
+  counts: PortalNavCounts;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const pathname = usePathname() || "/";
-  const path = pathname.startsWith("/vps/") ? pathname.slice(4) : pathname;
-  const hostingSearch = path === "/hosting" || path.startsWith("/hosting/");
   const initial = displayName.trim().slice(0, 1).toUpperCase() || "K";
 
   return (
     <div className="min-h-screen bg-navy-soft">
       <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 flex-col bg-navy px-4 py-5 text-white lg:flex">
+        <aside className="hidden w-72 shrink-0 flex-col bg-navy px-4 py-5 text-white lg:flex">
           <Link href="/" className="flex items-center gap-2 px-2">
             <Image src="/brand/keyon-logo-light.png" alt="KEYON" width={120} height={32} className="h-8 w-auto" />
-            <span className={`${NAV_ITEM_CLASS} !text-white`}>VPS Portal</span>
+            <span className={`${NAV_ITEM_CLASS} !text-white`}>Cloud Portal</span>
           </Link>
-          <div className="mt-8 flex-1">
-            <PortalNav />
+          <div className="mt-8 min-h-0 flex-1 overflow-y-auto">
+            <Suspense fallback={null}>
+              <PortalNav counts={counts} />
+            </Suspense>
           </div>
           <div className={`rounded-2xl border border-white/10 p-4 ${ELEVATION_NONE}`}>
             <div className="flex items-center gap-2">
@@ -67,11 +67,11 @@ export function PortalChrome({
               >
                 Menu
               </button>
-              <form action={hostingSearch ? "/hosting" : "/servers"} method="get" className="relative min-w-[12rem] flex-1">
+              <form action="/servers" method="get" className="relative min-w-[12rem] flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
                 <input
                   name="q"
-                  placeholder={hostingSearch ? "Tìm kiếm hosting, tên miền hoặc mã dịch vụ..." : "Tìm kiếm VPS, IP, mã dịch vụ..."}
+                  placeholder="Tìm kiếm VPS, IP, mã dịch vụ..."
                   className={`h-10 w-full rounded-xl border border-border bg-navy-soft pl-9 pr-3 ${INPUT_TEXT_CLASS}`}
                 />
               </form>
@@ -103,7 +103,9 @@ export function PortalChrome({
             </div>
             {open ? (
               <div className="border-t border-border bg-navy px-4 py-3 lg:hidden">
-                <PortalNav onNavigate={() => setOpen(false)} />
+                <Suspense fallback={null}>
+                  <PortalNav counts={counts} onNavigate={() => setOpen(false)} />
+                </Suspense>
               </div>
             ) : null}
           </header>

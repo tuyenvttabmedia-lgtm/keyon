@@ -61,10 +61,12 @@ export function ServersBoard({
   machines,
   storefront,
   initialQuery,
+  initialView = "all",
 }: {
   machines: PortalMachineRow[];
   storefront: string;
   initialQuery: string;
+  initialView?: "all" | "active" | "expiring";
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
@@ -92,6 +94,8 @@ export function ServersBoard({
   };
 
   const filtered = machines.filter((machine) => {
+    if (initialView === "active" && !machine.active) return false;
+    if (initialView === "expiring" && !(machine.active && machine.daysLeft <= 7)) return false;
     const bucket = tabOf(machine);
     if (tab !== "all" && bucket !== tab) return false;
     if (status !== "all" && bucket !== status) return false;

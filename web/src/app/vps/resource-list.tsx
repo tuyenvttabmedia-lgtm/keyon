@@ -1,0 +1,59 @@
+import Link from "next/link";
+import type { PortalMachineRow } from "@/server/cloudops/portal-dashboard";
+import { CARD_META_CLASS, EMPTY_BODY_CLASS, EMPTY_TITLE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { CARD_PORTAL } from "@/storefront/effects";
+
+export function PortalResourceList({
+  machines,
+  emptyTitle,
+  emptyBody,
+  actionLabel,
+  hash,
+}: {
+  machines: PortalMachineRow[];
+  emptyTitle: string;
+  emptyBody: string;
+  actionLabel: string;
+  hash: string;
+}) {
+  return (
+    <section className={CARD_PORTAL}>
+      {machines.length === 0 ? (
+        <>
+          <p className={EMPTY_TITLE_CLASS}>{emptyTitle}</p>
+          <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>{emptyBody}</p>
+        </>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-left">
+            <thead>
+              <tr className="border-b border-border">
+                <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Máy chủ</th>
+                <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>IP</th>
+                <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Trạng thái</th>
+                <th className={`py-2 ${TABLE_HEADER_CLASS}`}>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {machines.map((machine) => (
+                <tr key={machine.id} className="border-b border-border/70">
+                  <td className="py-3 pr-3">
+                    <p className={TABLE_CELL_CLASS}>{machine.name}</p>
+                    <p className={CARD_META_CLASS}>{machine.osImage || machine.plan}</p>
+                  </td>
+                  <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>
+                  <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.stateLabel}</td>
+                  <td className="py-3">
+                    <Link href={`/${machine.id}#${hash}`} className={LINK_ACCENT_CLASS}>
+                      {actionLabel}
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

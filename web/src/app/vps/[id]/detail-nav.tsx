@@ -1,0 +1,23 @@
+import { LINK_ACCENT_CLASS } from "@/storefront/typography";
+import { CARD_PORTAL } from "@/storefront/effects";
+
+const ITEMS = [
+  ["#overview", "Tổng quan & trạng thái"],
+  ["#power", "Điều khiển máy chủ"],
+  ["#console", "Console"],
+  ["#snapshot", "Snapshot"],
+  ["#backup", "Backup"],
+  ["#renew", "Gia hạn & thời hạn"],
+] as const;
+
+export function VpsDetailNav() {
+  return (
+    <nav className={`${CARD_PORTAL} flex flex-wrap gap-4`}>
+      {ITEMS.map(([href, label]) => (
+        <a key={href} href={href} className={LINK_ACCENT_CLASS}>
+          {label}
+        </a>
+      ))}
+    </nav>
+  );
+}

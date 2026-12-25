@@ -78,7 +78,7 @@ export function VpsRecoveryActions({
 
   return (
     <div className="space-y-4">
-      <section className={CARD_PORTAL}>
+      <section id="console" className={CARD_PORTAL}>
         <h2 className={BODY_CLASS}>Console</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>Mở màn hình máy khi cần vào hệ điều hành trực tiếp.</p>
         {usable ? (
@@ -113,7 +113,7 @@ export function VpsRecoveryActions({
         )}
       </section>
 
-      <section className={CARD_PORTAL}>
+      <section id="snapshot" className={CARD_PORTAL}>
         <h2 className={BODY_CLASS}>Ảnh chụp</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
           {!readable
@@ -212,7 +212,7 @@ export function VpsRecoveryActions({
         ) : null}
       </section>
 
-      <section className={CARD_PORTAL}>
+      <section id="backup" className={CARD_PORTAL}>
         <h2 className={BODY_CLASS}>Sao lưu</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
           {!readable

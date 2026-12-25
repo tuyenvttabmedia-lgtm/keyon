@@ -16,7 +16,7 @@ export default async function VpsBillingPage() {
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
   return (
     <div className="space-y-6">
-      <h1 className={SECTION_TITLE_CLASS}>Hóa đơn và thanh toán</h1>
+      <h1 className={SECTION_TITLE_CLASS}>Đơn hàng & thanh toán</h1>
       <section className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Đơn dịch vụ cloud</h2>
         {data.orders.length === 0 ? (
