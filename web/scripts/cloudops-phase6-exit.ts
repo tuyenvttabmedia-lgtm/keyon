@@ -27,6 +27,9 @@ async function main() {
     return;
   }
 
+  process.env.CLOUDOPS_LIVE_PROVISION = "1";
+  process.env.CLOUDOPS_AUTO_PROVISION = "1";
+
   for (const file of [
     "src/server/payment/money.ts",
     "src/app/api/webhooks/sepay/route.ts",

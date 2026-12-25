@@ -5,6 +5,8 @@ import { getCustomerCloudService } from "@/server/cloudops/access";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
+import { listCloudOperations } from "@/server/cloudops/operations";
+import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
 import { VpsPowerActions } from "./power-actions";
 import { VpsRecoveryActions } from "./recovery-actions";
 import {
@@ -35,6 +37,7 @@ export default async function VpsPortalDetailPage({
   if (!service) notFound();
   const resource = service.resources[0];
   const recovery = resource ? await readCustomerCloudRecovery(actor, service.id) : null;
+  const operations = await listCloudOperations({ cloudServiceId: service.id }, 8);
   const usable = service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now();
 
   return (
@@ -53,9 +56,23 @@ export default async function VpsPortalDetailPage({
             <dd className={FIELD_VALUE_CLASS}>{resource?.ipv4 || "Đang cấp"}</dd>
           </div>
           <div>
+            <dt className={FORM_LABEL_CLASS}>Hostname</dt>
+            <dd className={FIELD_VALUE_CLASS}>{resource?.hostname || resource?.providerResourceId || "Đang cấp"}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Gói</dt>
+            <dd className={FIELD_VALUE_CLASS}>{service.planCode}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
+            <dd className={FIELD_VALUE_CLASS}>{service.datacenter}</dd>
+          </div>
+          <div>
             <dt className={FORM_LABEL_CLASS}>Trạng thái</dt>
             <dd className={FIELD_VALUE_CLASS}>
               {cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận"}
+              {" · "}
+              {cloudServiceLifecycleLabel({ status: service.status, expiresAt: service.expiresAt })}
             </dd>
           </div>
           <div>
@@ -87,6 +104,19 @@ export default async function VpsPortalDetailPage({
           <div className="mt-3">
             <VpsPowerActions serviceId={service.id} />
           </div>
+        </section>
+      ) : null}
+      {operations.length > 0 ? (
+        <section className={CARD_PORTAL}>
+          <h2 className={BODY_CLASS}>Thao tác gần đây</h2>
+          <ul className="mt-3 space-y-2">
+            {operations.map((row) => (
+              <li key={row.id} className={CARD_META_CLASS}>
+                {row.type} · {row.status}
+                {row.status === "UNKNOWN" ? " · Đang đối soát, chưa gửi lại" : ""}
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
       {recovery ? (

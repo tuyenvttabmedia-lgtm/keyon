@@ -9,6 +9,7 @@ import { refreshOrderCompletion } from "@/server/fulfillment/engine";
 import { encryptPayload } from "@/lib/crypto";
 import { enqueueEmail } from "@/server/queue";
 import { getCustomerCloudService } from "@/server/cloudops/access";
+import { cloudOpsGraceMs } from "@/server/cloudops/gates";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import {
   OvhHttpError,
@@ -427,7 +428,7 @@ export async function runPaidCloudRenewals() {
 
 export async function expireOverdueCloudServices() {
   const rows = await prisma.cloudService.findMany({
-    where: { status: "ACTIVE", expiresAt: { lt: new Date() } },
+    where: { status: "ACTIVE", expiresAt: { lt: new Date(Date.now() - cloudOpsGraceMs()) } },
     include: { resources: { take: 1 } },
     take: 20,
   });

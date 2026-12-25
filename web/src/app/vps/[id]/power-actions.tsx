@@ -17,6 +17,9 @@ export function VpsPowerActions({ serviceId }: { serviceId: string }) {
   const [error, setError] = useState("");
 
   async function run(action: string) {
+    if (action !== "start" && !window.confirm(action === "stop" ? "Tắt máy này?" : "Khởi động lại máy này?")) {
+      return;
+    }
     setPending(action);
     setError("");
     try {

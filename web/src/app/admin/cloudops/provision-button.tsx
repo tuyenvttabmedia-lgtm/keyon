@@ -13,10 +13,47 @@ export function CloudOpsProvisionButton({ jobId }: { jobId: string }) {
     setLoading(true);
     setMessage("");
     try {
+      const previewResponse = await fetch(`/api/admin/cloudops/provision?jobId=${encodeURIComponent(jobId)}`);
+      const preview = (await previewResponse.json()) as {
+        error?: string;
+        orderCode?: string;
+        customerEmail?: string;
+        sku?: string;
+        os?: string;
+        region?: string;
+        quantity?: number;
+        providerChargeKnown?: boolean;
+        providerCharge?: { priceText?: string } | null;
+        recordedCostVnd?: number;
+      };
+      if (!previewResponse.ok) {
+        setMessage(preview.error || "Không đọc được thông tin cấp phát.");
+        return;
+      }
+      const charge = preview.providerChargeKnown
+        ? preview.providerCharge?.priceText || "đã có báo giá"
+        : "chưa có báo giá OVHcloud";
+      const confirmed = window.confirm(
+        [
+          `Cấp phát máy cho đơn ${preview.orderCode ?? ""}?`,
+          `Khách: ${preview.customerEmail ?? ""}`,
+          `SKU: ${preview.sku ?? ""}`,
+          `Hệ điều hành: ${preview.os ?? ""}`,
+          `Region: ${preview.region ?? ""}`,
+          `Số lượng: ${preview.quantity ?? 1}`,
+          `Phí OVHcloud: ${charge}`,
+          "Phí Backup Standard: chưa xác minh.",
+          "Lệnh này có thể phát sinh phí trên tài khoản OVHcloud.",
+        ].join("\n"),
+      );
+      if (!confirmed) {
+        setMessage("Đã hủy cấp phát.");
+        return;
+      }
       const response = await fetch("/api/admin/cloudops/provision", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId }),
+        body: JSON.stringify({ jobId, confirm: true }),
       });
       const body = (await response.json()) as {
         error?: string;

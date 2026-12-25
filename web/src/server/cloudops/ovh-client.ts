@@ -162,6 +162,13 @@ export async function ovhGet(
   return ovhSigned(credentials, "GET", path, "", 15_000);
 }
 
+export async function ovhCatalogGet(credentials: OvhCredentials, path: string): Promise<unknown> {
+  if (path !== "/order/catalog/public/vps?ovhSubsidiary=WE") {
+    throw new Error("OVH path is not allowed for CloudOps catalog");
+  }
+  return ovhSigned(credentials, "GET", path, "", 15_000);
+}
+
 export function assertOvhProvisionCall(method: "GET" | "POST", path: string) {
   const allowed = method === "GET" ? PROVISION_GET.test(path) : PROVISION_POST.test(path);
   if (!allowed) {

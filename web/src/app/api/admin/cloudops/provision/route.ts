@@ -9,7 +9,48 @@ import { provisionPaidCloudOrder } from "@/server/cloudops/provision";
 
 const schema = z.object({
   jobId: z.string().min(1),
+  confirm: z.literal(true),
 });
+
+export async function GET(req: Request) {
+  try {
+    await requireStaffSession({ capability: "fulfillment" });
+    const jobId = new URL(req.url).searchParams.get("jobId") ?? "";
+    if (!jobId) throw new AppError("Thiếu việc giao", 400, "JOB_REQUIRED");
+    const job = await prisma.fulfillmentJob.findUnique({
+      where: { id: jobId },
+      include: {
+        order: { select: { code: true, email: true, status: true } },
+        orderItem: { include: { variant: { select: { sku: true, costVnd: true, priceVnd: true } } } },
+      },
+    });
+    if (!job) throw new AppError("Không tìm thấy việc giao", 404, "JOB_NOT_FOUND");
+    const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: job.orderItem.variant.sku } });
+    const cost = await prisma.cloudCostRecord.findFirst({
+      where: { orderItemId: job.orderItemId },
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json({
+      orderCode: job.order.code,
+      customerEmail: job.order.email,
+      orderStatus: job.order.status,
+      sku: job.orderItem.variant.sku,
+      os: job.orderItem.title,
+      region: mapping?.datacenter ?? "YNM",
+      planCode: mapping?.planCode ?? null,
+      quantity: job.orderItem.quantity,
+      salePriceVnd: job.orderItem.variant.priceVnd,
+      recordedCostVnd: job.orderItem.variant.costVnd,
+      providerCharge: cost
+        ? { currency: cost.currency, amountCents: cost.amountCents, priceText: cost.priceText }
+        : null,
+      providerChargeKnown: Boolean(cost),
+      backupFee: "unknown",
+    });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
 
 export async function POST(req: Request) {
   try {

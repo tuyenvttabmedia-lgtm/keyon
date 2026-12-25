@@ -1,0 +1,46 @@
+# CloudOps — Nhật ký triển khai core features
+
+Ngày: 2026-12-25. Phạm vi: code và database local. Không deploy production. Không migrate production. Không bật cấp phát live.
+
+Baseline: `docs/cloudops/reports/CLOUDOPS_FEATURE_BY_FEATURE_AUDIT.md`.
+
+## Đã làm
+
+1. `CLOUDOPS_AUTO_PROVISION` và `CLOUDOPS_LIVE_PROVISION` mặc định tắt. Thêm phương thức thanh toán không tự bật cấp phát.
+2. Thêm `CloudOperation`, `CloudOpsAlert`, `CloudFxSnapshot`, `CloudCatalogPlan`, `CloudCostSnapshot`. Migration local: `20261225020000_cloudops_operations_foundation`.
+3. Timeout trước checkout thành `UNKNOWN`, không còn `FAILED` để thử lại mù.
+4. Power, console, snapshot, backup ghi operation. Timeout thành `UNKNOWN` và chặn gửi lại khi chưa đối soát xong.
+5. Giao máy thủ công gọi OVHcloud và chỉ lưu mật khẩu khi máy `running` và IPv4 khớp.
+6. Nút cấp phát admin đọc preview và hỏi xác nhận phí trước khi POST.
+7. Mở `/admin/cloudops` không còn backfill. Backfill là lệnh riêng, có quyền và audit.
+8. `/admin/cloudops` có các mục tổng quan, đơn, dịch vụ, tài nguyên, thao tác, nhà cung cấp, catalog/giá, gia hạn, cảnh báo. CS không thấy giá vốn.
+9. Đồng bộ catalog VPS WE tách khỏi catalog bán. Giá bán không đổi.
+10. Snapshot tỷ giá chốt 26.150 ngày 2026-12-24. Tỷ giá cũ hơn 36 giờ thì cảnh báo stale. Không tự lấy tỷ giá ngày từ nguồn chưa duyệt.
+11. Sync không còn ghi hạn OVHcloud đè hạn KEYON.
+12. Grace period mặc định 0 giờ qua `CLOUDOPS_GRACE_HOURS`.
+13. Reinstall có route và flag `CLOUDOPS_REINSTALL` mặc định tắt. Kể cả khi bật, lệnh vẫn từ chối vì chưa nghiệm thu trên máy thật.
+14. Worker có queue BullMQ `cloudops`. Sweeper hiện tại vẫn chạy để trạng thái đọc lại được từ DB.
+15. Portal hiện hostname, gói, khu vực, vòng đời và thao tác gần đây. Tắt máy và khởi động lại cần xác nhận.
+
+## Kiểm tra đã chạy
+
+- `npx tsc --noEmit` — PASS
+- `scripts/cloudops-safety-exit.ts` — PASS
+- Phase 1–9 exit local/mock — PASS
+- `test:payment-window` — PASS
+- Local `/admin/cloudops` chưa đăng nhập trả 307 `/login`
+- Local `/products/cloud-server` trả 200, có VPS-2 và giá 454.000
+
+## Known issues
+
+- Production vẫn chạy commit `6215f25`. Code mới chưa lên production, nên production vẫn bật auto-provision mặc định.
+- Chưa có máy VPS thật, chưa có đơn pilot đã thanh toán, OVHcloud vẫn 0 payment method.
+- Catalog sync chưa gọi live trong lượt này. Parser theo catalog public đã đọc trước đó; cần đối chiếu lại khi Owner cho đọc catalog.
+- Nguồn FX ngày chưa được Owner duyệt. Job chỉ giữ snapshot và cảnh báo stale.
+- Phí Backup Standard vẫn unknown. Margin chưa đầy đủ.
+- Đối soát tự động cho snapshot revert/delete và backup restore khi `UNKNOWN` mới dừng ở mức chặn gửi lại. Chưa có bước reconcile provider hoàn chỉnh cho các lệnh đó.
+- Tách khóa mã hóa credential OVH khỏi `DELIVERY_ENCRYPTION_KEY` chưa làm. `CLOUDOPS_CREDENTIAL_KEY` mới được ghi chú, chưa đổi đường mã hóa đang chạy.
+- `test:sepay` local dừng ở P2 vì `Invalid SePay PG IPN secret`. Code Payment/SePay không bị sửa trong lượt này. Phase 2 vẫn xác nhận webhook không gọi OVHcloud.
+- Không đăng nhập được admin local trong browser, nên chưa có screenshot bàn vận hành sau đăng nhập.
+- Reinstall, VPS Windows, Dedicated Server và Public Cloud chưa mở live.
+- `keyon-worker` production vẫn online 9 giờ, 46 restart lịch sử, 0 unstable restart. Log gần nhất chỉ có sync chỉ đọc, 0 máy.

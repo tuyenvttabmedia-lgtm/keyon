@@ -12,6 +12,12 @@ import {
   ovhProvisionCall,
   type OvhCredentials,
 } from "@/server/cloudops/ovh-client";
+import { cloudOpsProvisionBlockReason } from "@/server/cloudops/gates";
+import {
+  beginCloudOperation,
+  finishCloudOperation,
+} from "@/server/cloudops/operations";
+import { verifyCloudOpsMachineReady } from "@/server/cloudops/ready";
 
 const RUNNING_STALE_MS = 120_000;
 
@@ -250,11 +256,12 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
   }
   if (!serviceName) {
     await markAttempt(attempt.id, {
-      status: attempt.checkoutStartedAt
-        ? "UNKNOWN"
-        : attempt.status === "RUNNING" || attempt.status === "QUEUED"
-          ? "FAILED"
-          : attempt.status,
+      status:
+        attempt.status === "UNKNOWN" || attempt.checkoutStartedAt
+          ? "UNKNOWN"
+          : attempt.status === "RUNNING" || attempt.status === "QUEUED"
+            ? "FAILED"
+            : attempt.status,
       errorNote: note("Chưa thấy tên máy trên đơn OVHcloud"),
     });
     const fresh = await prisma.cloudProvisionAttempt.findUnique({ where: { id: attempt.id } });
@@ -280,6 +287,21 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
       serviceName,
       ipv4: null,
       note: "Máy đã đặt, đang chờ IP",
+    };
+  }
+  const ready = await verifyCloudOpsMachineReady({ serviceName, ipv4: machine.ipv4 });
+  if (!ready.ok) {
+    await markAttempt(attempt.id, {
+      status: "WAITING_MACHINE",
+      serviceName,
+      errorNote: note(ready.note),
+    });
+    return {
+      orderItemId,
+      status: "WAITING_MACHINE",
+      serviceName,
+      ipv4: machine.ipv4,
+      note: ready.note,
     };
   }
 
@@ -312,6 +334,40 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
 }
 
 export async function provisionPaidCloudOrder(orderItemId: string): Promise<CloudOpsProvisionResult> {
+  const result = await provisionPaidCloudOrderInner(orderItemId);
+  const item = await prisma.orderItem.findUnique({
+    where: { id: orderItemId },
+    select: { id: true, orderId: true, cloudService: { select: { id: true } } },
+  });
+  if (item && result.status !== "RUNNING") {
+    const operation = await beginCloudOperation({
+      type: "PROVISION",
+      idempotencyKey: `cloudops-provision:${orderItemId}`,
+      actorSource: "WORKER",
+      cloudServiceId: item.cloudService?.id ?? null,
+      orderId: item.orderId,
+      orderItemId: item.id,
+      providerResourceId: result.serviceName,
+    });
+    const status =
+      result.status === "SUCCEEDED"
+        ? "SUCCEEDED"
+        : result.status === "UNKNOWN" || result.status === "WAITING_MACHINE"
+          ? "UNKNOWN"
+          : "FAILED";
+    if (operation.status !== "SUCCEEDED" || status !== "SUCCEEDED") {
+      await finishCloudOperation(operation.id, {
+        status,
+        providerResourceId: result.serviceName,
+        safeErrorMessage: result.note,
+        retryEligible: status === "FAILED",
+      });
+    }
+  }
+  return result;
+}
+
+async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudOpsProvisionResult> {
   const item = await prisma.orderItem.findUnique({
     where: { id: orderItemId },
     include: {
@@ -363,6 +419,17 @@ export async function provisionPaidCloudOrder(orderItemId: string): Promise<Clou
   if (existing?.checkoutStartedAt) {
     await markAttempt(existing.id, { status: "UNKNOWN", errorNote: note("Cần đối soát trước khi đặt lại") });
     return reconcileCloudProvision(orderItemId);
+  }
+
+  const blocked = cloudOpsProvisionBlockReason(item.variant.sku);
+  if (blocked) {
+    return {
+      orderItemId,
+      status: "FAILED",
+      serviceName: null,
+      ipv4: null,
+      note: blocked,
+    };
   }
 
   const attempt = await prisma.cloudProvisionAttempt.upsert({
@@ -494,7 +561,20 @@ export async function provisionPaidCloudOrder(orderItemId: string): Promise<Clou
         : error instanceof Error
           ? error.message
           : "Không cấp phát được";
-    await markAttempt(attempt.id, { status: timedOut ? "FAILED" : "FAILED", errorNote: note(message) });
+    if (timedOut) {
+      await markAttempt(attempt.id, {
+        status: "UNKNOWN",
+        errorNote: note("Chưa xác định kết quả gọi OVHcloud trước khi đặt máy"),
+      });
+      return {
+        orderItemId,
+        status: "UNKNOWN",
+        serviceName: null,
+        ipv4: null,
+        note: "Chưa xác định kết quả gọi OVHcloud trước khi đặt máy",
+      };
+    }
+    await markAttempt(attempt.id, { status: "FAILED", errorNote: note(message) });
     return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: note(message) };
   }
 }

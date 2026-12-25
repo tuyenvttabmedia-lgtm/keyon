@@ -28,6 +28,7 @@ async function main() {
     return;
   }
 
+  process.env.CLOUDOPS_LIVE_PROVISION = "1";
   assert(!staffHasCapability("CS", "fulfillment"), "CS không được cấp phát");
   assert(staffHasCapability("FULFILLMENT", "fulfillment"), "FULFILLMENT được cấp phát");
   console.log("PASS quyền cấp phát");

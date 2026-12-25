@@ -1,7 +1,13 @@
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { OvhHttpError, ovhRecoveryCall, type OvhCredentials } from "@/server/cloudops/ovh-client";
+import {
+  beginCloudOperation,
+  findOpenCloudOperation,
+  finishCloudOperation,
+} from "@/server/cloudops/operations";
 import type { CustomerActor } from "@/server/org/customer-order-access";
+import type { CloudOperationType } from "@prisma/client";
 
 export type CloudOpsSnapshotView = {
   createdAt: string;
@@ -112,6 +118,25 @@ export async function readCustomerCloudRecovery(actor: CustomerActor, serviceId:
   }
 }
 
+const SNAPSHOT_TYPES: CloudOperationType[] = ["SNAPSHOT_CREATE", "SNAPSHOT_REVERT", "SNAPSHOT_DELETE"];
+const BACKUP_TYPES: CloudOperationType[] = ["BACKUP_RESTORE"];
+
+async function blockIfUncertain(serviceId: string, types: CloudOperationType[]) {
+  const open = await findOpenCloudOperation({ cloudServiceId: serviceId, types });
+  if (!open) return null;
+  if (open.status === "UNKNOWN") {
+    return {
+      ok: false as const,
+      status: 409,
+      error: "Lệnh trước chưa xác định kết quả. Hệ thống đang đối soát, chưa gửi lại.",
+    };
+  }
+  if (open.status === "RUNNING" || open.status === "PENDING") {
+    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
+  }
+  return null;
+}
+
 export async function openCustomerCloudConsole(actor: CustomerActor, serviceId: string) {
   const owned = await ownedMachine(actor, serviceId);
   if (!owned.ok) return owned;
@@ -120,12 +145,42 @@ export async function openCustomerCloudConsole(actor: CustomerActor, serviceId: 
   }
   const credentials = await resolveOvhCredentials();
   if (!credentials) return { ok: false as const, status: 503, error: "Chưa kết nối được máy" };
+  const operation = await beginCloudOperation({
+    type: "CONSOLE",
+    idempotencyKey: `cloudops-console:${serviceId}:${Date.now()}`,
+    actorId: actor.id,
+    actorSource: "CUSTOMER",
+    cloudServiceId: owned.service.id,
+    cloudResourceId: owned.service.resources[0]?.id,
+    orderId: owned.service.orderId,
+    orderItemId: owned.service.orderItemId,
+    providerResourceId: owned.serviceName,
+  });
   try {
     const url = safeConsoleUrl(await ovhRecoveryCall(credentials, "POST", `/vps/${owned.serviceName}/getConsoleUrl`));
-    if (!url) return { ok: false as const, status: 502, error: "Chưa mở được console" };
+    if (!url) {
+      await finishCloudOperation(operation.id, {
+        status: "FAILED",
+        safeErrorCode: "CONSOLE_URL_REJECTED",
+        safeErrorMessage: "Chưa mở được console",
+      });
+      return { ok: false as const, status: 502, error: "Chưa mở được console" };
+    }
+    await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
     return { ok: true as const, status: 200, url };
-  } catch {
-    return { ok: false as const, status: 502, error: "Chưa mở được console" };
+  } catch (error) {
+    const timedOut = error instanceof OvhHttpError && error.status === 0;
+    await finishCloudOperation(operation.id, {
+      status: timedOut ? "UNKNOWN" : "FAILED",
+      safeErrorCode: timedOut ? "PROVIDER_TIMEOUT" : "PROVIDER_ERROR",
+      safeErrorMessage: "Chưa mở được console",
+      retryEligible: !timedOut,
+    });
+    return {
+      ok: false as const,
+      status: timedOut ? 409 : 502,
+      error: timedOut ? "Chưa xác định kết quả mở console. Chưa gửi lại." : "Chưa mở được console",
+    };
   }
 }
 
@@ -143,32 +198,74 @@ export async function runCustomerCloudSnapshot(input: {
   if ((input.action === "revert" || input.action === "delete") && !input.confirm) {
     return { ok: false as const, status: 400, error: "Xác nhận thao tác trước khi tiếp tục." };
   }
+  const blocked = await blockIfUncertain(owned.service.id, SNAPSHOT_TYPES);
+  if (blocked) return blocked;
   const credentials = await resolveOvhCredentials();
   if (!credentials) return { ok: false as const, status: 503, error: "Chưa kết nối được máy" };
+
+  const type =
+    input.action === "create" ? "SNAPSHOT_CREATE" : input.action === "revert" ? "SNAPSHOT_REVERT" : "SNAPSHOT_DELETE";
+  const operation = await beginCloudOperation({
+    type,
+    idempotencyKey: `cloudops-snapshot:${owned.service.id}:${input.action}:${Date.now()}`,
+    actorId: input.actor.id,
+    actorSource: "CUSTOMER",
+    cloudServiceId: owned.service.id,
+    cloudResourceId: owned.service.resources[0]?.id,
+    orderId: owned.service.orderId,
+    orderItemId: owned.service.orderItemId,
+    providerResourceId: owned.serviceName,
+  });
 
   try {
     const current = asRecord(await readOptional(credentials, `/vps/${owned.serviceName}/snapshot`));
     const hasSnapshot = Boolean(asString(current?.creationDate) || asString(current?.id));
     if (input.action === "create") {
       if (hasSnapshot) {
+        await finishCloudOperation(operation.id, {
+          status: "FAILED",
+          safeErrorCode: "SNAPSHOT_EXISTS",
+          safeErrorMessage: "Máy đã có ảnh chụp",
+        });
         return { ok: false as const, status: 409, error: "Máy đã có ảnh chụp. Xóa ảnh cũ trước khi tạo ảnh mới." };
       }
       await ovhRecoveryCall(credentials, "POST", `/vps/${owned.serviceName}/createSnapshot`, {
         description: "KEYON",
       });
+      await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
       return { ok: true as const, status: 200 };
     }
     if (!hasSnapshot) {
+      await finishCloudOperation(operation.id, {
+        status: "FAILED",
+        safeErrorCode: "SNAPSHOT_MISSING",
+        safeErrorMessage: "Máy chưa có ảnh chụp",
+      });
       return { ok: false as const, status: 409, error: "Máy chưa có ảnh chụp." };
     }
     if (input.action === "revert") {
       await ovhRecoveryCall(credentials, "POST", `/vps/${owned.serviceName}/snapshot/revert`);
+      await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
       return { ok: true as const, status: 200 };
     }
     await ovhRecoveryCall(credentials, "DELETE", `/vps/${owned.serviceName}/snapshot`);
+    await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
     return { ok: true as const, status: 200 };
-  } catch {
-    return { ok: false as const, status: 502, error: "Chưa thực hiện được thao tác ảnh chụp" };
+  } catch (error) {
+    const timedOut = error instanceof OvhHttpError && error.status === 0;
+    await finishCloudOperation(operation.id, {
+      status: timedOut ? "UNKNOWN" : "FAILED",
+      safeErrorCode: timedOut ? "PROVIDER_TIMEOUT" : "PROVIDER_ERROR",
+      safeErrorMessage: "Chưa thực hiện được thao tác ảnh chụp",
+      retryEligible: !timedOut,
+    });
+    return {
+      ok: false as const,
+      status: timedOut ? 409 : 502,
+      error: timedOut
+        ? "Chưa xác định kết quả ảnh chụp. Hệ thống sẽ đối soát trước khi gửi lại."
+        : "Chưa thực hiện được thao tác ảnh chụp",
+    };
   }
 }
 
@@ -186,8 +283,23 @@ export async function restoreCustomerCloudBackup(input: {
   if (!input.confirm) {
     return { ok: false as const, status: 400, error: "Xác nhận thao tác trước khi tiếp tục." };
   }
+  const blocked = await blockIfUncertain(owned.service.id, BACKUP_TYPES);
+  if (blocked) return blocked;
   const credentials = await resolveOvhCredentials();
   if (!credentials) return { ok: false as const, status: 503, error: "Chưa kết nối được máy" };
+
+  const operation = await beginCloudOperation({
+    type: "BACKUP_RESTORE",
+    idempotencyKey: `cloudops-backup:${owned.service.id}:${input.restorePoint}:${Date.now()}`,
+    actorId: input.actor.id,
+    actorSource: "CUSTOMER",
+    cloudServiceId: owned.service.id,
+    cloudResourceId: owned.service.resources[0]?.id,
+    orderId: owned.service.orderId,
+    orderItemId: owned.service.orderItemId,
+    providerResourceId: owned.serviceName,
+    providerReference: input.restorePoint,
+  });
 
   try {
     const points = await ovhRecoveryCall(
@@ -197,6 +309,11 @@ export async function restoreCustomerCloudBackup(input: {
     );
     const allowed = Array.isArray(points) && points.map(asString).includes(input.restorePoint);
     if (!allowed) {
+      await finishCloudOperation(operation.id, {
+        status: "FAILED",
+        safeErrorCode: "RESTORE_POINT_MISSING",
+        safeErrorMessage: "Điểm sao lưu không còn dùng được",
+      });
       return { ok: false as const, status: 400, error: "Điểm sao lưu không còn dùng được." };
     }
     await ovhRecoveryCall(credentials, "POST", `/vps/${owned.serviceName}/automatedBackup/restore`, {
@@ -204,8 +321,22 @@ export async function restoreCustomerCloudBackup(input: {
       type: "full",
       changePassword: false,
     });
+    await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
     return { ok: true as const, status: 200 };
-  } catch {
-    return { ok: false as const, status: 502, error: "Chưa khôi phục được sao lưu" };
+  } catch (error) {
+    const timedOut = error instanceof OvhHttpError && error.status === 0;
+    await finishCloudOperation(operation.id, {
+      status: timedOut ? "UNKNOWN" : "FAILED",
+      safeErrorCode: timedOut ? "PROVIDER_TIMEOUT" : "PROVIDER_ERROR",
+      safeErrorMessage: "Chưa khôi phục được sao lưu",
+      retryEligible: !timedOut,
+    });
+    return {
+      ok: false as const,
+      status: timedOut ? 409 : 502,
+      error: timedOut
+        ? "Chưa xác định kết quả khôi phục. Hệ thống sẽ đối soát trước khi gửi lại."
+        : "Chưa khôi phục được sao lưu",
+    };
   }
 }

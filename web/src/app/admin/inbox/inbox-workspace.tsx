@@ -834,7 +834,7 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
                       <div>
                         <h3 className={BODY_CLASS}>Ghi nhận máy VPS</h3>
                         <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>
-                          Hệ điều hành đơn: {cloudOpsOsFromOrderTitle(selected.orderTitle) ?? "—"} · Datacenter {CLOUDOPS_PILOT_DATACENTER_LABEL}. Máy được cấp phát sau khi thanh toán. Nếu lần cấp phát lỗi, bấm Cấp phát máy để thử lại.
+                          Hệ điều hành đơn: {cloudOpsOsFromOrderTitle(selected.orderTitle) ?? "—"} · Datacenter {CLOUDOPS_PILOT_DATACENTER_LABEL}. Cấp phát live chỉ chạy khi đã được bật. Nếu lần cấp phát lỗi hoặc chưa xác định, đối soát trước khi thử lại.
                         </p>
                         {selected.provisionStatus ? (
                           <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>

@@ -50,6 +50,14 @@ export async function POST(req: Request) {
         });
         plainPayload = serializeCloudOpsManualRecord(record);
         displayHint = cloudOpsManualDisplayHint(record);
+        const { verifyCloudOpsMachineReady } = await import("@/server/cloudops/ready");
+        const ready = await verifyCloudOpsMachineReady({
+          serviceName: record.serviceName,
+          ipv4: record.ipv4,
+        });
+        if (!ready.ok) {
+          throw new AppError(ready.note, 409, "CLOUDOPS_NOT_READY");
+        }
         await completeManualDelivery({
           jobId: body.jobId,
           plainPayload,

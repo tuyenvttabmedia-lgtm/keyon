@@ -19,7 +19,12 @@ export const QUEUE_NAMES = {
   payment: "payment",
   fulfillment: "fulfillment",
   email: "email",
+  cloudops: "cloudops",
 } as const;
+
+export type CloudOpsJobData = {
+  type: "sweep";
+};
 
 export type PaymentJobData = {
   type: "mark_succeeded";
@@ -49,6 +54,7 @@ function makeQueue<T>(name: string) {
 let paymentQueue: Queue<PaymentJobData> | null = null;
 let fulfillmentQueue: Queue<FulfillmentJobData> | null = null;
 let emailQueue: Queue<EmailJobData> | null = null;
+let cloudOpsQueue: Queue<CloudOpsJobData> | null = null;
 
 export function getPaymentQueue() {
   paymentQueue ??= makeQueue<PaymentJobData>(QUEUE_NAMES.payment);
@@ -63,6 +69,25 @@ export function getFulfillmentQueue() {
 export function getEmailQueue() {
   emailQueue ??= makeQueue<EmailJobData>(QUEUE_NAMES.email);
   return emailQueue;
+}
+
+export function getCloudOpsQueue() {
+  cloudOpsQueue ??= makeQueue<CloudOpsJobData>(QUEUE_NAMES.cloudops);
+  return cloudOpsQueue;
+}
+
+export async function enqueueCloudOpsSweep() {
+  await getCloudOpsQueue().add(
+    "sweep",
+    { type: "sweep" },
+    {
+      jobId: `cloudops_sweep_${Math.floor(Date.now() / 30000)}`,
+      removeOnComplete: 100,
+      removeOnFail: 200,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 2000 },
+    },
+  );
 }
 
 export async function enqueuePaymentSucceeded(

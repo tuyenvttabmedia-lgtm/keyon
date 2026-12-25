@@ -153,6 +153,7 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
       const image = asRecord(await readOptional(credentials, `/vps/${name}/images/current`));
 
       const ipv4 = ipv4FromList(ips) || resource.ipv4;
+      const hostname = asString(detail?.name) || asString(detail?.displayName) || resource.hostname;
       const providerState = asString(detail?.state) || null;
       const region =
         asString(datacenter?.name).toUpperCase() ||
@@ -161,25 +162,13 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
       const osImage = asString(image?.name) || resource.osImage;
       const expiresAt = expiryFromDate(asString(infos?.expiration));
       const commercialExpiresAt = resource.cloudService.expiresAt;
-      const providerAhead =
+      const providerMismatch =
         Boolean(expiresAt) &&
-        expiresAt!.getTime() > commercialExpiresAt.getTime() + 2 * 24 * 60 * 60 * 1000;
-      let renewalCoversProvider = false;
-      if (providerAhead && expiresAt) {
-        const renewal = await prisma.cloudRenewal.findFirst({
-          where: {
-            cloudServiceId: resource.cloudServiceId,
-            status: "SUCCEEDED",
-            renewedUntil: { gte: new Date(expiresAt.getTime() - 2 * 24 * 60 * 60 * 1000) },
-          },
-          select: { id: true },
-        });
-        renewalCoversProvider = Boolean(renewal);
-      }
+        Math.abs(expiresAt!.getTime() - commercialExpiresAt.getTime()) > 2 * 24 * 60 * 60 * 1000;
       const syncNote =
         ipv4 !== resource.ipv4
           ? note("IPv4 đã cập nhật từ OVHcloud")
-          : providerAhead && !renewalCoversProvider
+          : providerMismatch
             ? note("Hạn OVHcloud lệch hạn KEYON")
             : null;
 
@@ -187,6 +176,7 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
         where: { id: resource.id },
         data: {
           ipv4,
+          hostname,
           region,
           osImage,
           providerState,
@@ -197,21 +187,7 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
         },
       });
 
-      if (expiresAt && (!providerAhead || renewalCoversProvider)) {
-        await prisma.cloudService.update({
-          where: { id: resource.cloudServiceId },
-          data: {
-            expiresAt,
-            osImage,
-            status:
-              resource.cloudService.status === "CANCELLED"
-                ? "CANCELLED"
-                : expiresAt.getTime() < Date.now()
-                  ? "EXPIRED"
-                  : "ACTIVE",
-          },
-        });
-      } else if (osImage !== resource.cloudService.osImage) {
+      if (osImage !== resource.cloudService.osImage) {
         await prisma.cloudService.update({
           where: { id: resource.cloudServiceId },
           data: { osImage },
@@ -237,15 +213,24 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
     }
   }
 
-  return {
-    configured: true,
-    reachable: true,
-    providerMachineCount: providerNames.length,
-    recordedCount: resources.length,
-    synced,
-    missing,
-    unknown,
-  };
+    await prisma.cloudProviderAccount.updateMany({
+      where: { id: CLOUDOPS_PROVIDER_ACCOUNT_ID },
+      data: {
+        lastSyncAt: now,
+        lastSyncOk: true,
+        lastSyncNote: `Đồng bộ ${synced} máy, thiếu ${missing}, chưa rõ ${unknown}`,
+      },
+    });
+
+    return {
+      configured: true,
+      reachable: true,
+      providerMachineCount: providerNames.length,
+      recordedCount: resources.length,
+      synced,
+      missing,
+      unknown,
+    };
 }
 
 export function cloudOpsProviderStateLabel(state: string | null | undefined) {

@@ -149,6 +149,7 @@ model User {
   tickets       SupportTicket[]
   authSessions  AuthSession[]
   cloudPortalTickets CloudPortalTicket[]
+  cloudOperations CloudOperation[]
   totpBackupCodes TotpBackupCode[]
   organizationMemberships OrganizationMembership[]
   assignedQuoteRequests QuoteRequest[] @relation("QuoteAssignee")
@@ -797,6 +798,41 @@ enum CloudRenewalStatus {
   UNKNOWN
 }
 
+enum CloudOperationType {
+  PROVISION
+  SYNC
+  CATALOG_SYNC
+  START
+  STOP
+  REBOOT
+  CONSOLE
+  SNAPSHOT_CREATE
+  SNAPSHOT_REVERT
+  SNAPSHOT_DELETE
+  BACKUP_RESTORE
+  RENEW
+  EXPIRE_STOP
+  REINSTALL
+  HANDOFF_BACKFILL
+  READY_CHECK
+  FX_REFRESH
+}
+
+enum CloudOperationStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+  CANCELLED
+}
+
+enum CloudOpsAlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
 /// OVHcloud CloudOps account metadata. Secrets stay out of this table.
 model CloudProviderAccount {
   id          String   @id @default(cuid())
@@ -805,6 +841,11 @@ model CloudProviderAccount {
   apiEndpoint String
   subsidiary  String
   active      Boolean  @default(true)
+  lastSyncAt  DateTime?
+  lastSyncOk  Boolean?
+  lastSyncNote String?
+  lastCatalogSyncAt DateTime?
+  lastCatalogSyncNote String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -862,6 +903,9 @@ model CloudService {
   resources CloudResource[]
   renewals  CloudRenewal[]
   notices   CloudRenewalNotice[]
+  operations CloudOperation[]
+  alerts    CloudOpsAlert[]
+  costSnapshots CloudCostSnapshot[]
 
   @@index([customerEmail])
   @@index([userId])
@@ -914,6 +958,7 @@ model CloudResource {
   providerAccountId  String
   providerAccount    CloudProviderAccount @relation(fields: [providerAccountId], references: [id])
   providerResourceId String
+  hostname           String?
   ipv4               String
   region             String
   osImage            String
@@ -962,4 +1007,115 @@ model CloudCostRecord {
   amountCents     Int
   priceText       String
   createdAt       DateTime              @default(now())
+}
+
+/// Durable record of one CloudOps provider action. Secrets and console URLs stay out.
+model CloudOperation {
+  id                  String               @id @default(cuid())
+  type                CloudOperationType
+  status              CloudOperationStatus @default(PENDING)
+  idempotencyKey      String               @unique
+  actorId             String?
+  actor               User?                @relation(fields: [actorId], references: [id])
+  actorSource         String
+  cloudServiceId      String?
+  cloudService        CloudService?        @relation(fields: [cloudServiceId], references: [id])
+  cloudResourceId     String?
+  orderId             String?
+  orderItemId         String?
+  fulfillmentJobId    String?
+  providerResourceId  String?
+  providerReference   String?
+  attemptCount        Int                  @default(1)
+  safeErrorCode       String?
+  safeErrorMessage    String?
+  reconciliationNote  String?
+  retryEligible       Boolean              @default(false)
+  startedAt           DateTime?
+  finishedAt          DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  alerts CloudOpsAlert[]
+
+  @@index([status, updatedAt])
+  @@index([cloudServiceId, createdAt])
+  @@index([type, status])
+  @@index([orderItemId])
+}
+
+/// Actionable CloudOps alert. Staff can acknowledge; ordinary UI cannot delete audit history.
+model CloudOpsAlert {
+  id              String              @id @default(cuid())
+  level           String
+  code            String
+  message         String
+  status          CloudOpsAlertStatus @default(OPEN)
+  correlationId   String
+  operationId     String?
+  operation       CloudOperation?     @relation(fields: [operationId], references: [id])
+  cloudServiceId  String?
+  cloudService    CloudService?       @relation(fields: [cloudServiceId], references: [id])
+  acknowledgedAt  DateTime?
+  acknowledgedBy  String?
+  resolvedAt      DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([code, status])
+}
+
+/// FX snapshot used only for cost reporting. Sale prices stay unchanged.
+model CloudFxSnapshot {
+  id             String   @id @default(cuid())
+  source         String
+  baseCurrency   String
+  quoteCurrency  String
+  rateVnd        Int
+  capturedAt     DateTime
+  note           String?
+  createdAt      DateTime @default(now())
+
+  @@index([capturedAt])
+}
+
+/// Provider catalog cache. Separate from the KEYON sellable catalog.
+model CloudCatalogPlan {
+  id           String   @id @default(cuid())
+  planCode     String
+  datacenter   String
+  duration     String
+  currency     String
+  amountCents  Int?
+  priceText    String?
+  osImages     Json?
+  syncedAt     DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([planCode, datacenter, duration])
+}
+
+/// Historical cost view for one service or order item. Does not rewrite sale price.
+model CloudCostSnapshot {
+  id                   String        @id @default(cuid())
+  cloudServiceId       String?
+  cloudService         CloudService? @relation(fields: [cloudServiceId], references: [id])
+  orderItemId          String?
+  sku                  String
+  providerCurrency     String?
+  providerAmountCents  Int?
+  fxRateVnd            Int?
+  fxCapturedAt         DateTime?
+  fxSource             String?
+  estimatedCostVnd     Int?
+  salePriceVnd         Int
+  backupFeeStatus      String
+  marginComplete       Boolean       @default(false)
+  note                 String?
+  createdAt            DateTime      @default(now())
+
+  @@index([sku, createdAt])
+  @@index([cloudServiceId, createdAt])
 }

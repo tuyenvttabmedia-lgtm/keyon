@@ -2,14 +2,14 @@ import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { CLOUDOPS_PILOT_SKUS, isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { childLogger } from "@/lib/logger";
+import { cloudOpsAutoProvisionEnabled, cloudOpsLiveProvisionEnabled } from "@/server/cloudops/gates";
 import { provisionPaidCloudOrder, reconcileOpenCloudProvisions } from "@/server/cloudops/provision";
+import { enqueueCloudOpsSweep } from "@/server/queue";
 
 const log = childLogger("cloudops-auto");
 const RETRY_FAILED_MS = 60_000;
 
-export function cloudOpsAutoProvisionEnabled() {
-  return (process.env.CLOUDOPS_AUTO_PROVISION ?? "1").trim() !== "0";
-}
+export { cloudOpsAutoProvisionEnabled };
 
 function canAutoStart(attempt: { status: string; checkoutStartedAt: Date | null; updatedAt: Date } | null) {
   if (!attempt) return true;
@@ -21,7 +21,9 @@ function canAutoStart(attempt: { status: string; checkoutStartedAt: Date | null;
 }
 
 export async function runPaidCloudAutoProvisions() {
-  if (!cloudOpsAutoProvisionEnabled()) return { enabled: false, started: 0 };
+  if (!cloudOpsAutoProvisionEnabled() || !cloudOpsLiveProvisionEnabled()) {
+    return { enabled: false, started: 0 };
+  }
 
   const jobs = await prisma.fulfillmentJob.findMany({
     where: {
@@ -93,6 +95,7 @@ export function startCloudOpsAutoProvisionSweeper() {
   if (!Number.isFinite(everyMs) || everyMs <= 0) return;
 
   const tick = () => {
+    void enqueueCloudOpsSweep().catch((err) => log.warn({ err }, "cloudops queue enqueue failed"));
     void reconcileOpenCloudProvisions()
       .then(() => runPaidCloudAutoProvisions())
       .then((result) => {

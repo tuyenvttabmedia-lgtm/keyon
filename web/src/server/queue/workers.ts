@@ -5,7 +5,18 @@ import {
   type PaymentJobData,
   type FulfillmentJobData,
   type EmailJobData,
+  type CloudOpsJobData,
 } from "./index";
+import { syncCloudOpsResources } from "@/server/cloudops/sync";
+import { reconcileOpenCloudProvisions } from "@/server/cloudops/provision";
+import { runPaidCloudAutoProvisions } from "@/server/cloudops/auto-provision";
+import {
+  runPaidCloudRenewals,
+  expireOverdueCloudServices,
+  sendCloudRenewalReminders,
+  reconcileCloudExpiry,
+} from "@/server/cloudops/renewal";
+import { refreshCloudFxSnapshot } from "@/server/cloudops/fx";
 import { markPaymentSucceeded } from "@/server/payment/money";
 import { processFulfillmentForOrder, runFulfillmentJob } from "@/server/fulfillment/engine";
 import { sendMail } from "@/server/mail";
@@ -41,6 +52,21 @@ export function startWorkers() {
     { connection: bullConnection() },
   );
 
+  const cloudOpsWorker = new Worker<CloudOpsJobData>(
+    QUEUE_NAMES.cloudops,
+    async () => {
+      await reconcileOpenCloudProvisions();
+      await runPaidCloudAutoProvisions();
+      await syncCloudOpsResources();
+      await runPaidCloudRenewals();
+      await expireOverdueCloudServices();
+      await sendCloudRenewalReminders();
+      await reconcileCloudExpiry();
+      await refreshCloudFxSnapshot();
+    },
+    { connection: bullConnection(), concurrency: 1 },
+  );
+
   const emailWorker = new Worker<EmailJobData>(
     QUEUE_NAMES.email,
     async (job) => {
@@ -54,13 +80,13 @@ export function startWorkers() {
     { connection: bullConnection() },
   );
 
-  for (const w of [paymentWorker, fulfillmentWorker, emailWorker]) {
+  for (const w of [paymentWorker, fulfillmentWorker, emailWorker, cloudOpsWorker]) {
     w.on("completed", (job) => log.info({ queue: w.name, id: job.id }, "job completed"));
     w.on("failed", (job, err) =>
       log.error({ queue: w.name, id: job?.id, err }, "job failed"),
     );
   }
 
-  log.info("BullMQ workers started (payment, fulfillment, email)");
-  return { paymentWorker, fulfillmentWorker, emailWorker };
+  log.info("BullMQ workers started (payment, fulfillment, email, cloudops)");
+  return { paymentWorker, fulfillmentWorker, emailWorker, cloudOpsWorker };
 }
