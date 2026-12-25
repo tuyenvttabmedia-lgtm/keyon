@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { noindexMetadata } from "@/server/seo/noindex";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { countPortalUnreadNotifications, loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
-import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
+import { cloudOpsStorefrontOrigin, portalLoginNext } from "@/lib/cloudops-portal";
 import { PortalChrome } from "./portal-chrome";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +14,10 @@ export const metadata: Metadata = noindexMetadata("Cloud Portal KEYON");
 
 export default async function VpsPortalLayout({ children }: { children: React.ReactNode }) {
   const session = await readPortalSession();
-  if (!session) return children;
+  if (!session) {
+    const returnPath = (await headers()).get("x-keyon-portal-path");
+    redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent(portalLoginNext(returnPath))}`);
+  }
   const displayName = session.name?.trim() || session.email;
   const actor = { id: session.id, email: session.email };
   const [data, hosting, unreadNotifications] = await Promise.all([
