@@ -8,7 +8,13 @@ import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudop
 import { CARD_META_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
-import { portalListHref, portalQueryMatch } from "@/lib/portal-copy";
+import {
+  PORTAL_ACTIVITY_TAKE,
+  portalCustomerActionError,
+  portalListCapped,
+  portalListHref,
+  portalQueryMatch,
+} from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +30,7 @@ export default async function VpsActivityPage({
   const [services, data] = await Promise.all([listCustomerCloudServices(actor), loadPortalDashboard(actor)]);
   const names = new Map(data.machines.map((machine) => [machine.id, machine.name]));
   const ids = services.map((service) => service.id);
-  const operations = ids.length === 0 ? [] : await listCloudOperations({ cloudServiceId: { in: ids } }, 50);
+  const operations = ids.length === 0 ? [] : await listCloudOperations({ cloudServiceId: { in: ids } }, PORTAL_ACTIVITY_TAKE);
   const openStatuses = new Set(["RUNNING", "UNKNOWN", "PENDING"]);
   const grouped =
     view === "open"
@@ -60,7 +66,7 @@ export default async function VpsActivityPage({
         <Link href={portalListHref("/activity", { view: "failed", q: query })} className={view === "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Chưa thành công</Link>
       </div>
       {operations.length === 0 ? (
-        <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên dịch vụ cloud sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }]} />
+        <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên dịch vụ cloud sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }]} />
       ) : visible.length === 0 ? (
         <PortalEmptyPanel
           title={query ? "Không có thao tác khớp từ khóa" : "Không có thao tác trong nhóm này"}
@@ -87,7 +93,7 @@ export default async function VpsActivityPage({
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.cloudServiceId ? names.get(row.cloudServiceId) || "Dịch vụ cloud" : "—"}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
                       {cloudOperationStatusLabel(row.status)}
-                      {row.safeErrorMessage ? ` · ${row.safeErrorMessage}` : ""}
+                      {row.safeErrorMessage ? ` · ${portalCustomerActionError(row.safeErrorMessage)}` : ""}
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.createdAt.toLocaleString("vi-VN")}</td>
                     <td className="py-3">
@@ -104,6 +110,9 @@ export default async function VpsActivityPage({
               </tbody>
             </table>
           </div>
+          {portalListCapped(operations.length, PORTAL_ACTIVITY_TAKE) ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các thao tác mới nhất.</p>
+          ) : null}
         </section>
       )}
     </div>

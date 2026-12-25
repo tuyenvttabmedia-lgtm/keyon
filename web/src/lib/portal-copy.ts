@@ -18,6 +18,9 @@ export function portalCustomerActionError(error: string | null | undefined) {
   if (value === "Cài lại máy đang tắt." || value === "Cài lại máy chưa được mở trên máy thật.") {
     return "Cài lại máy chưa khả dụng trên portal. Liên hệ hỗ trợ KEYON trong giờ làm việc.";
   }
+  if (/[A-Za-z]{3,}/.test(value) && !/[À-ỹ]/.test(value)) {
+    return "Chưa thực hiện được thao tác. Liên hệ hỗ trợ KEYON trong giờ làm việc.";
+  }
   return value;
 }
 
@@ -42,6 +45,16 @@ export function portalQueryMatch(query: string, ...parts: Array<string | null | 
 export function portalProductHref(storefront: string, slug: string, variantId?: string | null) {
   const base = `${storefront.replace(/\/$/, "")}/products/${slug}`;
   return variantId ? `${base}?variant=${encodeURIComponent(variantId)}` : base;
+}
+
+export const PORTAL_PURCHASE_TAKE = 120;
+export const PORTAL_CLOUD_ORDER_TAKE = 120;
+export const PORTAL_TICKET_TAKE = 80;
+export const PORTAL_NOTIFICATION_TAKE = 80;
+export const PORTAL_ACTIVITY_TAKE = 80;
+
+export function portalListCapped(count: number, take: number) {
+  return count >= take;
 }
 
 export function portalListHref(path: string, opts?: { view?: string | null; q?: string | null }) {

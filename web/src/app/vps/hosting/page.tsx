@@ -1,6 +1,7 @@
 import { requirePortalPage } from "../portal-gate";
 import { loadHostingCatalog } from "@/server/cloudops/hosting-catalog";
 import { loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
+import { PORTAL_PURCHASE_TAKE, portalListCapped } from "@/lib/portal-copy";
 import { HostingBoard } from "./hosting-board";
 
 export const dynamic = "force-dynamic";
@@ -21,12 +22,13 @@ export default async function VpsHostingPage({
       storefront={storefront}
       initialQuery={(q ?? "").trim()}
       catalogOpen={catalog.length > 0}
+      listCapped={portalListCapped(purchases.length, PORTAL_PURCHASE_TAKE)}
       services={purchases.map((row) => ({
         id: row.id,
         name: row.name,
         code: row.orderCode,
         plan: row.plan,
-        domain: "Chưa gắn tên miền",
+        domain: "Thông tin tên miền hiện sau khi cấp phát",
         status: row.paid ? "paid" : "pending",
         statusLabel: row.paid ? "Đã thanh toán" : row.statusLabel,
         expiresLabel: "Theo đơn hàng",

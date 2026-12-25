@@ -8,6 +8,7 @@ import {
   loadPortalSslPurchases,
 } from "@/server/cloudops/portal-account";
 import { cloudOrderPaymentLabel } from "@/lib/cloudops-labels";
+import { PORTAL_CLOUD_ORDER_TAKE, PORTAL_PURCHASE_TAKE, portalListCapped } from "@/lib/portal-copy";
 import {
   CARD_META_CLASS,
   EMPTY_BODY_CLASS,
@@ -81,7 +82,7 @@ export default async function VpsBillingPage({
   });
   const paid = allOrders.filter((order) => order.paid).length;
   const unpaid = allOrders.length - paid;
-  const total = allOrders.reduce((sum, order) => sum + order.totalVnd, 0);
+  const paidTotal = allOrders.filter((order) => order.paid).reduce((sum, order) => sum + order.totalVnd, 0);
   const tabHref = (next?: "paid" | "unpaid") => {
     const params = new URLSearchParams();
     if (next) params.set("view", next);
@@ -101,7 +102,7 @@ export default async function VpsBillingPage({
         <PortalKpi icon={Receipt} tone="bg-sky-50 text-sky-700" label="Tổng đơn" value={allOrders.length} />
         <PortalKpi icon={Wallet} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={paid} />
         <PortalKpi icon={CreditCard} tone="bg-amber-50 text-amber-700" label="Chưa thanh toán" value={unpaid} />
-        <PortalKpi icon={Wallet} tone="bg-violet-50 text-violet-700" label="Tổng giá trị đơn" value={`${total.toLocaleString("vi-VN")} ₫`} />
+        <PortalKpi icon={Wallet} tone="bg-violet-50 text-violet-700" label="Giá trị đã thanh toán" value={`${paidTotal.toLocaleString("vi-VN")} ₫`} />
       </div>
       <div className="flex flex-wrap gap-3">
         <Link href={tabHref()} className={view !== "paid" && view !== "unpaid" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
@@ -119,14 +120,22 @@ export default async function VpsBillingPage({
           <>
             <p className={EMPTY_TITLE_CLASS}>Chưa có đơn dịch vụ</p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Đơn sẽ hiện tại đây sau khi bạn đặt mua trên KEYON.</p>
-            <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
-              Đặt mua dịch vụ
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-4">
+              <Link href="/buy" className={LINK_ACCENT_CLASS}>
+                Đặt mua dịch vụ
+              </Link>
+              <Link href="/support" className={LINK_ACCENT_CLASS}>
+                Hỗ trợ kỹ thuật
+              </Link>
+            </div>
           </>
         ) : orders.length === 0 ? (
           <>
             <p className={EMPTY_TITLE_CLASS}>Không có đơn khớp bộ lọc</p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thử lại với mã đơn, tên dịch vụ hoặc nhóm thanh toán khác.</p>
+            <Link href="/billing" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+              Xem tất cả đơn
+            </Link>
           </>
         ) : (
           <div className="overflow-x-auto">
@@ -163,6 +172,12 @@ export default async function VpsBillingPage({
             </table>
           </div>
         )}
+        {portalListCapped(cloudOrders.length, PORTAL_CLOUD_ORDER_TAKE) ||
+        portalListCapped(hosting.length, PORTAL_PURCHASE_TAKE) ||
+        portalListCapped(domains.length, PORTAL_PURCHASE_TAKE) ||
+        portalListCapped(ssl.length, PORTAL_PURCHASE_TAKE) ? (
+          <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các đơn mới nhất.</p>
+        ) : null}
       </section>
     </div>
   );

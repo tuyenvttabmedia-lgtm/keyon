@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalNotifications } from "@/server/cloudops/portal-account";
-import { portalNotificationTarget, portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_NOTIFICATION_TAKE, portalListCapped, portalNotificationTarget, portalQueryMatch } from "@/lib/portal-copy";
 import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
@@ -31,7 +31,11 @@ export default async function VpsNotificationsPage({
       {allRows.length === 0 ? (
         <PortalEmptyPanel title="Chưa có thông báo" body="Thông báo mới sẽ hiện tại đây khi có cập nhật đơn hàng hoặc dịch vụ." />
       ) : rows.length === 0 ? (
-        <PortalEmptyPanel title="Không có thông báo khớp từ khóa" body="Thử lại với tiêu đề hoặc nội dung khác." />
+        <PortalEmptyPanel
+          title="Không có thông báo khớp từ khóa"
+          body="Thử lại với tiêu đề hoặc nội dung khác."
+          links={[{ href: "/notifications", label: "Xem tất cả thông báo" }]}
+        />
       ) : (
         <section className={CARD_PORTAL}>
           <ul className="space-y-4">
@@ -65,6 +69,9 @@ export default async function VpsNotificationsPage({
               );
             })}
           </ul>
+          {portalListCapped(allRows.length, PORTAL_NOTIFICATION_TAKE) ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các thông báo mới nhất.</p>
+          ) : null}
         </section>
       )}
     </div>

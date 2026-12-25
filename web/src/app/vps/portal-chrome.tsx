@@ -22,7 +22,7 @@ function portalSearchTarget(path: string) {
     return { action: "/hosting/websites", placeholder: "Tìm website hoặc mã đơn Hosting..." };
   }
   if (path === "/hosting" || path.startsWith("/hosting/")) {
-    return { action: "/hosting", placeholder: "Tìm kiếm hosting, tên miền hoặc mã dịch vụ..." };
+    return { action: "/hosting", placeholder: "Tìm hosting, gói hoặc mã đơn..." };
   }
   if (path === "/billing") return { action: "/billing", placeholder: "Tìm theo mã đơn, tên dịch vụ hoặc thanh toán..." };
   if (path === "/domains") return { action: "/domains", placeholder: "Tìm đơn tên miền..." };

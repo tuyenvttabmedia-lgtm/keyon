@@ -167,9 +167,14 @@ export default async function VpsPortalHomePage() {
                   ? "Máy VPS sẽ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận. Hosting, tên miền hoặc SSL đã thanh toán nằm ở các mục tương ứng."
                   : "Dịch vụ sẽ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận."}
               </p>
-              <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
-                Đặt mua dịch vụ
-              </Link>
+              <div className="mt-4 flex flex-wrap gap-4">
+                <Link href="/buy" className={LINK_ACCENT_CLASS}>
+                  Đặt mua dịch vụ
+                </Link>
+                <Link href="/support" className={LINK_ACCENT_CLASS}>
+                  Hỗ trợ kỹ thuật
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto">

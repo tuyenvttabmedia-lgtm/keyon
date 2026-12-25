@@ -53,11 +53,13 @@ export function HostingBoard({
   storefront,
   initialQuery,
   catalogOpen,
+  listCapped,
 }: {
   services: HostingRow[];
   storefront: string;
   initialQuery: string;
   catalogOpen: boolean;
+  listCapped?: boolean;
 }) {
   const [query, setQuery] = useState(initialQuery);
   const [tab, setTab] = useState<"all" | "paid" | "pending">("all");
@@ -78,7 +80,7 @@ export function HostingBoard({
     if (tab !== "all" && service.status !== tab) return false;
     if (status !== "all" && service.status !== status) return false;
     if (plan !== "all" && service.plan !== plan) return false;
-    return [service.name, service.domain, service.code, service.plan].join(" ").toLowerCase().includes(query.trim().toLowerCase());
+    return [service.name, service.code, service.plan].join(" ").toLowerCase().includes(query.trim().toLowerCase());
   });
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -145,7 +147,7 @@ export function HostingBoard({
                 setQuery(event.target.value);
                 setPage(1);
               }}
-              placeholder="Tìm theo tên gói, tên miền hoặc mã dịch vụ..."
+              placeholder="Tìm theo tên gói hoặc mã đơn..."
               className={`h-10 w-full rounded-xl border border-border bg-navy-soft pl-9 pr-3 ${INPUT_TEXT_CLASS}`}
             />
           </label>
@@ -315,6 +317,7 @@ export function HostingBoard({
               ))}
             </select>
           </div>
+          {listCapped ? <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các đơn Hosting mới nhất.</p> : null}
         </div>
       </section>
 

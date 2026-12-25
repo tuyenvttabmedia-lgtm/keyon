@@ -5,7 +5,7 @@ import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS,
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
 import { Globe, Headphones } from "lucide-react";
-import { portalProductHref, portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_PURCHASE_TAKE, portalListCapped, portalProductHref, portalQueryMatch } from "@/lib/portal-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +70,7 @@ export default async function VpsSslPage({
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.orderCode}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.createdLabel}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.statusLabel}</td>
-                    <td className={`py-3 pr-3 ${INLINE_PRICE_CLASS}`}>{row.totalVnd.toLocaleString("vi-VN")} ₫</td>
+                    <td className={`py-3 pr-3 ${INLINE_PRICE_CLASS}`}>{row.lineVnd.toLocaleString("vi-VN")} ₫</td>
                     <td className="py-3">
                       <a
                         href={row.paid ? `${storefront}/account/orders/${row.orderId}` : `${storefront}/checkout/${row.orderId}`}
@@ -84,6 +84,9 @@ export default async function VpsSslPage({
               </tbody>
             </table>
           </div>
+          {portalListCapped(allPurchases.length, PORTAL_PURCHASE_TAKE) ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các đơn SSL mới nhất.</p>
+          ) : null}
         </section>
       )}
       {visibleOffers.length > 0 ? (
@@ -101,6 +104,8 @@ export default async function VpsSslPage({
             </section>
           ))}
         </div>
+      ) : query && offers.length > 0 ? (
+        <PortalEmptyPanel title="Không có chứng chỉ SSL khớp từ khóa" body="Thử lại với tên gói khác." links={[{ href: "/ssl", label: "Xem tất cả đơn SSL" }]} />
       ) : null}
       <PortalQuickGrid
         title="Liên quan"

@@ -3,7 +3,7 @@ import { requirePortalPage } from "../../portal-gate";
 import { loadPortalHostingPurchases } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
-import { portalQueryMatch } from "@/lib/portal-copy";
+import { PORTAL_PURCHASE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../../portal-ui";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +67,7 @@ export default async function VpsHostingWebsitesPage({
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.name}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.plan}</td>
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.orderCode}</td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Chưa gắn tên miền</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Thông tin tên miền hiện sau khi cấp phát</td>
                     <td className="py-3">
                       <a href={`${storefront}/account/orders/${row.orderId}`} className={LINK_ACCENT_CLASS}>
                         Xem đơn
@@ -78,6 +78,9 @@ export default async function VpsHostingWebsitesPage({
               </tbody>
             </table>
           </div>
+          {portalListCapped(hosting.length, PORTAL_PURCHASE_TAKE) ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các website từ đơn Hosting mới nhất.</p>
+          ) : null}
         </section>
       )}
       <PortalQuickGrid

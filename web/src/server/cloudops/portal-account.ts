@@ -2,6 +2,12 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { customerOrderWhere, type CustomerActor } from "@/server/org/customer-order-access";
 import { cloudOrderPaymentLabel } from "@/lib/cloudops-labels";
+import {
+  PORTAL_CLOUD_ORDER_TAKE,
+  PORTAL_NOTIFICATION_TAKE,
+  PORTAL_PURCHASE_TAKE,
+  PORTAL_TICKET_TAKE,
+} from "@/lib/portal-copy";
 
 export type PortalPurchaseRow = {
   id: string;
@@ -18,6 +24,7 @@ export type PortalPurchaseRow = {
   createdAt: Date;
   createdLabel: string;
   totalVnd: number;
+  lineVnd: number;
 };
 
 export type PortalCloudOrderRow = {
@@ -97,9 +104,11 @@ async function loadPurchases(
       variant: { product: productWhere },
     },
     orderBy: { order: { createdAt: "desc" } },
-    take: 80,
+    take: PORTAL_PURCHASE_TAKE,
     select: {
       id: true,
+      quantity: true,
+      unitPriceVnd: true,
       order: {
         select: {
           id: true,
@@ -139,6 +148,7 @@ async function loadPurchases(
         createdAt: item.order.createdAt,
         createdLabel: item.order.createdAt.toLocaleDateString("vi-VN"),
         totalVnd: item.order.totalVnd,
+        lineVnd: item.unitPriceVnd * item.quantity,
       } satisfies PortalPurchaseRow;
     });
 }
@@ -156,7 +166,7 @@ export async function loadPortalCloudOrders(actor: CustomerActor) {
       ],
     },
     orderBy: { createdAt: "desc" },
-    take: 80,
+    take: PORTAL_CLOUD_ORDER_TAKE,
     select: {
       id: true,
       code: true,
@@ -192,10 +202,22 @@ export async function loadPortalCloudOrders(actor: CustomerActor) {
 
 export async function loadPortalHostingPurchases(actor: CustomerActor) {
   return loadPurchases(actor, matchesHosting, {
-    OR: [
-      { categoryKey: "hosting" },
-      { slug: { contains: "hosting", mode: "insensitive" } },
-      { name: { contains: "hosting", mode: "insensitive" } },
+    AND: [
+      {
+        OR: [
+          { categoryKey: "hosting" },
+          { slug: { contains: "hosting", mode: "insensitive" } },
+          { name: { contains: "hosting", mode: "insensitive" } },
+        ],
+      },
+      {
+        NOT: {
+          OR: [
+            { slug: { contains: "vps", mode: "insensitive" } },
+            { name: { contains: "vps", mode: "insensitive" } },
+          ],
+        },
+      },
     ],
   });
 }
@@ -252,7 +274,7 @@ export async function loadPortalTickets(actor: CustomerActor) {
   const rows = await prisma.supportTicket.findMany({
     where: { userId: actor.id },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: PORTAL_TICKET_TAKE,
   });
   return rows.map((row) => ({
     id: row.id,
@@ -270,7 +292,7 @@ export async function loadPortalNotifications(actor: CustomerActor) {
   const rows = await prisma.userNotification.findMany({
     where: { userId: actor.id },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take: PORTAL_NOTIFICATION_TAKE,
   });
   return rows.map((row) => ({
     id: row.id,

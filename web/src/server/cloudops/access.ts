@@ -107,7 +107,7 @@ export async function listCustomerPendingCloudOrders(actor: CustomerActor) {
       },
     },
     orderBy: { order: { createdAt: "desc" } },
-    take: 20,
+    take: 40,
   });
 }
 

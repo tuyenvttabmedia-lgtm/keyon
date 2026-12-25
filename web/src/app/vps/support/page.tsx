@@ -7,8 +7,8 @@ import {
   loadPortalSslPurchases,
   loadPortalTickets,
 } from "@/server/cloudops/portal-account";
-import { portalQueryMatch } from "@/lib/portal-copy";
-import { CARD_META_CLASS, CARD_TITLE_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
+import { PORTAL_TICKET_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
+import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
 import { PortalSupportForm } from "./support-form";
@@ -20,7 +20,7 @@ export default async function VpsSupportPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  const { session } = await requirePortalPage();
+  const { session, storefront } = await requirePortalPage();
   const query = ((await searchParams).q ?? "").trim();
   const actor = { id: session.id, email: session.email };
   const [allTickets, cloudOrders, hosting, domains, ssl] = await Promise.all([
@@ -31,13 +31,13 @@ export default async function VpsSupportPage({
     loadPortalSslPurchases(actor),
   ]);
   const open = allTickets.filter((row) => row.status === "OPEN" || row.status === "IN_PROGRESS").length;
-  const orderChoices = new Map<string, string>();
-  for (const order of cloudOrders) orderChoices.set(order.id, order.code);
+  const orderChoices = new Map<string, { code: string; paid: boolean }>();
+  for (const order of cloudOrders) orderChoices.set(order.id, { code: order.code, paid: order.paid });
   for (const row of [...hosting, ...domains, ...ssl]) {
-    if (!orderChoices.has(row.orderId)) orderChoices.set(row.orderId, row.orderCode);
+    if (!orderChoices.has(row.orderId)) orderChoices.set(row.orderId, { code: row.orderCode, paid: row.paid });
   }
   const tickets = allTickets.filter((ticket) =>
-    portalQueryMatch(query, ticket.subject, ticket.body, ticket.statusLabel, ticket.orderId ? orderChoices.get(ticket.orderId) : ""),
+    portalQueryMatch(query, ticket.subject, ticket.body, ticket.statusLabel, ticket.orderId ? orderChoices.get(ticket.orderId)?.code : ""),
   );
   return (
     <div className="space-y-5">
@@ -54,12 +54,16 @@ export default async function VpsSupportPage({
       <section className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Tạo yêu cầu</h2>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Mô tả máy chủ, tên miền hoặc lỗi đang gặp. Ghi mã đơn nếu yêu cầu liên quan đến thanh toán.</p>
-        <PortalSupportForm orders={[...orderChoices.entries()].map(([id, code]) => ({ id, code }))} />
+        <PortalSupportForm orders={[...orderChoices.entries()].map(([id, order]) => ({ id, code: order.code }))} />
       </section>
       {allTickets.length === 0 ? (
         <PortalEmptyPanel title="Chưa có yêu cầu hỗ trợ" body="Yêu cầu đã gửi sẽ hiện tại đây cùng trạng thái xử lý." />
       ) : tickets.length === 0 ? (
-        <PortalEmptyPanel title="Không có yêu cầu khớp từ khóa" body="Thử lại với tiêu đề, nội dung hoặc mã đơn khác." />
+        <PortalEmptyPanel
+          title="Không có yêu cầu khớp từ khóa"
+          body="Thử lại với tiêu đề, nội dung hoặc mã đơn khác."
+          links={[{ href: "/support", label: "Xem tất cả yêu cầu" }]}
+        />
       ) : (
         <section className={CARD_PORTAL}>
           <h2 className={CARD_TITLE_CLASS}>Yêu cầu của tôi</h2>
@@ -73,12 +77,31 @@ export default async function VpsSupportPage({
                 <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>{ticket.body}</p>
                 <p className={`mt-2 ${CARD_META_CLASS}`}>
                   {ticket.createdLabel}
-                  {ticket.orderId && orderChoices.get(ticket.orderId) ? ` · Đơn ${orderChoices.get(ticket.orderId)}` : ""}
+                  {ticket.orderId && orderChoices.get(ticket.orderId) ? (
+                    <>
+                      {" · Đơn "}
+                      <a
+                        href={
+                          orderChoices.get(ticket.orderId)?.paid
+                            ? `${storefront}/account/orders/${ticket.orderId}`
+                            : `${storefront}/checkout/${ticket.orderId}`
+                        }
+                        className={LINK_ACCENT_CLASS}
+                      >
+                        {orderChoices.get(ticket.orderId)?.code}
+                      </a>
+                    </>
+                  ) : ticket.orderId ? (
+                    " · Đơn liên quan đã ghi nhận"
+                  ) : null}
                 </p>
                 {ticket.adminNote ? <p className={`mt-2 ${CARD_META_CLASS}`}>Phản hồi KEYON: {ticket.adminNote}</p> : null}
               </li>
             ))}
           </ul>
+          {portalListCapped(allTickets.length, PORTAL_TICKET_TAKE) ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các yêu cầu mới nhất.</p>
+          ) : null}
         </section>
       )}
       <PortalQuickGrid

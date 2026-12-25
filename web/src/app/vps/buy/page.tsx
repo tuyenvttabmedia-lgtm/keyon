@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { Globe, HardDrive, Lock, Server, ShoppingCart } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalBuyPlans } from "@/server/cloudops/portal-buy";
 import { loadHostingCatalog } from "@/server/cloudops/hosting-catalog";
 import { loadPortalCatalogOffers } from "@/server/cloudops/portal-account";
-import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { portalProductHref, portalQueryMatch } from "@/lib/portal-copy";
 import { PortalKpi, PortalPageHeader } from "../portal-ui";
@@ -63,11 +64,15 @@ export default async function VpsBuyPage({
           <section className={CARD_PORTAL}>
             <p className={CARD_TITLE_CLASS}>Chưa có gói VPS để đặt mua</p>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Khi gói VPS được mở bán, thời hạn và giá sẽ hiện tại đây.</p>
+            <BuySupportLinks />
           </section>
         ) : plans.length === 0 ? (
           <section className={CARD_PORTAL}>
             <p className={CARD_TITLE_CLASS}>Không có gói VPS khớp từ khóa</p>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói hoặc thời hạn khác.</p>
+            <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+              Xem tất cả gói
+            </Link>
           </section>
         ) : (
           <div className="grid gap-3 lg:grid-cols-3">
@@ -95,11 +100,15 @@ export default async function VpsBuyPage({
           <section className={CARD_PORTAL}>
             <p className={CARD_TITLE_CLASS}>Chưa có gói Hosting để đặt mua</p>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Khi gói Hosting được mở bán, giá và cấu hình sẽ hiện tại đây.</p>
+            <BuySupportLinks />
           </section>
         ) : visibleHosting.length === 0 ? (
           <section className={CARD_PORTAL}>
             <p className={CARD_TITLE_CLASS}>Không có gói Hosting khớp từ khóa</p>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói khác.</p>
+            <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+              Xem tất cả gói
+            </Link>
           </section>
         ) : (
           <div className="grid gap-3 lg:grid-cols-3">
@@ -143,6 +152,16 @@ export default async function VpsBuyPage({
   );
 }
 
+function BuySupportLinks() {
+  return (
+    <div className="mt-4 flex flex-wrap gap-4">
+      <Link href="/support" className={LINK_ACCENT_CLASS}>
+        Hỗ trợ kỹ thuật
+      </Link>
+    </div>
+  );
+}
+
 function CatalogOfferSection({
   title,
   emptyAll,
@@ -167,11 +186,15 @@ function CatalogOfferSection({
         <section className={CARD_PORTAL}>
           <p className={CARD_TITLE_CLASS}>{emptyAll}</p>
           <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>{emptyAllBody}</p>
+          <BuySupportLinks />
         </section>
       ) : visible.length === 0 ? (
         <section className={CARD_PORTAL}>
           <p className={CARD_TITLE_CLASS}>{emptyQuery}</p>
           <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói khác.</p>
+          <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+            Xem tất cả gói
+          </Link>
         </section>
       ) : (
         <div className="grid gap-3 lg:grid-cols-3">

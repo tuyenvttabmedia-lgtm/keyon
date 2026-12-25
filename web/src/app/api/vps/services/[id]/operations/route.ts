@@ -25,7 +25,7 @@ export async function GET(
       type: cloudOperationLabel(row.type),
       status: cloudOperationStatusLabel(row.status),
       createdAt: row.createdAt.toISOString(),
-      message: row.safeErrorMessage,
+      message: row.safeErrorMessage ? portalCustomerActionError(row.safeErrorMessage) : null,
     })),
   });
 }

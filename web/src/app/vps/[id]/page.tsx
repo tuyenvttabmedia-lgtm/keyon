@@ -13,6 +13,7 @@ import { cloudRenewalEligible, cloudServiceInGrace, cloudServiceLifecycleLabel }
 import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
 import { cloudOpsGraceHours } from "@/server/cloudops/gates";
 import { cloudOrderPaymentLabel, cloudRenewalStatusLabel, cloudResourceStatusLabel } from "@/lib/cloudops-labels";
+import { portalCustomerActionError } from "@/lib/portal-copy";
 import { readCloudBackupFee } from "@/server/cloudops/pricing";
 import {
   cloudOperationLabel,
@@ -169,6 +170,10 @@ export default async function VpsPortalDetailPage({
             <dd className={FIELD_VALUE_CLASS}>{planLabel}</dd>
           </div>
           <div>
+            <dt className={FORM_LABEL_CLASS}>Mã gói</dt>
+            <dd className={FIELD_VALUE_CLASS}>{service.sku}</dd>
+          </div>
+          <div>
             <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
             <dd className={FIELD_VALUE_CLASS}>{cloudOpsDatacenterLabel(service.datacenter) || service.datacenter}</dd>
           </div>
@@ -207,11 +212,26 @@ export default async function VpsPortalDetailPage({
           <div>
             <dt className={FORM_LABEL_CLASS}>Thanh toán</dt>
             <dd className={FIELD_VALUE_CLASS}>
-              {latestRenewal
-                ? latestRenewal.orderItem.order.payments[0]?.status === "SUCCEEDED" || latestRenewal.orderItem.order.paidAt
-                  ? `Đơn ${latestRenewal.orderItem.order.code} đã thanh toán`
-                  : `Đơn ${latestRenewal.orderItem.order.code} ${cloudOrderPaymentLabel(latestRenewal.orderItem.order.status, latestRenewal.orderItem.order.paidAt)}`
-                : cloudOrderPaymentLabel(service.order.status, service.order.paidAt)}
+              {latestRenewal ? (
+                <>
+                  Đơn{" "}
+                  <a
+                    href={
+                      latestRenewal.orderItem.order.payments[0]?.status === "SUCCEEDED" || latestRenewal.orderItem.order.paidAt
+                        ? `${storefront}/account/orders/${latestRenewal.orderItem.order.id}`
+                        : `${storefront}/checkout/${latestRenewal.orderItem.order.id}`
+                    }
+                    className={LINK_ACCENT_CLASS}
+                  >
+                    {latestRenewal.orderItem.order.code}
+                  </a>{" "}
+                  {latestRenewal.orderItem.order.payments[0]?.status === "SUCCEEDED" || latestRenewal.orderItem.order.paidAt
+                    ? "đã thanh toán"
+                    : cloudOrderPaymentLabel(latestRenewal.orderItem.order.status, latestRenewal.orderItem.order.paidAt)}
+                </>
+              ) : (
+                cloudOrderPaymentLabel(service.order.status, service.order.paidAt)
+              )}
             </dd>
           </div>
           {graceHours > 0 ? (
@@ -271,7 +291,18 @@ export default async function VpsPortalDetailPage({
           <ul className="mt-3 space-y-2">
             {service.renewals.map((row) => (
               <li key={row.id} className={CARD_META_CLASS}>
-                {row.orderItem.order.code} · {cloudRenewalStatusLabel(row.status)} · hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
+                <a
+                  href={
+                    row.status === "PENDING_PAYMENT"
+                      ? `${storefront}/checkout/${row.orderItem.order.id}`
+                      : `${storefront}/account/orders/${row.orderItem.order.id}`
+                  }
+                  className={LINK_ACCENT_CLASS}
+                >
+                  {row.orderItem.order.code}
+                </a>
+                {" · "}
+                {cloudRenewalStatusLabel(row.status)} · hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
                 {row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""}
               </li>
             ))}
@@ -299,7 +330,7 @@ export default async function VpsPortalDetailPage({
               <li key={row.id} className={CARD_META_CLASS}>
                 {cloudOperationLabel(row.type)} · {cloudOperationStatusLabel(row.status)}
                 {row.status === "UNKNOWN" || row.status === "RUNNING" ? " · Đang xử lý, chưa gửi lại" : ""}
-                {row.safeErrorMessage ? ` · ${row.safeErrorMessage}` : ""}
+                {row.safeErrorMessage ? ` · ${portalCustomerActionError(row.safeErrorMessage)}` : ""}
               </li>
             ))}
           </ul>

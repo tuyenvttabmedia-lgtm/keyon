@@ -73,7 +73,10 @@ export default async function VpsRenewalsPage({
         <PortalEmptyPanel
           title="Chưa có VPS để gia hạn"
           body="Khi tài khoản có VPS đã ghi nhận, hạn dùng sẽ hiện tại đây."
-          links={[{ href: "/buy", label: "Đặt mua dịch vụ" }]}
+          links={[
+            { href: "/buy", label: "Đặt mua dịch vụ" },
+            { href: "/support", label: "Hỗ trợ kỹ thuật" },
+          ]}
         />
       ) : rows.length === 0 ? (
         <PortalEmptyPanel

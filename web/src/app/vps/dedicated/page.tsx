@@ -24,7 +24,7 @@ export default async function VpsDedicatedPage({
       <PortalPageHeader
         icon={HardDrive}
         title="Dedicated Server"
-        lead="Quản lý máy chủ riêng khi dịch vụ được ghi nhận trên tài khoản."
+        lead="Theo dõi máy chủ riêng khi dịch vụ được ghi nhận trên tài khoản. Quản lý Dedicated Server trên portal chưa khả dụng."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={HardDrive} tone="bg-sky-50 text-sky-700" label="Máy đã ghi nhận" value={recorded.length} />

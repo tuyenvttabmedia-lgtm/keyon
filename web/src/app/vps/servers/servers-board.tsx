@@ -84,20 +84,23 @@ export function ServersBoard({
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
 
-  const osOptions = useMemo(() => [...new Set(machines.map((row) => row.osImage).filter(Boolean))], [machines]);
-  const configOptions = useMemo(() => [...new Set(machines.map((row) => row.spec).filter(Boolean))], [machines]);
-
-  const counts = {
-    all: machines.length,
-    running: machines.filter((row) => tabOf(row) === "running").length,
-    stopped: machines.filter((row) => tabOf(row) === "stopped").length,
-    processing: machines.filter((row) => tabOf(row) === "processing").length,
-    cancelled: machines.filter((row) => tabOf(row) === "cancelled").length,
-  };
-
-  const filtered = machines.filter((machine) => {
+  const scoped = machines.filter((machine) => {
     if (initialView === "active" && !machine.active) return false;
     if (initialView === "expiring" && !(machine.active && machine.daysLeft <= 7)) return false;
+    return true;
+  });
+  const osOptions = useMemo(() => [...new Set(scoped.map((row) => row.osImage).filter(Boolean))], [scoped]);
+  const configOptions = useMemo(() => [...new Set(scoped.map((row) => row.spec).filter(Boolean))], [scoped]);
+
+  const counts = {
+    all: scoped.length,
+    running: scoped.filter((row) => tabOf(row) === "running").length,
+    stopped: scoped.filter((row) => tabOf(row) === "stopped").length,
+    processing: scoped.filter((row) => tabOf(row) === "processing").length,
+    cancelled: scoped.filter((row) => tabOf(row) === "cancelled").length,
+  };
+
+  const filtered = scoped.filter((machine) => {
     const bucket = tabOf(machine);
     if (tab !== "all" && bucket !== tab) return false;
     if (status !== "all" && bucket !== status) return false;
@@ -191,14 +194,19 @@ export function ServersBoard({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số VPS" value={counts.all} />
+        <Kpi
+          icon={Server}
+          tone="bg-sky-50 text-sky-700"
+          label={initialView === "active" ? "VPS còn hạn" : initialView === "expiring" ? "VPS sắp hết hạn" : "Tổng số VPS"}
+          value={counts.all}
+        />
         <Kpi icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang chạy" value={counts.running} />
         <Kpi icon={Pause} tone="bg-amber-50 text-amber-700" label="Đã tắt" value={counts.stopped} />
         <Kpi
           icon={CalendarClock}
           tone="bg-violet-50 text-violet-700"
           label="Sắp hết hạn (≤ 7 ngày)"
-          value={machines.filter((row) => row.active && row.daysLeft <= 7).length}
+          value={scoped.filter((row) => row.active && row.daysLeft <= 7).length}
         />
       </div>
 
@@ -331,11 +339,21 @@ export function ServersBoard({
 
         {filtered.length === 0 ? (
           <div className="mt-8">
-            <p className={EMPTY_TITLE_CLASS}>{machines.length === 0 ? "Chưa có máy chủ VPS" : "Không có máy khớp bộ lọc"}</p>
+            <p className={EMPTY_TITLE_CLASS}>
+              {machines.length === 0
+                ? "Chưa có máy chủ VPS"
+                : scoped.length === 0 && initialView === "active"
+                  ? "Không có VPS còn hạn"
+                  : scoped.length === 0 && initialView === "expiring"
+                    ? "Không có VPS sắp hết hạn"
+                    : "Không có máy khớp bộ lọc"}
+            </p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>
               {machines.length === 0
                 ? "Máy sẽ hiện ở đây sau khi đơn VPS đã được cấp phát và ghi nhận."
-                : "Thử đổi từ khóa, hệ điều hành, cấu hình hoặc trạng thái."}
+                : scoped.length === 0
+                  ? "Chọn Xem tất cả VPS để xem toàn bộ máy đã ghi nhận."
+                  : "Thử đổi từ khóa, hệ điều hành, cấu hình hoặc trạng thái."}
             </p>
             {machines.length === 0 ? (
               <div className="mt-4 flex flex-wrap gap-4">

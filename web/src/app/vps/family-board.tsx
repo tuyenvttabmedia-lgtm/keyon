@@ -60,7 +60,7 @@ export function PortalFamilyBoard({
                 <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.expiresLabel}</td>
                 <td className="py-3">
                   <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
-                    Quản lý
+                    Xem chi tiết
                   </Link>
                 </td>
               </tr>
