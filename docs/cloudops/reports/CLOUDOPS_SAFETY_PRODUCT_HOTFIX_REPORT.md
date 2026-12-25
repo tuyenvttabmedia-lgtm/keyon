@@ -159,5 +159,5 @@ Files changed:
 7. Sau khi Owner review báo cáo này, chưa tự triển khai staging hoặc production.
 
 Commit hotfix: `02f0ae1afa406df93373f5af6e81cd373fe73142`  
-HEAD sau khi ghi trạng thái push: `4c9b2f7ce7f695fe92788660ceb6af7ffb6a7faa`  
-Push status: `origin/main` khớp HEAD `4c9b2f7`. Không deploy production. Commit ghi chú cuối này được tạo sau mốc đó và sẽ được push cùng báo cáo.
+HEAD báo cáo: `595ade5b0af2437b53cf7666334e631b4420f560`  
+Push status: đã push `origin/main`. Không deploy production. Nếu commit chỉnh dòng này làm HEAD đổi, hash cuối là commit đó trên `origin/main`.
