@@ -31,6 +31,8 @@ export type PortalMachineRow = {
   expiresLabel: string;
   daysLeft: number;
   active: boolean;
+  lastSyncedLabel: string;
+  providerExpiresLabel: string;
 };
 
 export async function loadPortalDashboard(actor: { id: string; email: string }) {
@@ -87,6 +89,8 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
       expiresLabel: service.expiresAt.toLocaleDateString("vi-VN"),
       daysLeft,
       active: service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now(),
+      lastSyncedLabel: resource?.lastSyncedAt ? resource.lastSyncedAt.toLocaleString("vi-VN") : "Chưa đồng bộ",
+      providerExpiresLabel: resource?.providerExpiresAt ? resource.providerExpiresAt.toLocaleDateString("vi-VN") : "",
     };
   });
 

@@ -58,6 +58,7 @@ export function PortalResourceList({
                     <p className={CARD_META_CLASS}>Đơn {machine.orderCode}</p>
                     <p className={CARD_META_CLASS}>{machine.osImage}</p>
                     <p className={CARD_META_CLASS}>{machine.datacenterLabel}</p>
+                    <p className={CARD_META_CLASS}>Đồng bộ {machine.lastSyncedLabel}</p>
                   </td>
                   <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>
                   <td className="py-3 pr-3">
@@ -72,6 +73,9 @@ export function PortalResourceList({
                     <div className="flex flex-wrap gap-3">
                       <Link href={`/${machine.id}#${hash}`} className={LINK_ACCENT_CLASS}>
                         {actionLabel}
+                      </Link>
+                      <Link href={`/${machine.id}#power`} className={LINK_ACCENT_CLASS}>
+                        Điều khiển
                       </Link>
                       <Link href={`/${machine.id}#request`} className={LINK_ACCENT_CLASS}>
                         Gửi yêu cầu

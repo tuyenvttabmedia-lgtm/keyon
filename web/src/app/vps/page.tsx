@@ -259,15 +259,24 @@ export default async function VpsPortalHomePage() {
                         <span className={`inline-flex rounded-full px-2 py-1 ${stateTone(machine.stateLabel)} ${BADGE_CLASS}`}>
                           {machine.stateLabel}
                         </span>
+                        <p className={`mt-1 ${CARD_META_CLASS}`}>Đồng bộ {machine.lastSyncedLabel}</p>
                       </td>
                       <td className="py-3 pr-3">
                         <p className={TABLE_CELL_CLASS}>{machine.expiresLabel}</p>
                         <p className={CARD_META_CLASS}>{machine.daysLeft >= 0 ? `Còn ${machine.daysLeft} ngày` : "Đã tới hạn"}</p>
                       </td>
                       <td className="py-3">
-                        <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
-                          Quản lý
-                        </Link>
+                        <div className="flex flex-wrap gap-3">
+                          <Link href={`/${machine.id}#console`} className={LINK_ACCENT_CLASS}>
+                            Console
+                          </Link>
+                          <Link href={`/${machine.id}#power`} className={LINK_ACCENT_CLASS}>
+                            Điều khiển
+                          </Link>
+                          <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
+                            Quản lý
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   ))}

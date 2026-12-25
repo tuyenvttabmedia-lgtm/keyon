@@ -32,7 +32,7 @@ export default async function VpsBackupPage({
       <PortalPageHeader
         icon={LifeBuoy}
         title="Sao lưu & khôi phục"
-        lead="Chọn máy để xem điểm sao lưu và khôi phục dữ liệu trên trang chi tiết. Phí sao lưu chỉ hiện khi đã có số liệu xác minh. Nếu cần KEYON hỗ trợ, gửi yêu cầu trên trang chi tiết máy."
+        lead="Chọn máy để xem điểm sao lưu tự động và khôi phục dữ liệu trên trang chi tiết. Khôi phục sao lưu sẽ ghi đè dữ liệu hiện tại. Phí sao lưu chỉ hiện khi đã có số liệu xác minh."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={vpsTotal} />

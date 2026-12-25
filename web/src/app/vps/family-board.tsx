@@ -54,6 +54,7 @@ export function PortalFamilyBoard({
                   <p className={CARD_META_CLASS}>Mã gói {machine.sku}</p>
                   <p className={CARD_META_CLASS}>Đơn {machine.orderCode}</p>
                   <p className={CARD_META_CLASS}>{machine.datacenterLabel}</p>
+                  <p className={CARD_META_CLASS}>Đồng bộ {machine.lastSyncedLabel}</p>
                 </td>
                 <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.spec}</td>
                 <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>

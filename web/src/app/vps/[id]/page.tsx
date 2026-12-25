@@ -174,7 +174,7 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>IPv6</dt>
-            <dd>{ipv6 ? <CopyValue value={ipv6} label="IPv6" /> : <span className={FIELD_VALUE_CLASS}>Chưa có IPv6</span>}</dd>
+            <dd>{ipv6 ? <CopyValue value={ipv6} label="IPv6" /> : <span className={FIELD_VALUE_CLASS}>IPv6 chưa ghi nhận trên máy</span>}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>CPU</dt>
@@ -233,6 +233,18 @@ export default async function VpsPortalDetailPage({
             <dt className={FORM_LABEL_CLASS}>Hệ điều hành</dt>
             <dd className={FIELD_VALUE_CLASS}>{service.osImage}</dd>
           </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Đồng bộ gần nhất</dt>
+            <dd className={FIELD_VALUE_CLASS}>
+              {resource?.lastSyncedAt ? resource.lastSyncedAt.toLocaleString("vi-VN") : "Chưa đồng bộ trạng thái máy"}
+            </dd>
+          </div>
+          {resource?.providerExpiresAt ? (
+            <div>
+              <dt className={FORM_LABEL_CLASS}>Hạn ghi nhận trên máy</dt>
+              <dd className={FIELD_VALUE_CLASS}>{resource.providerExpiresAt.toLocaleDateString("vi-VN")}</dd>
+            </div>
+          ) : null}
           <div>
             <dt className={FORM_LABEL_CLASS}>Hạn dùng</dt>
             <dd className={FIELD_VALUE_CLASS}>
@@ -341,6 +353,32 @@ export default async function VpsPortalDetailPage({
           )}
         </div>
       </section>
+      <section id="network" className={CARD_PORTAL}>
+        <h2 className={CARD_TITLE_CLASS}>Mạng & IP</h2>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <dt className={FORM_LABEL_CLASS}>IPv4</dt>
+            <dd>
+              <CopyValue value={resource?.ipv4 || "Đang cấp"} label="IPv4" />
+            </dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>IPv6</dt>
+            <dd>{ipv6 ? <CopyValue value={ipv6} label="IPv6" /> : <span className={FIELD_VALUE_CLASS}>IPv6 chưa ghi nhận trên máy</span>}</dd>
+          </div>
+        </dl>
+        <p className={`mt-4 ${CARD_META_CLASS}`}>
+          Reverse DNS, tường lửa IP và chế độ cứu hộ chưa mở thao tác trực tiếp trên Cloud Portal. Gửi yêu cầu để KEYON xử lý trên máy trong giờ làm việc.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-4">
+          <a href="#request" className={LINK_ACCENT_CLASS}>
+            Gửi yêu cầu mạng
+          </a>
+          <Link href="/dns" className={LINK_ACCENT_CLASS}>
+            Quản lý DNS
+          </Link>
+        </div>
+      </section>
       {service.renewals.length > 0 ? (
         <section className={CARD_PORTAL}>
           <h2 className={CARD_TITLE_CLASS}>Lịch sử gia hạn</h2>
@@ -374,7 +412,9 @@ export default async function VpsPortalDetailPage({
         ) : (
           <p className={`mt-2 ${CARD_META_CLASS}`}>Máy chưa còn hạn dùng. Gia hạn để bật, tắt hoặc khởi động lại.</p>
         )}
-        <p className={`mt-3 ${CARD_META_CLASS}`}>Nếu thao tác chưa thực hiện được, KEYON hỗ trợ trong giờ làm việc.</p>
+        <p className={`mt-3 ${CARD_META_CLASS}`}>
+          Bật máy khi máy đã dừng. Tắt máy và khởi động lại khi máy đang chạy. Console chỉ mở khi máy đang chạy. Nếu thao tác chưa thực hiện được, KEYON hỗ trợ trong giờ làm việc.
+        </p>
       </section>
       <section className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Thao tác gần đây</h2>
@@ -395,6 +435,7 @@ export default async function VpsPortalDetailPage({
       <VpsRecoveryActions
         serviceId={service.id}
         usable={usable}
+        providerState={resource?.providerState ?? null}
         readable={recovery?.readable ?? false}
         snapshot={recovery?.snapshot ?? null}
         backupState={recovery?.backupState ?? "unknown"}
@@ -410,7 +451,7 @@ export default async function VpsPortalDetailPage({
       <section id="request" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Yêu cầu hỗ trợ máy</h2>
         <p className={`mt-2 ${CARD_META_CLASS}`}>
-          Ghi việc cần KEYON xử lý trên máy này, gồm console, ảnh chụp, sao lưu hoặc cài lại hệ điều hành. Cài lại máy sẽ xóa dữ liệu và cần KEYON xác nhận trước khi thực hiện.
+          Ghi việc cần KEYON xử lý trên máy này, gồm console, ảnh chụp, sao lưu, reverse DNS, tường lửa, chế độ cứu hộ hoặc cài lại hệ điều hành. Cài lại máy sẽ xóa dữ liệu và cần KEYON xác nhận trước khi thực hiện.
         </p>
         <PortalServiceRequest
           subjectPrefix="[VPS]"
@@ -419,7 +460,7 @@ export default async function VpsPortalDetailPage({
           orders={[{ id: service.order.id, label: `${service.order.code} · ${planLabel} · Mã gói ${service.sku}` }]}
           fields={[
             { name: "machine", label: "Máy", placeholder: machineName, defaultValue: machineName, required: true },
-            { name: "action", label: "Việc cần làm", placeholder: "Console, ảnh chụp, sao lưu, khởi động lại hoặc cài lại hệ điều hành", required: true },
+            { name: "action", label: "Việc cần làm", placeholder: "Console, ảnh chụp, sao lưu, reverse DNS, tường lửa, cứu hộ hoặc cài lại hệ điều hành", required: true },
             { name: "note", label: "Ghi chú", multiline: true },
           ]}
         />

@@ -3,10 +3,12 @@ import { CARD_PORTAL } from "@/storefront/effects";
 
 const ITEMS = [
   ["#overview", "Tổng quan & trạng thái"],
+  ["#network", "Mạng & IP"],
   ["#power", "Điều khiển máy chủ"],
   ["#console", "Console"],
   ["#snapshot", "Ảnh chụp"],
   ["#backup", "Sao lưu"],
+  ["#reinstall", "Cài lại máy"],
   ["#renew", "Gia hạn & thời hạn"],
   ["#request", "Yêu cầu hỗ trợ"],
 ] as const;

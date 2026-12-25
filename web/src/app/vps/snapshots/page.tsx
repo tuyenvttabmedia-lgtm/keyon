@@ -32,7 +32,7 @@ export default async function VpsSnapshotsPage({
       <PortalPageHeader
         icon={Camera}
         title="Ảnh chụp máy chủ"
-        lead="Chọn máy để tạo, khôi phục hoặc xóa ảnh chụp trên trang chi tiết. Mỗi máy giữ một ảnh chụp theo dịch vụ hiện tại. Nếu cần KEYON hỗ trợ, gửi yêu cầu trên trang chi tiết máy."
+        lead="Chọn máy để tạo, khôi phục hoặc xóa ảnh chụp trên trang chi tiết. Mỗi máy giữ một ảnh chụp. Khôi phục ảnh chụp sẽ ghi đè dữ liệu hiện tại."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={vpsTotal} />

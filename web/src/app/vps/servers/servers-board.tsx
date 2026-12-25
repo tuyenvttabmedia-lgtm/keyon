@@ -140,14 +140,31 @@ export function ServersBoard({
     setCopied(ip);
   }
 
+  function bulkAllowed(action: "start" | "stop" | "reboot", machine: PortalMachineRow) {
+    if (!machine.active) return false;
+    if (machine.providerState && PROCESSING.has(machine.providerState)) return false;
+    if (!machine.providerState) return true;
+    if (action === "start") return machine.providerState === "stopped";
+    return machine.providerState === "running";
+  }
+
   async function runBulk(action: "start" | "stop" | "reboot") {
     if (selectedRows.length === 0) return;
     const label = action === "start" ? "khởi động" : action === "stop" ? "tắt" : "khởi động lại";
-    if (!window.confirm(`Xác nhận ${label} ${selectedRows.length} máy đã chọn?`)) return;
+    const targets = selectedRows.filter((machine) => bulkAllowed(action, machine));
+    if (targets.length === 0) {
+      setError(
+        action === "start"
+          ? "Chỉ khởi động được máy đang dừng và còn hạn."
+          : "Chỉ tắt hoặc khởi động lại được máy đang chạy và còn hạn.",
+      );
+      return;
+    }
+    if (!window.confirm(`Xác nhận ${label} ${targets.length} máy phù hợp trong số máy đã chọn?`)) return;
     setPending(action);
     setError("");
     try {
-      for (const machine of selectedRows) {
+      for (const machine of targets) {
         const response = await fetch(`/api/vps/services/${machine.id}/power`, {
           method: "POST",
           headers: {
@@ -445,7 +462,10 @@ export function ServersBoard({
                       </span>
                       <p className={`mt-1 ${CARD_META_CLASS}`}>{machine.activityLabel}</p>
                     </td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Theo dõi trên trang chi tiết máy</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
+                      <p>{machine.spec}</p>
+                      <p>Đồng bộ {machine.lastSyncedLabel}</p>
+                    </td>
                     <td className="py-3 pr-3">
                       <p className={TABLE_CELL_CLASS}>{machine.expiresLabel}</p>
                       <p className={CARD_META_CLASS}>{machine.daysLeft >= 0 ? `Còn ${machine.daysLeft} ngày` : "Đã tới hạn"}</p>
@@ -458,6 +478,12 @@ export function ServersBoard({
                         >
                           <Monitor className="h-3.5 w-3.5" aria-hidden />
                           Console
+                        </Link>
+                        <Link href={`/${machine.id}#power`} className={LINK_ACCENT_CLASS}>
+                          Điều khiển
+                        </Link>
+                        <Link href={`/${machine.id}#snapshot`} className={LINK_ACCENT_CLASS}>
+                          Ảnh chụp
                         </Link>
                         <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
                           Quản lý
@@ -497,6 +523,15 @@ export function ServersBoard({
                 <div className="mt-3 flex flex-wrap gap-3">
                   <Link href={`/${machine.id}#console`} className={LINK_ACCENT_CLASS}>
                     Console
+                  </Link>
+                  <Link href={`/${machine.id}#power`} className={LINK_ACCENT_CLASS}>
+                    Điều khiển
+                  </Link>
+                  <Link href={`/${machine.id}#snapshot`} className={LINK_ACCENT_CLASS}>
+                    Ảnh chụp
+                  </Link>
+                  <Link href={`/${machine.id}#backup`} className={LINK_ACCENT_CLASS}>
+                    Sao lưu
                   </Link>
                   <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
                     Quản lý

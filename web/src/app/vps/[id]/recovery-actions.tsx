@@ -18,6 +18,7 @@ type SnapshotView = { createdAt: string; description: string } | null;
 export function VpsRecoveryActions({
   serviceId,
   usable,
+  providerState,
   snapshot,
   backupState,
   restorePoints,
@@ -28,6 +29,7 @@ export function VpsRecoveryActions({
 }: {
   serviceId: string;
   usable: boolean;
+  providerState: string | null;
   snapshot: SnapshotView;
   backupState: "enabled" | "disabled" | "unknown";
   restorePoints: string[];
@@ -76,13 +78,14 @@ export function VpsRecoveryActions({
   }
 
   const buttonClass = `inline-flex h-10 items-center rounded-xl border border-border bg-white px-3 text-navy ${CTA_COMPACT_CLASS} ${TRANSITION_UI} ${HOVER_OUTLINE_FILL} ${OPACITY_DISABLED}`;
+  const consoleReady = usable && providerState === "running";
 
   return (
     <div className="space-y-4">
       <section id="console" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Console</h2>
-        <p className={`mt-1 ${CARD_META_CLASS}`}>Mở màn hình máy khi cần vào hệ điều hành trực tiếp.</p>
-        {usable ? (
+        <p className={`mt-1 ${CARD_META_CLASS}`}>Mở màn hình máy khi cần vào hệ điều hành trực tiếp. Console chỉ mở khi máy đang chạy.</p>
+        {consoleReady ? (
           <div className="mt-3">
             <button
               type="button"
@@ -110,7 +113,13 @@ export function VpsRecoveryActions({
             ) : null}
           </div>
         ) : (
-          <p className={`mt-2 ${CARD_META_CLASS}`}>Gia hạn máy để mở console.</p>
+          <p className={`mt-2 ${CARD_META_CLASS}`}>
+            {!usable
+              ? "Gia hạn máy để mở console."
+              : providerState === "stopped"
+                ? "Máy đang dừng. Bật máy trước khi mở console."
+                : "Console chỉ mở khi máy đang chạy."}
+          </p>
         )}
       </section>
 
@@ -120,8 +129,8 @@ export function VpsRecoveryActions({
           {!readable
             ? "Chưa đọc được ảnh chụp của máy. KEYON hỗ trợ trong giờ làm việc."
             : snapshot
-              ? `Ảnh chụp lúc ${new Date(snapshot.createdAt).toLocaleString("vi-VN")}.`
-              : "Máy chưa có ảnh chụp."}
+              ? `Ảnh chụp lúc ${new Date(snapshot.createdAt).toLocaleString("vi-VN")}${snapshot.description ? ` · ${snapshot.description}` : ""}. Mỗi máy giữ một ảnh chụp.`
+              : "Máy chưa có ảnh chụp. Mỗi máy giữ một ảnh chụp."}
         </p>
         {usable && readable ? (
           <div className="mt-3 space-y-3">
@@ -271,7 +280,7 @@ export function VpsRecoveryActions({
           <p className={`mt-2 ${CARD_META_CLASS}`}>Chưa có điểm sao lưu để khôi phục.</p>
         ) : null}
       </section>
-      <section className={CARD_PORTAL}>
+      <section id="reinstall" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Cài lại máy</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
           Cài lại hệ điều hành sẽ xóa dữ liệu trên máy. Gửi yêu cầu hỗ trợ để KEYON xác nhận trước khi thực hiện.
