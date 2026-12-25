@@ -4,6 +4,8 @@ import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
 import { listCustomerCloudServices } from "@/server/cloudops/access";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
+import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
+import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
 import {
   BODY_CLASS,
   CARD_META_CLASS,
@@ -56,12 +58,24 @@ export default async function VpsPortalHomePage() {
                 <p className={CARD_META_CLASS}>
                   {cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận"}
                   {" · "}
+                  {cloudServiceLifecycleLabel({
+                    status: service.status,
+                    expiresAt: service.expiresAt,
+                    renewalStatus: service.renewals[0]?.status,
+                    resourceState: resource?.providerState,
+                  })}
+                  {" · "}
                   {service.order.status === "COMPLETED" || service.order.status === "PAID" || service.order.status === "FULFILLING"
                     ? "Đã thanh toán"
                     : service.order.status}
                   {" · "}
+                  Chu kỳ {cloudOpsBillingCycleLabel(service.renewals[0]?.sku ?? service.sku)}
+                  {" · "}
                   Hạn dùng {service.expiresAt.toLocaleDateString("vi-VN")}
                 </p>
+                {service.expiresAt.getTime() - Date.now() <= 7 * 24 * 60 * 60 * 1000 ? (
+                  <p className={CARD_META_CLASS}>Máy sắp hết hạn hoặc đã tới hạn. Gia hạn trên KEYON sau khi mở chi tiết máy.</p>
+                ) : null}
               </Link>
             );
           })}

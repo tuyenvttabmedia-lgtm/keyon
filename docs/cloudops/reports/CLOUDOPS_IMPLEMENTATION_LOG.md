@@ -2,6 +2,24 @@
 
 Ngày: 2026-12-25. Phạm vi: code và database local. Không deploy production. Không migrate production. Không bật cấp phát live.
 
+## Batch 04 — Cloud Service Lifecycle & Renewal
+
+Đã hoàn thành trên local, baseline trước đó `d269bad`.
+
+- Gia hạn nhà cung cấp chỉ chạy khi đơn `PAID`/`FULFILLING`/`COMPLETED`, có `paidAt`, và payment `SUCCEEDED` nếu đơn có payment.
+- Một dịch vụ chỉ có một lần gia hạn đang mở. Tạo đơn dùng khóa hàng và unique index local `CloudRenewal_one_open_idx`.
+- Worker nhận việc bằng `updateMany` trước khi gọi OVHcloud. Timeout chuyển `UNKNOWN`. Lần sau chỉ đối soát, không gửi lại lệnh khi chưa xác minh.
+- Hạn `CloudService` chỉ đổi sau khi hạn nhà cung cấp đã xác minh dài hơn hạn trước.
+- Hết hạn dùng `CLOUDOPS_GRACE_HOURS` hiện tại. Mặc định vẫn 0 giờ. Không terminate, không xóa lịch sử.
+- Thanh toán trễ sau `EXPIRED` khôi phục `ACTIVE` và bật lại máy đã dừng sau khi hạn được xác minh.
+- Thông báo dùng email queue và `UserNotification`, chống trùng bằng `CloudRenewalNotice`.
+- Portal và Tài khoản hiện hạn, chu kỳ, trạng thái gia hạn, thanh toán, lịch sử, nút gia hạn khi đủ điều kiện.
+- Admin có danh sách sắp hết hạn, grace, hết hạn, hàng đợi gia hạn, đối soát `UNKNOWN`/`RENEWING`, gửi lại lần `FAILED` khi có quyền fulfillment.
+
+Kiểm tra tập trung: `scripts/cloudops-batch4-exit.ts` PASS trên mock local. `npx tsc --noEmit` PASS. Migration local `20261225130000_cloudops_renewal_open_lock` đã apply. Production chưa deploy, chưa migrate.
+
+BLOCKED_EXTERNAL: gia hạn OVHcloud live, grace period khác 0 giờ nếu Owner chưa chốt, máy pilot thật.
+
 Baseline: `docs/cloudops/reports/CLOUDOPS_FEATURE_BY_FEATURE_AUDIT.md`.
 
 ## Đã làm

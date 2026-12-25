@@ -6,7 +6,9 @@ import { readPortalSession } from "@/server/cloudops/portal-session";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
 import { listCloudOperations } from "@/server/cloudops/operations";
-import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
+import { cloudRenewalEligible, cloudServiceInGrace, cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
+import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
+import { cloudOpsGraceHours } from "@/server/cloudops/gates";
 import {
   cloudOperationLabel,
   cloudOperationStatusLabel,
@@ -15,6 +17,7 @@ import {
 } from "@/server/cloudops/portal-view";
 import { VpsPowerActions } from "./power-actions";
 import { VpsRecoveryActions } from "./recovery-actions";
+import { VpsRenewActions } from "./renew-actions";
 import {
   BODY_CLASS,
   CARD_META_CLASS,
@@ -47,6 +50,9 @@ export default async function VpsPortalDetailPage({
   const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
   const ipv6 = resource?.providerResourceId ? await readCustomerCloudIpv6(resource.providerResourceId) : null;
   const usable = service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now();
+  const latestRenewal = service.renewals[0];
+  const graceHours = cloudOpsGraceHours();
+  const canRenew = cloudRenewalEligible({ status: service.status, renewalStatus: latestRenewal?.status });
 
   return (
     <div className="space-y-6">
@@ -104,7 +110,12 @@ export default async function VpsPortalDetailPage({
             <dd className={FIELD_VALUE_CLASS}>
               {cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận"}
               {" · "}
-              {cloudServiceLifecycleLabel({ status: service.status, expiresAt: service.expiresAt })}
+              {cloudServiceLifecycleLabel({
+                status: service.status,
+                expiresAt: service.expiresAt,
+                renewalStatus: latestRenewal?.status,
+                resourceState: resource?.providerState,
+              })}
             </dd>
           </div>
           <div>
@@ -115,21 +126,78 @@ export default async function VpsPortalDetailPage({
             <dt className={FORM_LABEL_CLASS}>Hạn dùng</dt>
             <dd className={FIELD_VALUE_CLASS}>{service.expiresAt.toLocaleDateString("vi-VN")}</dd>
           </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Chu kỳ thanh toán</dt>
+            <dd className={FIELD_VALUE_CLASS}>{cloudOpsBillingCycleLabel(latestRenewal?.sku ?? service.sku)}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Trạng thái gia hạn</dt>
+            <dd className={FIELD_VALUE_CLASS}>{latestRenewal?.status ?? "Chưa có lần gia hạn"}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Thanh toán</dt>
+            <dd className={FIELD_VALUE_CLASS}>
+              {latestRenewal
+                ? latestRenewal.orderItem.order.payments[0]?.status === "SUCCEEDED" || latestRenewal.orderItem.order.paidAt
+                  ? `Đơn ${latestRenewal.orderItem.order.code} đã thanh toán`
+                  : `Đơn ${latestRenewal.orderItem.order.code} ${latestRenewal.orderItem.order.status}`
+                : service.order.status === "COMPLETED" || service.order.status === "PAID" || service.order.status === "FULFILLING"
+                  ? "Đơn máy đã thanh toán"
+                  : service.order.status}
+            </dd>
+          </div>
+          {graceHours > 0 ? (
+            <div>
+              <dt className={FORM_LABEL_CLASS}>Thời hạn gia hạn thêm</dt>
+              <dd className={FIELD_VALUE_CLASS}>
+                {cloudServiceInGrace({ status: service.status, expiresAt: service.expiresAt })
+                  ? `Đang áp dụng ${graceHours} giờ sau hạn dùng`
+                  : `${graceHours} giờ sau hạn dùng`}
+              </dd>
+            </div>
+          ) : null}
         </dl>
         <p className={`mt-4 ${CARD_META_CLASS}`}>
           Tài khoản và mật khẩu xem trong Tài khoản KEYON sau khi email đã xác thực.
         </p>
         <p className={`mt-3 ${CARD_META_CLASS}`}>
-          {service.status === "EXPIRED" || service.expiresAt.getTime() < Date.now()
-            ? "Máy đã hết hạn và được dừng. "
-            : ""}
-          Gia hạn tại{" "}
-          <a href={`${cloudOpsStorefrontOrigin()}/account/assets`} className={LINK_ACCENT_CLASS}>
-            Tài khoản KEYON
-          </a>
-          .
+          {service.status === "EXPIRED"
+            ? "Máy đã hết hạn và được dừng. Thanh toán gia hạn để khôi phục dịch vụ. "
+            : service.expiresAt.getTime() - Date.now() <= 7 * 24 * 60 * 60 * 1000
+              ? "Máy sắp hết hạn. "
+              : ""}
+          Thanh toán gia hạn trên KEYON. Máy chỉ được gia hạn sau khi thanh toán hợp lệ.
         </p>
+        {latestRenewal?.status === "PENDING_PAYMENT" ? (
+          <p className={`mt-2 ${CARD_META_CLASS}`}>
+            Đơn gia hạn chưa thanh toán.{" "}
+            <a
+              href={`${cloudOpsStorefrontOrigin()}/checkout/${latestRenewal.orderItem.order.id}`}
+              className={LINK_ACCENT_CLASS}
+            >
+              Tiếp tục thanh toán
+            </a>
+          </p>
+        ) : null}
+        {canRenew ? (
+          <div className="mt-4">
+            <VpsRenewActions serviceId={service.id} />
+          </div>
+        ) : null}
       </section>
+      {service.renewals.length > 0 ? (
+        <section className={CARD_PORTAL}>
+          <h2 className={BODY_CLASS}>Lịch sử gia hạn</h2>
+          <ul className="mt-3 space-y-2">
+            {service.renewals.map((row) => (
+              <li key={row.id} className={CARD_META_CLASS}>
+                {row.orderItem.order.code} · {row.status} · hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
+                {row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {usable ? (
         <section className={CARD_PORTAL}>
           <h2 className={BODY_CLASS}>Điều khiển máy</h2>

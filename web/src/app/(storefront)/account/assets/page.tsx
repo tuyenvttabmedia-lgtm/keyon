@@ -24,6 +24,9 @@ import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { listCustomerCloudServices } from "@/server/cloudops/access";
 import { CloudRenewPanel } from "./renew-panel";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
+import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
+import { cloudRenewalEligible, cloudServiceInGrace, cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
+import { cloudOpsGraceHours } from "@/server/cloudops/gates";
 import { LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 
 export const dynamic = "force-dynamic";
@@ -165,13 +168,49 @@ export default async function AssetsPage() {
       ) : null}
       {cloudServices.length > 0 ? (
         <CloudRenewPanel
-          services={cloudServices.map((service) => ({
-            id: service.id,
-            osImage: service.osImage,
-            ipv4: service.resources[0]?.ipv4 ?? "",
-            expiresLabel: service.expiresAt.toLocaleDateString("vi-VN"),
-            expired: service.status === "EXPIRED" || service.expiresAt.getTime() < Date.now(),
-          }))}
+          services={cloudServices.map((service) => {
+            const latest = service.renewals[0];
+            const graceHours = cloudOpsGraceHours();
+            const inGrace = cloudServiceInGrace({ status: service.status, expiresAt: service.expiresAt });
+            return {
+              id: service.id,
+              osImage: service.osImage,
+              ipv4: service.resources[0]?.ipv4 ?? "",
+              expiresLabel: service.expiresAt.toLocaleDateString("vi-VN"),
+              cycleLabel: cloudOpsBillingCycleLabel(latest?.sku ?? service.sku),
+              lifecycleLabel: cloudServiceLifecycleLabel({
+                status: service.status,
+                expiresAt: service.expiresAt,
+                renewalStatus: latest?.status,
+                resourceState: service.resources[0]?.providerState,
+              }),
+              paymentLabel: latest
+                ? latest.orderItem.order.status === "PENDING_PAYMENT"
+                  ? "Đơn gia hạn chưa thanh toán"
+                  : latest.orderItem.order.paidAt
+                    ? "Đơn gia hạn đã thanh toán"
+                    : latest.orderItem.order.status
+                : service.order.status === "COMPLETED" || service.order.status === "PAID" || service.order.status === "FULFILLING"
+                  ? "Đơn máy đã thanh toán"
+                  : service.order.status,
+              graceLabel: inGrace
+                ? `Đang trong thời hạn gia hạn thêm ${graceHours} giờ sau hạn dùng.`
+                : graceHours > 0
+                  ? `Thời hạn gia hạn thêm sau hạn dùng: ${graceHours} giờ.`
+                  : null,
+              canRenew: cloudRenewalEligible({ status: service.status, renewalStatus: latest?.status }),
+              pendingOrderId:
+                latest?.status === "PENDING_PAYMENT" && latest.orderItem.order.status === "PENDING_PAYMENT"
+                  ? latest.orderItem.order.id
+                  : null,
+              history: service.renewals.map((row) => ({
+                id: row.id,
+                label: `${row.orderItem.order.code} · ${row.status} · hạn trước ${row.previousExpiresAt.toLocaleDateString("vi-VN")}${
+                  row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""
+                }`,
+              })),
+            };
+          })}
         />
       ) : null}
       <LicensesView cms={cms} items={items} emailVerified={emailVerified} />

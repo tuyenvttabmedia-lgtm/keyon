@@ -23,7 +23,7 @@ import { CloudOpsSyncButton } from "./sync-button";
 import { CloudOpsProvisionButton } from "./provision-button";
 import { CloudOpsCatalogButton } from "./catalog-button";
 import { CloudOpsBackfillButton } from "./backfill-button";
-import { CloudOpsAlertAckButton, CloudOpsReconcileButton } from "./cloudops-actions";
+import { CloudOpsAlertAckButton, CloudOpsReconcileButton, CloudOpsRenewalActionButton } from "./cloudops-actions";
 import { CloudOpsBackupFeeForm, CloudOpsCostRefreshButton, CloudOpsMappingForm } from "./pricing-forms";
 import {
   CloudOpsEmpty,
@@ -70,7 +70,7 @@ export default async function AdminCloudOpsPage({
         {query.section === "operations" ? <Operations query={query} canOperate={canOperate} /> : null}
         {query.section === "provider" ? <Provider canOperate={canOperate} /> : null}
         {query.section === "pricing" ? <Pricing canSeeCost={canSeeCost} /> : null}
-        {query.section === "renewals" ? <Renewals query={query} /> : null}
+        {query.section === "renewals" ? <Renewals query={query} canOperate={canOperate} /> : null}
         {query.section === "alerts" ? <Alerts query={query} canOperate={canOperate} /> : null}
       </div>
     );
@@ -286,6 +286,7 @@ async function Services({
                       status: row.status,
                       expiresAt: row.expiresAt,
                       renewalStatus: row.renewals[0]?.status,
+                      resourceState: row.resources[0]?.providerState,
                     })}
                   </td>
                   <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.startsAt.toLocaleDateString("vi-VN")}</td>
@@ -667,7 +668,13 @@ async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
   );
 }
 
-async function Renewals({ query }: { query: ReturnType<typeof parseCloudOpsAdminQuery> }) {
+async function Renewals({
+  query,
+  canOperate,
+}: {
+  query: ReturnType<typeof parseCloudOpsAdminQuery>;
+  canOperate: boolean;
+}) {
   const data = await loadCloudOpsRenewals(query);
   return (
     <section className="space-y-3">
@@ -685,7 +692,7 @@ async function Renewals({ query }: { query: ReturnType<typeof parseCloudOpsAdmin
           ["UNKNOWN", "Chưa xác định"],
         ]}
       />
-      <h2 className={SECTION_LEAD_CLASS}>Sắp hết hạn hoặc đã tới hạn</h2>
+      <h2 className={SECTION_LEAD_CLASS}>Sắp hết hạn</h2>
       {data.expiring.length === 0 ? <CloudOpsEmpty text="Không có dịch vụ sắp hết hạn." /> : null}
       {data.expiring.map((row) => (
         <p key={row.id} className={BODY_CLASS}>
@@ -697,10 +704,37 @@ async function Renewals({ query }: { query: ReturnType<typeof parseCloudOpsAdmin
           {row.renewals[0] ? ` · gia hạn ${row.renewals[0].status}` : " · chưa có đơn gia hạn"}
         </p>
       ))}
-      <h2 className={SECTION_LEAD_CLASS}>Lần gia hạn</h2>
+      <h2 className={SECTION_LEAD_CLASS}>Đang trong thời hạn gia hạn thêm</h2>
+      {data.graceHours <= 0 ? (
+        <CloudOpsEmpty text="Thời hạn gia hạn thêm hiện là 0 giờ theo cấu hình." />
+      ) : data.grace.length === 0 ? (
+        <CloudOpsEmpty text="Không có dịch vụ trong thời hạn gia hạn thêm." />
+      ) : null}
+      {data.grace.map((row) => (
+        <p key={row.id} className={BODY_CLASS}>
+          <Link href={`/admin/cloudops/services/${row.id}`} className={LINK_ACCENT_CLASS}>
+            {row.order.code}
+          </Link>
+          {" · "}
+          {row.customerEmail} · hạn {row.expiresAt.toLocaleDateString("vi-VN")}
+        </p>
+      ))}
+      <h2 className={SECTION_LEAD_CLASS}>Đã hết hạn</h2>
+      {data.expired.length === 0 ? <CloudOpsEmpty text="Không có dịch vụ đã hết hạn." /> : null}
+      {data.expired.map((row) => (
+        <p key={row.id} className={BODY_CLASS}>
+          <Link href={`/admin/cloudops/services/${row.id}`} className={LINK_ACCENT_CLASS}>
+            {row.order.code}
+          </Link>
+          {" · "}
+          {row.customerEmail} · hạn {row.expiresAt.toLocaleDateString("vi-VN")}
+          {row.renewals[0] ? ` · gia hạn ${row.renewals[0].status}` : " · có thể khôi phục sau khi thanh toán gia hạn"}
+        </p>
+      ))}
+      <h2 className={SECTION_LEAD_CLASS}>Hàng đợi gia hạn</h2>
       {data.rows.length === 0 ? <CloudOpsEmpty text="Chưa có lần gia hạn khớp bộ lọc." /> : null}
       {data.rows.map((row) => (
-        <div key={row.id} className="rounded-xl border border-border bg-card px-4 py-3">
+        <div key={row.id} className="space-y-2 rounded-xl border border-border bg-card px-4 py-3">
           <p className={BODY_CLASS}>
             <Link href={`/admin/cloudops/services/${row.cloudService.id}`} className={LINK_ACCENT_CLASS}>
               {row.orderItem.order.code}
@@ -718,6 +752,12 @@ async function Renewals({ query }: { query: ReturnType<typeof parseCloudOpsAdmin
               : ""}
             {row.errorNote ? ` · ${row.errorNote}` : ""}
           </p>
+          {canOperate && (row.status === "UNKNOWN" || row.status === "RENEWING") ? (
+            <CloudOpsRenewalActionButton renewalId={row.id} action="reconcile" />
+          ) : null}
+          {canOperate && row.status === "FAILED" ? (
+            <CloudOpsRenewalActionButton renewalId={row.id} action="retry" />
+          ) : null}
         </div>
       ))}
       <CloudOpsPager query={query} total={data.total} />

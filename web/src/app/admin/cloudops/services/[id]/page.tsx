@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readSession } from "@/lib/auth";
+import { staffHasCapability } from "@/lib/staff-access";
 import { AdminPageHeader } from "@/app/admin/ui/AdminPageHeader";
 import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
 import { loadCloudOpsServiceDetail } from "@/server/cloudops/admin-query";
 import { formatWhen, moneyVnd } from "../../cloudops-chrome";
+import { CloudOpsRenewalActionButton } from "../../cloudops-actions";
 import { BODY_CLASS, CARD_META_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +15,7 @@ export default async function CloudOpsServiceDetailPage({ params }: { params: Pr
   const { id } = await params;
   const session = await readSession();
   const canSeeCost = session?.role === "ADMIN" || session?.role === "FULFILLMENT";
+  const canOperate = session ? staffHasCapability(session.role, "fulfillment") : false;
   const service = await loadCloudOpsServiceDetail(id);
   if (!service) notFound();
   const resource = service.resources[0];
@@ -33,6 +36,7 @@ export default async function CloudOpsServiceDetailPage({ params }: { params: Pr
             status: service.status,
             expiresAt: service.expiresAt,
             renewalStatus: service.renewals[0]?.status,
+            resourceState: resource?.providerState,
           })}
         </p>
         <p className={CARD_META_CLASS}>Bắt đầu {formatWhen(service.startsAt)}</p>
@@ -69,10 +73,21 @@ export default async function CloudOpsServiceDetailPage({ params }: { params: Pr
         <h2 className={SECTION_LEAD_CLASS}>Gia hạn</h2>
         {service.renewals.length === 0 ? <p className={BODY_CLASS}>Chưa có lần gia hạn.</p> : null}
         {service.renewals.map((row) => (
-          <p key={row.id} className={CARD_META_CLASS}>
-            {row.status} · hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
-            {row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""}
-          </p>
+          <div key={row.id} className="space-y-2">
+            <p className={CARD_META_CLASS}>
+              {row.orderItem.order.code} · {row.status} · thanh toán {row.orderItem.order.status}
+              {row.orderItem.order.payments[0] ? ` · ${row.orderItem.order.payments[0].status}` : ""}
+              {" · "}hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
+              {row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""}
+              {row.errorNote ? ` · ${row.errorNote}` : ""}
+            </p>
+            {canOperate && (row.status === "UNKNOWN" || row.status === "RENEWING") ? (
+              <CloudOpsRenewalActionButton renewalId={row.id} action="reconcile" />
+            ) : null}
+            {canOperate && row.status === "FAILED" ? (
+              <CloudOpsRenewalActionButton renewalId={row.id} action="retry" />
+            ) : null}
+          </div>
         ))}
       </section>
       <section className="space-y-2">

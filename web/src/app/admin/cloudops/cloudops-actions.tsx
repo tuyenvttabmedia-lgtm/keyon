@@ -55,6 +55,61 @@ export function CloudOpsReconcileButton({ operationId }: { operationId: string }
   );
 }
 
+export function CloudOpsRenewalActionButton({
+  renewalId,
+  action,
+}: {
+  renewalId: string;
+  action: "reconcile" | "retry";
+}) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function run() {
+    const confirmed = window.confirm(
+      action === "reconcile"
+        ? "Đối soát lần gia hạn này với OVHcloud? Hệ thống chỉ đọc hạn máy, không gửi lại lệnh gia hạn."
+        : "Gửi lại lệnh gia hạn nhà cung cấp? Chỉ thực hiện khi đơn KEYON đã thanh toán hợp lệ và lần trước chưa bắt đầu gọi nhà cung cấp.",
+    );
+    if (!confirmed) return;
+    setLoading(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/cloudops/renewals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: renewalId, action, confirm: true }),
+      });
+      const body = (await response.json()) as { error?: string; status?: string; errorNote?: string | null };
+      if (!response.ok) {
+        setMessage(body.error || "Không xử lý được lần gia hạn.");
+        return;
+      }
+      setMessage(body.errorNote || body.status || "Đã xử lý.");
+      router.refresh();
+    } catch {
+      setMessage("Không xử lý được lần gia hạn.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="space-y-1">
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => void run()}
+        className={`rounded-xl border border-border bg-white px-3 py-2 text-navy disabled:opacity-50 ${CTA_COMPACT_CLASS}`}
+      >
+        {loading ? "Đang xử lý…" : action === "reconcile" ? "Đối soát gia hạn" : "Gửi lại gia hạn"}
+      </button>
+      {message ? <p className="text-sm text-muted">{message}</p> : null}
+    </div>
+  );
+}
+
 export function CloudOpsAlertAckButton({ alertId }: { alertId: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);

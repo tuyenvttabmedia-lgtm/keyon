@@ -19,10 +19,14 @@ export function cloudOpsLiveSkuAllowed(sku: string) {
   return isCloudOpsPilotSku(sku);
 }
 
-export function cloudOpsGraceMs() {
+export function cloudOpsGraceHours() {
   const hours = Number(process.env.CLOUDOPS_GRACE_HOURS ?? "0");
   if (!Number.isFinite(hours) || hours <= 0) return 0;
-  return Math.floor(hours) * 60 * 60 * 1000;
+  return Math.floor(hours);
+}
+
+export function cloudOpsGraceMs() {
+  return cloudOpsGraceHours() * 60 * 60 * 1000;
 }
 
 export function cloudOpsProvisionBlockReason(sku: string) {

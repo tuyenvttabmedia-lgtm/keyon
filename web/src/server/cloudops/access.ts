@@ -13,6 +13,15 @@ export async function listCustomerCloudServices(actor: CustomerActor) {
       resources: { take: 1, orderBy: { createdAt: "asc" } },
       order: { select: { code: true, status: true } },
       orderItem: { select: { variant: { select: { planSpecs: true } } } },
+      renewals: {
+        take: 8,
+        orderBy: { createdAt: "desc" },
+        include: {
+          orderItem: {
+            select: { order: { select: { id: true, code: true, status: true, paidAt: true } } },
+          },
+        },
+      },
     },
     orderBy: { createdAt: "desc" },
     take: 100,
@@ -26,6 +35,25 @@ export async function getCustomerCloudService(actor: CustomerActor, id: string) 
       resources: { take: 1, orderBy: { createdAt: "asc" } },
       order: { select: { id: true, userId: true, email: true, code: true, status: true } },
       orderItem: { select: { variant: { select: { planSpecs: true, name: true } } } },
+      renewals: {
+        take: 12,
+        orderBy: { createdAt: "desc" },
+        include: {
+          orderItem: {
+            select: {
+              order: {
+                select: {
+                  id: true,
+                  code: true,
+                  status: true,
+                  paidAt: true,
+                  payments: { select: { status: true }, orderBy: { createdAt: "desc" }, take: 1 },
+                },
+              },
+            },
+          },
+        },
+      },
     },
   });
   if (!service) return null;

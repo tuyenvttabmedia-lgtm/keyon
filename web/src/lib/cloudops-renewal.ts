@@ -10,3 +10,11 @@ export function cloudOpsRenewDuration(sku: string | null | undefined) {
   if (!isCloudOpsPilotSku(sku)) return null;
   return CLOUDOPS_RENEW_DURATIONS[sku as CloudOpsPilotSku];
 }
+
+export function cloudOpsBillingCycleLabel(sku: string | null | undefined) {
+  const duration = cloudOpsRenewDuration(sku);
+  if (!duration) return "Theo gói đã mua";
+  if (duration.months === 1) return "1 tháng";
+  if (duration.months === 6) return "6 tháng";
+  return "12 tháng";
+}

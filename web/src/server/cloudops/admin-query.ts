@@ -382,16 +382,39 @@ export async function loadCloudOpsPricing() {
 }
 
 export async function loadCloudOpsRenewals(query: CloudOpsAdminQuery) {
-  const expiring = await prisma.cloudService.findMany({
-    where: {
-      status: "ACTIVE",
-      expiresAt: { lte: new Date(Date.now() + EXPIRING_MS) },
-      ...(query.q ? { customerEmail: contains(query.q) } : {}),
-    },
-    include: { renewals: { take: 1, orderBy: { createdAt: "desc" } }, order: { select: { code: true } } },
-    orderBy: { expiresAt: "asc" },
-    take: 50,
-  });
+  const now = Date.now();
+  const graceMs = cloudOpsGraceMs();
+  const customer = query.q ? { customerEmail: contains(query.q) } : {};
+  const [expiring, grace, expired] = await Promise.all([
+    prisma.cloudService.findMany({
+      where: {
+        status: "ACTIVE",
+        expiresAt: { gt: new Date(now), lte: new Date(now + EXPIRING_MS) },
+        ...customer,
+      },
+      include: { renewals: { take: 1, orderBy: { createdAt: "desc" } }, order: { select: { code: true } } },
+      orderBy: { expiresAt: "asc" },
+      take: 50,
+    }),
+    graceMs > 0
+      ? prisma.cloudService.findMany({
+          where: {
+            status: "ACTIVE",
+            expiresAt: { lt: new Date(now), gte: new Date(now - graceMs) },
+            ...customer,
+          },
+          include: { renewals: { take: 1, orderBy: { createdAt: "desc" } }, order: { select: { code: true } } },
+          orderBy: { expiresAt: "asc" },
+          take: 50,
+        })
+      : Promise.resolve([]),
+    prisma.cloudService.findMany({
+      where: { status: "EXPIRED", ...customer },
+      include: { renewals: { take: 1, orderBy: { createdAt: "desc" } }, order: { select: { code: true } } },
+      orderBy: { expiresAt: "asc" },
+      take: 50,
+    }),
+  ]);
   const where: Prisma.CloudRenewalWhereInput = {
     ...(query.status ? { status: query.status as Prisma.EnumCloudRenewalStatusFilter["equals"] } : {}),
     ...(query.q
@@ -427,7 +450,7 @@ export async function loadCloudOpsRenewals(query: CloudOpsAdminQuery) {
       ...pageSlice(query.page),
     }),
   ]);
-  return { expiring, total, rows, graceHours: Math.round(cloudOpsGraceMs() / 3_600_000) };
+  return { expiring, grace, expired, total, rows, graceHours: Math.round(cloudOpsGraceMs() / 3_600_000) };
 }
 
 export async function loadCloudOpsAlerts(query: CloudOpsAdminQuery) {
@@ -464,7 +487,24 @@ export async function loadCloudOpsServiceDetail(id: string) {
     include: {
       order: { select: { id: true, code: true, status: true, email: true, paidAt: true } },
       resources: { orderBy: { createdAt: "asc" } },
-      renewals: { orderBy: { createdAt: "desc" } },
+      renewals: {
+        orderBy: { createdAt: "desc" },
+        include: {
+          orderItem: {
+            select: {
+              order: {
+                select: {
+                  id: true,
+                  code: true,
+                  status: true,
+                  paidAt: true,
+                  payments: { select: { status: true }, orderBy: { createdAt: "desc" }, take: 1 },
+                },
+              },
+            },
+          },
+        },
+      },
       notices: { orderBy: { sentAt: "desc" } },
       operations: { orderBy: { createdAt: "desc" }, take: 40, include: { actor: { select: { email: true } } } },
       costSnapshots: { orderBy: { createdAt: "desc" }, take: 10 },

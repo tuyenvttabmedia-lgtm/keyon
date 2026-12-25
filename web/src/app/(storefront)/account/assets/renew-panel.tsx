@@ -10,6 +10,7 @@ import {
   FORM_ERROR_CLASS,
   FORM_LABEL_CLASS,
   INPUT_TEXT_CLASS,
+  LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
 import { CARD_PORTAL, OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
 
@@ -19,11 +20,21 @@ const TERM_LABEL: Record<(typeof CLOUDOPS_PILOT_SKUS)[number], string> = {
   "KYN-CS-VPS2-1Y": "12 tháng",
 };
 
-export function CloudRenewPanel({
-  services,
-}: {
-  services: { id: string; osImage: string; ipv4: string; expiresLabel: string; expired: boolean }[];
-}) {
+export type CloudRenewPanelService = {
+  id: string;
+  osImage: string;
+  ipv4: string;
+  expiresLabel: string;
+  cycleLabel: string;
+  lifecycleLabel: string;
+  paymentLabel: string;
+  graceLabel: string | null;
+  canRenew: boolean;
+  pendingOrderId: string | null;
+  history: { id: string; label: string }[];
+};
+
+export function CloudRenewPanel({ services }: { services: CloudRenewPanelService[] }) {
   const router = useRouter();
   const [skuById, setSkuById] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<string | null>(null);
@@ -66,34 +77,55 @@ export function CloudRenewPanel({
             {service.osImage} · {service.ipv4 || "Đang cấp"}
           </p>
           <p className={CARD_META_CLASS}>
-            {service.expired ? "Đã hết hạn" : "Hạn dùng"} {service.expiresLabel}
+            {service.lifecycleLabel} · hạn dùng {service.expiresLabel} · chu kỳ {service.cycleLabel}
           </p>
-          <div className="mt-3 flex flex-wrap items-end gap-2">
-            <label className={FORM_LABEL_CLASS}>
-              Thời hạn
-              <select
-                className={`mt-1 block rounded-xl border border-border bg-white px-3 py-2 ${INPUT_TEXT_CLASS}`}
-                value={skuById[service.id] ?? "KYN-CS-VPS2-1M"}
-                onChange={(event) =>
-                  setSkuById((current) => ({ ...current, [service.id]: event.target.value }))
-                }
+          <p className={CARD_META_CLASS}>Thanh toán: {service.paymentLabel}</p>
+          {service.graceLabel ? <p className={CARD_META_CLASS}>{service.graceLabel}</p> : null}
+          {service.pendingOrderId ? (
+            <p className={`mt-2 ${CARD_META_CLASS}`}>
+              Đơn gia hạn đang chờ thanh toán.{" "}
+              <a href={`/checkout/${service.pendingOrderId}`} className={LINK_ACCENT_CLASS}>
+                Tiếp tục thanh toán
+              </a>
+            </p>
+          ) : null}
+          {service.canRenew ? (
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <label className={FORM_LABEL_CLASS}>
+                Thời hạn
+                <select
+                  className={`mt-1 block rounded-xl border border-border bg-white px-3 py-2 ${INPUT_TEXT_CLASS}`}
+                  value={skuById[service.id] ?? "KYN-CS-VPS2-1M"}
+                  onChange={(event) =>
+                    setSkuById((current) => ({ ...current, [service.id]: event.target.value }))
+                  }
+                >
+                  {CLOUDOPS_PILOT_SKUS.map((sku) => (
+                    <option key={sku} value={sku}>
+                      {TERM_LABEL[sku]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={pending !== null}
+                onClick={() => void renew(service.id)}
+                className={`inline-flex h-10 items-center rounded-xl bg-navy px-3 text-white ${CTA_COMPACT_CLASS} ${TRANSITION_UI} ${OPACITY_DISABLED}`}
               >
-                {CLOUDOPS_PILOT_SKUS.map((sku) => (
-                  <option key={sku} value={sku}>
-                    {TERM_LABEL[sku]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              disabled={pending !== null}
-              onClick={() => void renew(service.id)}
-              className={`inline-flex h-10 items-center rounded-xl bg-navy px-3 text-white ${CTA_COMPACT_CLASS} ${TRANSITION_UI} ${OPACITY_DISABLED}`}
-            >
-              {pending === service.id ? "Đang tạo đơn…" : "Gia hạn"}
-            </button>
-          </div>
+                {pending === service.id ? "Đang tạo đơn…" : "Gia hạn"}
+              </button>
+            </div>
+          ) : null}
+          {service.history.length > 0 ? (
+            <ul className="mt-3 space-y-1">
+              {service.history.map((row) => (
+                <li key={row.id} className={CARD_META_CLASS}>
+                  {row.label}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ))}
       {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}

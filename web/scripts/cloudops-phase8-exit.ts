@@ -192,6 +192,10 @@ async function main() {
     where: { id: created.orderId },
     data: { status: "PAID", paidAt: new Date() },
   });
+  await prisma.payment.updateMany({
+    where: { orderId: created.orderId },
+    data: { status: "SUCCEEDED", succeededAt: new Date() },
+  });
   await prisma.fulfillmentJob.create({
     data: {
       orderId: created.orderId,
@@ -226,6 +230,10 @@ async function main() {
   await prisma.order.update({
     where: { id: timeoutOrder.orderId },
     data: { status: "PAID", paidAt: new Date() },
+  });
+  await prisma.payment.updateMany({
+    where: { orderId: timeoutOrder.orderId },
+    data: { status: "SUCCEEDED", succeededAt: new Date() },
   });
   renewMode = "timeout";
   const beforeTimeout = renewCalls.filter((body) => body.includes('"dryRun":false')).length;
