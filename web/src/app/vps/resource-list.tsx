@@ -9,12 +9,14 @@ export function PortalResourceList({
   emptyBody,
   actionLabel,
   hash,
+  emptyLinks,
 }: {
   machines: PortalMachineRow[];
   emptyTitle: string;
   emptyBody: string;
   actionLabel: string;
   hash: string;
+  emptyLinks?: { href: string; label: string }[];
 }) {
   return (
     <section className={CARD_PORTAL}>
@@ -22,6 +24,15 @@ export function PortalResourceList({
         <>
           <p className={EMPTY_TITLE_CLASS}>{emptyTitle}</p>
           <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>{emptyBody}</p>
+          {emptyLinks && emptyLinks.length > 0 ? (
+            <div className="mt-4 flex flex-wrap gap-4">
+              {emptyLinks.map((link) => (
+                <Link key={link.href} href={link.href} className={LINK_ACCENT_CLASS}>
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
         </>
       ) : (
         <div className="overflow-x-auto">

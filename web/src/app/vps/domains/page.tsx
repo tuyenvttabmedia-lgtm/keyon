@@ -1,7 +1,7 @@
 import { CalendarClock, Globe, Shield } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalCatalogOffers, loadPortalDomainPurchases } from "@/server/cloudops/portal-account";
-import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
 import { Headphones, Lock } from "lucide-react";
@@ -38,6 +38,7 @@ export default async function VpsDomainsPage({
           title="Chưa có đơn tên miền"
           body="Đơn tên miền sẽ hiện tại đây sau khi bạn đặt trên KEYON. Quản lý DNS chưa khả dụng trên portal."
           links={[
+            { href: "/buy", label: "Đặt mua dịch vụ" },
             { href: "/support", label: "Hỗ trợ kỹ thuật" },
             { href: "/hosting", label: "Xem Web Hosting" },
           ]}
@@ -52,7 +53,9 @@ export default async function VpsDomainsPage({
                 <tr className="border-b border-border">
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Dịch vụ</th>
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Đơn</th>
+                  <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Ngày tạo</th>
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Trạng thái</th>
+                  <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Số tiền</th>
                   <th className={`py-2 ${TABLE_HEADER_CLASS}`}>Chi tiết</th>
                 </tr>
               </thead>
@@ -64,7 +67,9 @@ export default async function VpsDomainsPage({
                       <p className={CARD_META_CLASS}>{row.plan}</p>
                     </td>
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{row.orderCode}</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.createdLabel}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.statusLabel}</td>
+                    <td className={`py-3 pr-3 ${INLINE_PRICE_CLASS}`}>{row.totalVnd.toLocaleString("vi-VN")} ₫</td>
                     <td className="py-3">
                       <a
                         href={row.paid ? `${storefront}/account/orders/${row.orderId}` : `${storefront}/checkout/${row.orderId}`}

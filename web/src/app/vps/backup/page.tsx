@@ -25,7 +25,7 @@ export default async function VpsBackupPage({
       <PortalPageHeader
         icon={LifeBuoy}
         title="Sao lưu & khôi phục"
-        lead="Xem điểm sao lưu và khôi phục dữ liệu trên từng VPS khi máy có bản sao lưu. Phí sao lưu chỉ hiện khi đã có số liệu xác minh."
+        lead="Chọn máy để xem điểm sao lưu và khôi phục dữ liệu trên trang chi tiết. Phí sao lưu chỉ hiện khi đã có số liệu xác minh. Nếu thao tác chưa thực hiện được, KEYON hỗ trợ trong giờ làm việc."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={recorded.length} />
@@ -39,6 +39,7 @@ export default async function VpsBackupPage({
         emptyBody={recorded.length === 0 ? "Sao lưu hiện khi tài khoản đã có VPS được ghi nhận." : "Thử lại với tên máy, IP hoặc mã đơn khác."}
         actionLabel="Quản lý sao lưu"
         hash="backup"
+        emptyLinks={recorded.length === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/backup", label: "Xem tất cả máy" }]}
       />
       <PortalQuickGrid
         title="Thao tác liên quan"

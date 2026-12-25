@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Activity, CalendarClock, HardDrive, Play, Server } from "lucide-react";
 import { requirePortalPage } from "./portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { loadPortalDomainPurchases, loadPortalHostingPurchases, loadPortalSslPurchases } from "@/server/cloudops/portal-account";
+import { loadPortalCloudOrders, loadPortalDomainPurchases, loadPortalHostingPurchases, loadPortalSslPurchases } from "@/server/cloudops/portal-account";
 import { listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
   BADGE_CLASS,
@@ -27,12 +27,13 @@ export const dynamic = "force-dynamic";
 export default async function VpsPortalHomePage() {
   const { session, storefront } = await requirePortalPage();
   const actor = { id: session.id, email: session.email };
-  const [data, hosting, domains, ssl, pending] = await Promise.all([
+  const [data, hosting, domains, ssl, pending, cloudOrders] = await Promise.all([
     loadPortalDashboard(actor),
     loadPortalHostingPurchases(actor),
     loadPortalDomainPurchases(actor),
     loadPortalSslPurchases(actor),
     listCustomerPendingCloudOrders(actor),
+    loadPortalCloudOrders(actor),
   ]);
   const name = session.name?.trim() || session.email;
   const vps = data.machines.filter((machine) => machine.family === "VPS");
@@ -41,6 +42,10 @@ export default async function VpsPortalHomePage() {
   const hostingPaid = hosting.filter((row) => row.paid).length;
   const pendingOrders = pending.filter((item) => !item.cloudService);
   const pendingOther = [...new Map([...hosting, ...domains, ...ssl].filter((row) => !row.paid).map((row) => [row.orderId, row])).values()];
+  const pendingOrderIds = new Set([...pendingOrders.map((item) => item.order.id), ...pendingOther.map((row) => row.orderId)]);
+  const pendingRenewals = cloudOrders.filter((order) => !order.paid && !pendingOrderIds.has(order.id));
+  const recordedOther = hostingPaid + domains.filter((row) => row.paid).length + ssl.filter((row) => row.paid).length;
+  const machineNames = new Map(data.machines.map((machine) => [machine.id, machine.name]));
 
   return (
     <div className="space-y-6">
@@ -68,8 +73,8 @@ export default async function VpsPortalHomePage() {
         <section className={CARD_PORTAL}>
           <div className="flex items-center justify-between gap-3">
             <h2 className={CARD_TITLE_CLASS}>Đơn VPS đang xử lý</h2>
-            <Link href="/servers" className={LINK_ACCENT_CLASS}>
-              Xem máy chủ
+            <Link href="/billing" className={LINK_ACCENT_CLASS}>
+              Xem đơn
             </Link>
           </div>
           <ul className="mt-4 space-y-3">
@@ -120,6 +125,32 @@ export default async function VpsPortalHomePage() {
         </section>
       ) : null}
 
+      {pendingRenewals.length > 0 ? (
+        <section className={CARD_PORTAL}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={CARD_TITLE_CLASS}>Đơn VPS hoặc gia hạn chờ thanh toán</h2>
+            <Link href="/billing?view=unpaid" className={LINK_ACCENT_CLASS}>
+              Xem đơn
+            </Link>
+          </div>
+          <ul className="mt-4 space-y-3">
+            {pendingRenewals.map((order) => (
+              <li key={order.id} className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className={CARD_TITLE_CLASS}>{order.code}</p>
+                  <p className={CARD_META_CLASS}>
+                    {order.kind} · Chờ thanh toán
+                  </p>
+                </div>
+                <a href={`${storefront}/checkout/${order.id}`} className={LINK_ACCENT_CLASS}>
+                  Thanh toán
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,0.8fr)]">
         <section className={CARD_PORTAL}>
           <div className="flex items-center justify-between gap-3">
@@ -130,10 +161,10 @@ export default async function VpsPortalHomePage() {
           </div>
           {preview.length === 0 ? (
             <div className="mt-6">
-              <p className={EMPTY_TITLE_CLASS}>{hostingPaid > 0 ? "Chưa có máy chủ VPS" : "Chưa có dịch vụ cloud"}</p>
+              <p className={EMPTY_TITLE_CLASS}>{recordedOther > 0 ? "Chưa có máy chủ VPS" : "Chưa có dịch vụ cloud"}</p>
               <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>
-                {hostingPaid > 0
-                  ? "Máy VPS sẽ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận. Hosting đã thanh toán nằm ở danh sách Hosting."
+                {recordedOther > 0
+                  ? "Máy VPS sẽ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận. Hosting, tên miền hoặc SSL đã thanh toán nằm ở các mục tương ứng."
                   : "Dịch vụ sẽ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận."}
               </p>
               <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
@@ -216,6 +247,7 @@ export default async function VpsPortalHomePage() {
               {data.networkUsage.slice(0, 6).map((row) => (
                 <li key={row.id}>
                   <p className={BODY_CLASS}>
+                    {machineNames.get(row.serviceId) ? `${machineNames.get(row.serviceId)} · ` : ""}
                     {row.quantity} {row.unit}
                   </p>
                   <p className={CARD_META_CLASS}>
@@ -278,6 +310,7 @@ export default async function VpsPortalHomePage() {
                 <li key={row.id}>
                   <Link href={`/${row.serviceId}`} className={BODY_CLASS}>
                     {row.label}
+                    {machineNames.get(row.serviceId) ? ` · ${machineNames.get(row.serviceId)}` : ""}
                   </Link>
                   <p className={CARD_META_CLASS}>{row.atLabel}</p>
                 </li>

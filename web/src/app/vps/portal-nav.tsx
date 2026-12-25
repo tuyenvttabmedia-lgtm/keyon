@@ -7,6 +7,7 @@ import {
   Camera,
   Cloud,
   CreditCard,
+  Bell,
   Globe,
   HardDrive,
   Headphones,
@@ -27,6 +28,7 @@ export type PortalNavCounts = {
   active: number;
   expiring: number;
   hosting: number;
+  notifications: number;
 };
 
 const KNOWN = [
@@ -118,6 +120,7 @@ export function PortalNav({
         <NavLink href="/renewals" label="Gia hạn dịch vụ" icon={RefreshCw} active={path === "/renewals"} onNavigate={onNavigate} />
         <NavLink href="/support" label="Hỗ trợ kỹ thuật" icon={Headphones} active={path === "/support"} onNavigate={onNavigate} />
         <NavLink href="/activity" label="Lịch sử hoạt động" icon={Activity} active={path === "/activity"} onNavigate={onNavigate} />
+        <NavLink href="/notifications" label="Thông báo" icon={Bell} active={path === "/notifications"} badge={counts.notifications > 0 ? (counts.notifications > 9 ? "9+" : String(counts.notifications)) : undefined} onNavigate={onNavigate} />
         <NavLink href="/account" label="Tài khoản & bảo mật" icon={Shield} active={path === "/account"} onNavigate={onNavigate} />
       </Group>
     </nav>

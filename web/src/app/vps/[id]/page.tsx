@@ -54,7 +54,10 @@ export default async function VpsPortalDetailPage({
     return (
       <CloudFamilyDetail
         family={service.family}
+        orderId={service.order.id}
         orderCode={service.order.code}
+        orderPaid={Boolean(service.order.paidAt) || service.order.status === "PAID" || service.order.status === "COMPLETED" || service.order.status === "FULFILLING"}
+        storefront={storefront}
         sku={service.sku}
         planCode={service.planCode}
         datacenter={service.datacenter}
@@ -95,6 +98,7 @@ export default async function VpsPortalDetailPage({
 
   const machineName = resource?.hostname || resource?.providerResourceId || service.osImage;
   const stateLabel = cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận";
+  const orderPaid = Boolean(service.order.paidAt) || service.order.status === "PAID" || service.order.status === "COMPLETED" || service.order.status === "FULFILLING";
 
   return (
     <div className="space-y-6">
@@ -107,7 +111,7 @@ export default async function VpsPortalDetailPage({
             <h1 className={SECTION_TITLE_CLASS}>{machineName}</h1>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
               Đơn{" "}
-              <a href={`${storefront}/account/orders/${service.order.id}`} className={LINK_ACCENT_CLASS}>
+              <a href={orderPaid ? `${storefront}/account/orders/${service.order.id}` : `${storefront}/checkout/${service.order.id}`} className={LINK_ACCENT_CLASS}>
                 {service.order.code}
               </a>
               {" · "}
@@ -153,7 +157,7 @@ export default async function VpsPortalDetailPage({
             <dd className={FIELD_VALUE_CLASS}>{cloudResourceStatusLabel(resource?.status)}</dd>
           </div>
           <div>
-            <dt className={FORM_LABEL_CLASS}>Hostname</dt>
+            <dt className={FORM_LABEL_CLASS}>Tên máy</dt>
             <dd>
               <CopyValue value={resource?.hostname || resource?.providerResourceId || "Đang cấp"} label="tên máy" />
             </dd>

@@ -109,7 +109,7 @@ export function HostingBoard({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số Hosting" value={String(counts.all)} />
         <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={String(counts.paid)} />
-        <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Dung lượng đã dùng" value="Chưa có" />
+        <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Dung lượng đã dùng" value="Chưa có số liệu" />
         <Kpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={String(counts.pending)} />
       </div>
 
@@ -343,12 +343,12 @@ export function HostingBoard({
               Tạo Hosting mới
             </Link>
           ) : (
-            <a
-              href={`${storefront}/support`}
+            <Link
+              href="/support"
               className={`mt-4 inline-flex h-10 items-center rounded-xl bg-white px-3 text-navy ${CTA_COMPACT_CLASS}`}
             >
               Liên hệ hỗ trợ
-            </a>
+            </Link>
           )}
         </section>
       </div>
@@ -375,7 +375,7 @@ function Kpi({
         </span>
         <div>
           <p className={CARD_META_CLASS}>{label}</p>
-          <p className={`mt-1 ${value === "Chưa có" ? CARD_TITLE_CLASS : STAT_VALUE_CLASS}`}>{value}</p>
+          <p className={`mt-1 ${value === "Chưa có số liệu" ? CARD_TITLE_CLASS : STAT_VALUE_CLASS}`}>{value}</p>
         </div>
       </div>
     </section>

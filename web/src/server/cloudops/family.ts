@@ -67,6 +67,18 @@ export function cloudFamilyLifecycleLabel(input: {
   }
 }
 
+export function cloudUsageMeterLabel(meter: string) {
+  const labels: Record<string, string> = {
+    COMPUTE: "Tính toán",
+    STORAGE: "Lưu trữ",
+    NETWORK: "Lưu lượng mạng",
+    PUBLIC_IP: "IP công cộng",
+    SNAPSHOT: "Ảnh chụp",
+    BACKUP: "Sao lưu",
+  };
+  return labels[meter] ?? "Mức sử dụng";
+}
+
 export function cloudOpsFamilyAllowsVpsWorkflow(family: CloudProductFamily | string | null | undefined) {
   return family === "VPS";
 }

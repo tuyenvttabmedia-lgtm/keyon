@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cloudFamilyLabel, cloudFamilyLifecycleLabel, cloudResourceKindLabel } from "@/server/cloudops/family";
+import { cloudFamilyLabel, cloudFamilyLifecycleLabel, cloudResourceKindLabel, cloudUsageMeterLabel } from "@/server/cloudops/family";
 import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
 import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
 import { cloudResourceStatusLabel, cloudUsageReconcileLabel } from "@/lib/cloudops-labels";
@@ -53,7 +53,10 @@ type FamilyUsage = {
 
 export function CloudFamilyDetail({
   family,
+  orderId,
   orderCode,
+  orderPaid,
+  storefront,
   sku,
   planCode,
   datacenter,
@@ -70,7 +73,10 @@ export function CloudFamilyDetail({
   operations,
 }: {
   family: string;
+  orderId: string;
   orderCode: string;
+  orderPaid: boolean;
+  storefront: string;
   sku: string;
   planCode: string;
   datacenter: string;
@@ -97,7 +103,12 @@ export function CloudFamilyDetail({
           {family === "DEDICATED" ? "Dedicated Server" : "Public Cloud"}
         </Link>
         <h1 className={`mt-3 ${PAGE_TITLE_CLASS}`}>{cloudFamilyLabel(family)}</h1>
-        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Đơn {orderCode}</p>
+        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
+          Đơn{" "}
+          <a href={orderPaid ? `${storefront}/account/orders/${orderId}` : `${storefront}/checkout/${orderId}`} className={LINK_ACCENT_CLASS}>
+            {orderCode}
+          </a>
+        </p>
       </div>
       <section className={CARD_PORTAL}>
         <dl className="grid gap-4 sm:grid-cols-2">
@@ -138,7 +149,7 @@ export function CloudFamilyDetail({
                 <dd className={FIELD_VALUE_CLASS}>{osImage || "Chưa có dữ liệu xác minh"}</dd>
               </div>
               <div>
-                <dt className={FORM_LABEL_CLASS}>Model</dt>
+                <dt className={FORM_LABEL_CLASS}>Mẫu máy</dt>
                 <dd className={FIELD_VALUE_CLASS}>{spec?.serverModel || "Chưa có dữ liệu xác minh"}</dd>
               </div>
               <div>
@@ -155,7 +166,7 @@ export function CloudFamilyDetail({
               </div>
               <div>
                 <dt className={FORM_LABEL_CLASS}>RAID</dt>
-                <dd className={FIELD_VALUE_CLASS}>{spec?.raid || "Nhà cung cấp chưa trả RAID"}</dd>
+                <dd className={FIELD_VALUE_CLASS}>{spec?.raid || "Chưa có dữ liệu xác minh"}</dd>
               </div>
               <div>
                 <dt className={FORM_LABEL_CLASS}>Mạng</dt>
@@ -169,12 +180,12 @@ export function CloudFamilyDetail({
           ) : (
             <>
               <div>
-                <dt className={FORM_LABEL_CLASS}>Mã project</dt>
-                <dd className={FIELD_VALUE_CLASS}>{projectRef || "Chưa gắn mã project"}</dd>
+                <dt className={FORM_LABEL_CLASS}>Mã dự án</dt>
+                <dd className={FIELD_VALUE_CLASS}>{projectRef || "Chưa gắn mã dự án"}</dd>
               </div>
               <div>
-                <dt className={FORM_LABEL_CLASS}>Mã tenant</dt>
-                <dd className={FIELD_VALUE_CLASS}>{tenantRef || "Chưa gắn mã tenant"}</dd>
+                <dt className={FORM_LABEL_CLASS}>Mã tài khoản dự án</dt>
+                <dd className={FIELD_VALUE_CLASS}>{tenantRef || "Chưa gắn mã tài khoản dự án"}</dd>
               </div>
             </>
           )}
@@ -214,7 +225,7 @@ export function CloudFamilyDetail({
             <ul className="mt-3 space-y-2">
               {usageRecords.map((row) => (
                 <li key={row.id} className={CARD_META_CLASS}>
-                  {row.meter} · {row.quantity.toString()} {row.unit} · {row.periodStart.toLocaleDateString("vi-VN")}–
+                  {cloudUsageMeterLabel(row.meter)} · {row.quantity.toString()} {row.unit} · {row.periodStart.toLocaleDateString("vi-VN")}–
                   {row.periodEnd.toLocaleDateString("vi-VN")} · {cloudUsageReconcileLabel(row.reconcileStatus)}
                   {row.unitCostCents == null ? " · chưa có đơn giá xác minh" : ""}
                 </li>

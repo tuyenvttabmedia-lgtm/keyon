@@ -24,7 +24,7 @@ function portalSearchTarget(path: string) {
   if (path === "/hosting" || path.startsWith("/hosting/")) {
     return { action: "/hosting", placeholder: "Tìm kiếm hosting, tên miền hoặc mã dịch vụ..." };
   }
-  if (path === "/billing") return { action: "/billing", placeholder: "Tìm theo mã đơn hoặc tên dịch vụ..." };
+  if (path === "/billing") return { action: "/billing", placeholder: "Tìm theo mã đơn, tên dịch vụ hoặc thanh toán..." };
   if (path === "/domains") return { action: "/domains", placeholder: "Tìm đơn tên miền..." };
   if (path === "/ssl") return { action: "/ssl", placeholder: "Tìm đơn chứng chỉ SSL..." };
   if (path === "/renewals") return { action: "/renewals", placeholder: "Tìm máy cần gia hạn..." };

@@ -152,9 +152,9 @@ export function HostingCreate({
                   <div className="mt-4">
                     <p className={EMPTY_TITLE_CLASS}>Chưa có gói Hosting để đăng ký</p>
                     <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>KEYON chưa mở bán gói Hosting. Khi có gói đang bán, bạn chọn gói và thời hạn ngay trên trang này.</p>
-                    <a href={`${storefront}/support`} className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+                    <Link href="/support" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
                       Liên hệ hỗ trợ
-                    </a>
+                    </Link>
                   </div>
                 ) : (
                   <div className="mt-4 grid gap-3 lg:grid-cols-3">
@@ -256,7 +256,7 @@ export function HostingCreate({
                 <input
                   value={domain}
                   onChange={(event) => setDomain(event.target.value)}
-                  placeholder="example.vn"
+                  placeholder="tenmien.vn"
                   className={`mt-1 h-10 w-full rounded-xl border border-border px-3 ${INPUT_TEXT_CLASS}`}
                 />
               </label>
@@ -415,9 +415,9 @@ function PrimaryAction({
     );
   }
   return (
-    <a href={`${storefront}/support`} className={`inline-flex h-11 items-center rounded-xl bg-navy px-4 text-white ${width} ${CTA_LABEL_CLASS}`}>
+    <Link href="/support" className={`inline-flex h-11 items-center rounded-xl bg-navy px-4 text-white ${width} ${CTA_LABEL_CLASS}`}>
       Liên hệ hỗ trợ
-    </a>
+    </Link>
   );
 }
 

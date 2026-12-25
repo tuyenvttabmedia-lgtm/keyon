@@ -2,7 +2,8 @@ import Link from "next/link";
 import { CalendarClock, RefreshCw, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { CARD_META_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { loadPortalCloudOrders } from "@/server/cloudops/portal-account";
+import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 import { portalListHref, portalQueryMatch } from "@/lib/portal-copy";
@@ -14,10 +15,14 @@ export default async function VpsRenewalsPage({
 }: {
   searchParams: Promise<{ view?: string; q?: string }>;
 }) {
-  const { session } = await requirePortalPage();
+  const { session, storefront } = await requirePortalPage();
   const { view, q } = await searchParams;
   const query = (q ?? "").trim();
-  const data = await loadPortalDashboard({ id: session.id, email: session.email });
+  const actor = { id: session.id, email: session.email };
+  const [data, cloudOrders] = await Promise.all([loadPortalDashboard(actor), loadPortalCloudOrders(actor)]);
+  const unpaidRenewals = cloudOrders.filter(
+    (order) => !order.paid && order.kind === "Gia hạn VPS" && portalQueryMatch(query, order.code, order.kind, order.createdLabel),
+  );
   const all = data.machines.filter((machine) => machine.family === "VPS");
   const viewed =
     view === "expiring"
@@ -41,6 +46,24 @@ export default async function VpsRenewalsPage({
         <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={expiring} />
         <PortalKpi icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Hết hạn hoặc tạm dừng" value={expired} />
       </div>
+      {unpaidRenewals.length > 0 ? (
+        <section className={CARD_PORTAL}>
+          <h2 className={CARD_TITLE_CLASS}>Đơn gia hạn chờ thanh toán</h2>
+          <ul className="mt-4 space-y-3">
+            {unpaidRenewals.map((order) => (
+              <li key={order.id} className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className={CARD_TITLE_CLASS}>{order.code}</p>
+                  <p className={CARD_META_CLASS}>Chờ thanh toán · {order.createdLabel}</p>
+                </div>
+                <a href={`${storefront}/checkout/${order.id}`} className={LINK_ACCENT_CLASS}>
+                  Thanh toán
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <div className="flex flex-wrap gap-3">
         <Link href={portalListHref("/renewals", { q: query })} className={view !== "expiring" && view !== "expired" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>
         <Link href={portalListHref("/renewals", { view: "expiring", q: query })} className={view === "expiring" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Sắp hết hạn</Link>

@@ -24,7 +24,7 @@ export default async function VpsPublicCloudPage({
       <PortalPageHeader
         icon={Cloud}
         title="Public Cloud"
-        lead="Quản lý project và tài nguyên Public Cloud khi dịch vụ được ghi nhận trên tài khoản."
+        lead="Theo dõi dự án và tài nguyên Public Cloud khi dịch vụ được ghi nhận trên tài khoản."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Cloud} tone="bg-sky-50 text-sky-700" label="Dịch vụ đã ghi nhận" value={recorded.length} />

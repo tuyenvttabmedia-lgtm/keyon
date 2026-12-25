@@ -36,6 +36,7 @@ export default async function VpsPortalLayout({ children }: { children: React.Re
         active: vps.filter((machine) => machine.active).length,
         expiring: vps.filter((machine) => machine.active && machine.daysLeft <= 7).length,
         hosting: hosting.filter((row) => row.paid).length,
+        notifications: unreadNotifications,
       }}
     >
       {children}

@@ -25,7 +25,7 @@ export default async function VpsSnapshotsPage({
       <PortalPageHeader
         icon={Camera}
         title="Ảnh chụp máy chủ"
-        lead="Tạo, khôi phục hoặc xóa ảnh chụp trên từng VPS. Mỗi máy giữ một ảnh chụp theo dịch vụ hiện tại."
+        lead="Chọn máy để tạo, khôi phục hoặc xóa ảnh chụp trên trang chi tiết. Mỗi máy giữ một ảnh chụp theo dịch vụ hiện tại. Nếu thao tác chưa thực hiện được, KEYON hỗ trợ trong giờ làm việc."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={recorded.length} />
@@ -39,6 +39,7 @@ export default async function VpsSnapshotsPage({
         emptyBody={recorded.length === 0 ? "Ảnh chụp hiện khi tài khoản đã có VPS được ghi nhận." : "Thử lại với tên máy, IP hoặc mã đơn khác."}
         actionLabel="Quản lý ảnh chụp"
         hash="snapshot"
+        emptyLinks={recorded.length === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/snapshots", label: "Xem tất cả máy" }]}
       />
       <PortalQuickGrid
         title="Thao tác liên quan"

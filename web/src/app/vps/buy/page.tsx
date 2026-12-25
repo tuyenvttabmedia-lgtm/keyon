@@ -1,7 +1,8 @@
-import { HardDrive, Server, ShoppingCart } from "lucide-react";
+import { Globe, HardDrive, Lock, Server, ShoppingCart } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalBuyPlans } from "@/server/cloudops/portal-buy";
 import { loadHostingCatalog } from "@/server/cloudops/hosting-catalog";
+import { loadPortalCatalogOffers } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { portalProductHref, portalQueryMatch } from "@/lib/portal-copy";
@@ -16,8 +17,12 @@ export default async function VpsBuyPage({
 }) {
   const { storefront } = await requirePortalPage();
   const query = ((await searchParams).q ?? "").trim();
-  const allPlans = await loadPortalBuyPlans();
-  const hostingCatalog = await loadHostingCatalog();
+  const [allPlans, hostingCatalog, domainOffers, sslOffers] = await Promise.all([
+    loadPortalBuyPlans(),
+    loadHostingCatalog(),
+    loadPortalCatalogOffers("domain"),
+    loadPortalCatalogOffers("ssl"),
+  ]);
   const hostingPlans = hostingCatalog.flatMap((product) =>
     product.plans.map((plan) => {
       const price = plan.variants.find((row) => row.term === "1_MONTH") ?? plan.variants[0];
@@ -35,6 +40,8 @@ export default async function VpsBuyPage({
   );
   const plans = allPlans.filter((plan) => portalQueryMatch(query, plan.name, plan.sku, plan.termLabel, plan.spec, plan.fit));
   const visibleHosting = hostingPlans.filter((plan) => portalQueryMatch(query, plan.name, plan.fit, plan.spec, plan.termLabel));
+  const visibleDomains = domainOffers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug));
+  const visibleSsl = sslOffers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug));
   const productSlug = allPlans[0]?.hrefSlug || "cloud-server";
   return (
     <div className="space-y-5">
@@ -46,9 +53,9 @@ export default async function VpsBuyPage({
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="Gói VPS đang bán" value={allPlans.length} />
-        <PortalKpi icon={ShoppingCart} tone="bg-emerald-50 text-emerald-700" label="Đặt hàng" value="Trên KEYON" />
-        <PortalKpi icon={HardDrive} tone="bg-amber-50 text-amber-700" label="Gói Web Hosting" value={hostingPlans.length} />
-        <PortalKpi icon={Server} tone="bg-violet-50 text-violet-700" label="Public Cloud" value="Chưa khả dụng" />
+        <PortalKpi icon={HardDrive} tone="bg-emerald-50 text-emerald-700" label="Gói Web Hosting" value={hostingPlans.length} />
+        <PortalKpi icon={Globe} tone="bg-amber-50 text-amber-700" label="Tên miền đang bán" value={domainOffers.length} />
+        <PortalKpi icon={Lock} tone="bg-violet-50 text-violet-700" label="Chứng chỉ SSL đang bán" value={sslOffers.length} />
       </div>
       <section className="space-y-3">
         <h2 className={CARD_TITLE_CLASS}>Máy chủ VPS</h2>
@@ -114,6 +121,74 @@ export default async function VpsBuyPage({
           </div>
         )}
       </section>
+      <CatalogOfferSection
+        title="Tên miền"
+        emptyAll="Chưa có gói tên miền để đặt mua"
+        emptyAllBody="Khi tên miền được mở bán, giá sẽ hiện tại đây. Quản lý DNS trên portal chưa khả dụng."
+        emptyQuery="Không có tên miền khớp từ khóa"
+        offers={domainOffers}
+        visible={visibleDomains}
+        storefront={storefront}
+      />
+      <CatalogOfferSection
+        title="Chứng chỉ SSL"
+        emptyAll="Chưa có chứng chỉ SSL để đặt mua"
+        emptyAllBody="Khi chứng chỉ SSL được mở bán, giá sẽ hiện tại đây. Cài đặt chứng chỉ trên portal chưa khả dụng."
+        emptyQuery="Không có chứng chỉ SSL khớp từ khóa"
+        offers={sslOffers}
+        visible={visibleSsl}
+        storefront={storefront}
+      />
     </div>
+  );
+}
+
+function CatalogOfferSection({
+  title,
+  emptyAll,
+  emptyAllBody,
+  emptyQuery,
+  offers,
+  visible,
+  storefront,
+}: {
+  title: string;
+  emptyAll: string;
+  emptyAllBody: string;
+  emptyQuery: string;
+  offers: { slug: string; name: string; variantId: string; priceVnd: number }[];
+  visible: { slug: string; name: string; variantId: string; priceVnd: number }[];
+  storefront: string;
+}) {
+  return (
+    <section className="space-y-3">
+      <h2 className={CARD_TITLE_CLASS}>{title}</h2>
+      {offers.length === 0 ? (
+        <section className={CARD_PORTAL}>
+          <p className={CARD_TITLE_CLASS}>{emptyAll}</p>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>{emptyAllBody}</p>
+        </section>
+      ) : visible.length === 0 ? (
+        <section className={CARD_PORTAL}>
+          <p className={CARD_TITLE_CLASS}>{emptyQuery}</p>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói khác.</p>
+        </section>
+      ) : (
+        <div className="grid gap-3 lg:grid-cols-3">
+          {visible.map((offer) => (
+            <section key={offer.slug} className={CARD_PORTAL}>
+              <h3 className={CARD_TITLE_CLASS}>{offer.name}</h3>
+              <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{offer.priceVnd.toLocaleString("vi-VN")} ₫</p>
+              <a
+                href={portalProductHref(storefront, offer.slug, offer.variantId)}
+                className={`mt-4 inline-flex h-10 items-center rounded-xl bg-accent px-3 text-white ${CTA_COMPACT_CLASS}`}
+              >
+                Chọn gói này
+              </a>
+            </section>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

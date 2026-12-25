@@ -25,7 +25,7 @@ export default async function VpsConsolePage({
       <PortalPageHeader
         icon={Monitor}
         title="Console & truy cập"
-        lead="Mở console VPS và xem nơi lấy thông tin đăng nhập. Mật khẩu không hiện trên portal."
+        lead="Chọn máy để mở console trên trang chi tiết. Mật khẩu không hiện trên portal; xem trong Tài khoản KEYON sau khi email đã xác thực. Nếu thao tác chưa thực hiện được, KEYON hỗ trợ trong giờ làm việc."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={recorded.length} />
@@ -39,6 +39,7 @@ export default async function VpsConsolePage({
         emptyBody={recorded.length === 0 ? "Console hiện khi tài khoản đã có VPS được ghi nhận." : "Thử lại với tên máy, IP hoặc mã đơn khác."}
         actionLabel="Mở console"
         hash="console"
+        emptyLinks={recorded.length === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/console", label: "Xem tất cả máy" }]}
       />
       <PortalQuickGrid
         title="Truy cập máy"

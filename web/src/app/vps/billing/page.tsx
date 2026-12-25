@@ -74,7 +74,11 @@ export default async function VpsBillingPage({
   const allOrders = [...merged.values()].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const viewed =
     view === "paid" ? allOrders.filter((order) => order.paid) : view === "unpaid" ? allOrders.filter((order) => !order.paid) : allOrders;
-  const orders = viewed.filter((order) => !query || order.code.toLowerCase().includes(query) || order.kind.toLowerCase().includes(query));
+  const orders = viewed.filter((order) => {
+    if (!query) return true;
+    const payment = cloudOrderPaymentLabel(order.status, order.paid ? order.paidAt : null).toLowerCase();
+    return order.code.toLowerCase().includes(query) || order.kind.toLowerCase().includes(query) || payment.includes(query);
+  });
   const paid = allOrders.filter((order) => order.paid).length;
   const unpaid = allOrders.length - paid;
   const total = allOrders.reduce((sum, order) => sum + order.totalVnd, 0);

@@ -60,7 +60,7 @@ export default async function VpsActivityPage({
         <Link href={portalListHref("/activity", { view: "failed", q: query })} className={view === "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Chưa thành công</Link>
       </div>
       {operations.length === 0 ? (
-        <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên VPS sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }]} />
+        <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên dịch vụ cloud sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }]} />
       ) : visible.length === 0 ? (
         <PortalEmptyPanel
           title={query ? "Không có thao tác khớp từ khóa" : "Không có thao tác trong nhóm này"}

@@ -19,8 +19,9 @@ export function NotificationActions({ id, all }: { id?: string; all?: boolean })
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(all ? { all: true } : { id }),
       });
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) {
-        setError("Chưa cập nhật được thông báo");
+        setError(payload?.error || "Chưa cập nhật được thông báo");
         return;
       }
       router.refresh();
