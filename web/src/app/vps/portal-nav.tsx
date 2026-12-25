@@ -10,6 +10,7 @@ import {
   Bell,
   Globe,
   HardDrive,
+  Network,
   Headphones,
   LayoutDashboard,
   LifeBuoy,
@@ -38,6 +39,7 @@ const KNOWN = [
   "/public-cloud",
   "/dedicated",
   "/domains",
+  "/dns",
   "/ssl",
   "/console",
   "/snapshots",
@@ -99,13 +101,14 @@ export function PortalNav({
           <Child href="/hosting/new" label="Tạo Hosting mới" active={path === "/hosting/new"} onNavigate={onNavigate} />
           <Child href="/hosting/websites" label="Website của tôi" active={path === "/hosting/websites"} onNavigate={onNavigate} />
         </div>
-        <NavLink href="/public-cloud" label="Public Cloud" icon={Cloud} active={path === "/public-cloud"} badge="Chưa khả dụng" onNavigate={onNavigate} />
-        <NavLink href="/dedicated" label="Dedicated Server" icon={Server} active={path === "/dedicated"} badge="Chưa khả dụng" onNavigate={onNavigate} />
+        <NavLink href="/public-cloud" label="Public Cloud" icon={Cloud} active={path === "/public-cloud"} badge="Theo dõi" onNavigate={onNavigate} />
+        <NavLink href="/dedicated" label="Dedicated Server" icon={Server} active={path === "/dedicated"} badge="Theo dõi" onNavigate={onNavigate} />
       </Group>
 
       <Group title="Website & tên miền">
         <NavLink href="/domains" label="Tên miền" icon={Globe} active={path === "/domains"} badge="Theo dõi đơn" onNavigate={onNavigate} />
-        <NavLink href="/ssl" label="Chứng chỉ SSL" icon={Lock} active={path === "/ssl"} badge="Theo dõi đơn" onNavigate={onNavigate} />
+        <NavLink href="/dns" label="Quản lý DNS" icon={Network} active={path === "/dns"} onNavigate={onNavigate} />
+        <NavLink href="/ssl" label="Chứng chỉ SSL" icon={Lock} active={path === "/ssl"} badge="Yêu cầu" onNavigate={onNavigate} />
       </Group>
 
       <Group title="Quản lý tài nguyên">

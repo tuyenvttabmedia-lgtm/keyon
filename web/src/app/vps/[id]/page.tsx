@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { requirePortalPage } from "../portal-gate";
+import { loadPortalTicketsByPrefix } from "@/server/cloudops/portal-account";
+import { PortalRequestHistory } from "../request-history";
+import { PortalServiceRequest } from "../service-request";
 import { CopyValue } from "../copy-value";
 import { loadPortalBuyPlans } from "@/server/cloudops/portal-buy";
 import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
@@ -52,7 +55,11 @@ export default async function VpsPortalDetailPage({
   const service = await getCustomerCloudService(actor, id);
   if (!service) notFound();
   if (service.family !== "VPS") {
-    const operations = await listCloudOperations({ cloudServiceId: service.id }, 8);
+    const [operations, tickets] = await Promise.all([
+      listCloudOperations({ cloudServiceId: service.id }, 8),
+      loadPortalTicketsByPrefix(actor, service.family === "DEDICATED" ? "[Dedicated]" : "[Public Cloud]"),
+    ]);
+    const relatedTickets = tickets.filter((ticket) => !ticket.orderId || ticket.orderId === service.order.id);
     return (
       <CloudFamilyDetail
         family={service.family}
@@ -80,12 +87,17 @@ export default async function VpsPortalDetailPage({
           createdAt: row.createdAt,
           safeErrorMessage: row.safeErrorMessage,
         }))}
+        tickets={relatedTickets}
       />
     );
   }
   const resource = service.resources.find((row) => row.kind === "VPS") ?? service.resources[0];
   const recovery = resource ? await readCustomerCloudRecovery(actor, service.id) : null;
-  const operations = await listCloudOperations({ cloudServiceId: service.id }, 8);
+  const [operations, vpsTickets] = await Promise.all([
+    listCloudOperations({ cloudServiceId: service.id }, 8),
+    loadPortalTicketsByPrefix(actor, "[VPS]"),
+  ]);
+  const relatedVpsTickets = vpsTickets.filter((ticket) => !ticket.orderId || ticket.orderId === service.order.id);
   const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
   const ipv6 = resource?.providerResourceId ? await readCustomerCloudIpv6(resource.providerResourceId) : null;
   const usable = service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now();
@@ -376,12 +388,24 @@ export default async function VpsPortalDetailPage({
         }
         snapshotHistory={snapshotHistory}
       />
-      <p className={CARD_META_CLASS}>
-        Cần hỗ trợ máy này?{" "}
-        <Link href="/support" className={LINK_ACCENT_CLASS}>
-          Gửi yêu cầu hỗ trợ
-        </Link>
-      </p>
+      <section id="request" className={CARD_PORTAL}>
+        <h2 className={CARD_TITLE_CLASS}>Yêu cầu hỗ trợ máy</h2>
+        <p className={`mt-2 ${CARD_META_CLASS}`}>
+          Ghi việc cần KEYON xử lý trên máy này, gồm console, ảnh chụp, sao lưu hoặc cài lại hệ điều hành. Cài lại máy sẽ xóa dữ liệu và cần KEYON xác nhận trước khi thực hiện.
+        </p>
+        <PortalServiceRequest
+          subjectPrefix="[VPS]"
+          defaultSubject={`Yêu cầu VPS ${service.sku}`}
+          submitLabel="Gửi yêu cầu hỗ trợ máy"
+          orders={[{ id: service.order.id, label: `${service.order.code} · ${planLabel} · Mã gói ${service.sku}` }]}
+          fields={[
+            { name: "machine", label: "Máy", placeholder: machineName, required: true },
+            { name: "action", label: "Việc cần làm", placeholder: "Console, ảnh chụp, sao lưu, khởi động lại hoặc cài lại hệ điều hành", required: true },
+            { name: "note", label: "Ghi chú", multiline: true },
+          ]}
+        />
+      </section>
+      {relatedVpsTickets.length > 0 ? <PortalRequestHistory title="Yêu cầu hỗ trợ máy của tôi" tickets={relatedVpsTickets} /> : null}
     </div>
   );
 }

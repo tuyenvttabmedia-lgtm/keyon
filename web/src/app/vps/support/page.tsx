@@ -1,4 +1,4 @@
-import { Headphones, LifeBuoy, MessageSquare } from "lucide-react";
+import { Cloud, Globe, HardDrive, Headphones, LifeBuoy, Lock, MessageSquare, Network, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import {
   loadPortalCloudOrders,
@@ -20,10 +20,13 @@ export const dynamic = "force-dynamic";
 export default async function VpsSupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; topic?: string; order?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const query = ((await searchParams).q ?? "").trim();
+  const params = await searchParams;
+  const query = (params.q ?? "").trim();
+  const topic = (params.topic ?? "").trim();
+  const requestedOrder = (params.order ?? "").trim();
   const actor = { id: session.id, email: session.email };
   const [allTickets, ticketTotal, openTickets, cloudOrders, hosting, domains, ssl] = await Promise.all([
     loadPortalTickets(actor),
@@ -51,6 +54,17 @@ export default async function VpsSupportPage({
       existing.label = `${existing.label} · ${row.plan} · Mã gói ${row.sku}`;
     }
   }
+  const topicSubject =
+    topic === "reinstall"
+      ? "Yêu cầu cài lại máy"
+      : topic === "dns"
+        ? "Yêu cầu cập nhật DNS"
+        : topic === "ssl"
+          ? "Yêu cầu chứng chỉ SSL"
+          : topic === "hosting"
+            ? "Yêu cầu Hosting"
+            : "";
+  const initialOrderId = requestedOrder && orderChoices.has(requestedOrder) ? requestedOrder : "";
   const tickets = allTickets.filter((ticket) =>
     portalQueryMatch(
       query,
@@ -76,7 +90,11 @@ export default async function VpsSupportPage({
       <section className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Tạo yêu cầu</h2>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Mô tả máy chủ, tên miền hoặc lỗi đang gặp. Ghi mã đơn nếu yêu cầu liên quan đến thanh toán.</p>
-        <PortalSupportForm orders={[...orderChoices.entries()].map(([id, order]) => ({ id, code: order.code, label: order.label }))} />
+        <PortalSupportForm
+          orders={[...orderChoices.entries()].map(([id, order]) => ({ id, code: order.code, label: order.label }))}
+          initialSubject={topicSubject}
+          initialOrderId={initialOrderId}
+        />
       </section>
       {ticketTotal === 0 ? (
         <PortalEmptyPanel title="Chưa có yêu cầu hỗ trợ" body="Yêu cầu đã gửi sẽ hiện tại đây cùng trạng thái xử lý." />
@@ -129,10 +147,14 @@ export default async function VpsSupportPage({
       <PortalQuickGrid
         title="Hỗ trợ theo dịch vụ"
         items={[
-          { href: "/servers", label: "Máy chủ VPS", icon: LifeBuoy },
-          { href: "/hosting", label: "Web Hosting", icon: Headphones },
+          { href: "/servers", label: "Máy chủ VPS", icon: Server },
+          { href: "/hosting/websites", label: "Website Hosting", icon: HardDrive },
+          { href: "/dns", label: "Quản lý DNS", icon: Network },
+          { href: "/ssl", label: "Chứng chỉ SSL", icon: Lock },
+          { href: "/dedicated", label: "Dedicated Server", icon: HardDrive },
+          { href: "/public-cloud", label: "Public Cloud", icon: Cloud },
           { href: "/console", label: "Console & truy cập", icon: MessageSquare },
-          { href: "/renewals", label: "Gia hạn dịch vụ", icon: LifeBuoy },
+          { href: "/domains", label: "Tên miền", icon: Globe },
         ]}
       />
     </div>

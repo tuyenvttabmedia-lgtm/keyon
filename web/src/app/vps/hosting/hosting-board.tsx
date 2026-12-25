@@ -114,7 +114,7 @@ export function HostingBoard({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số Hosting" value={String(counts.all)} />
         <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={String(counts.paid)} />
-        <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Dung lượng đã dùng" value="Chưa có số liệu" />
+        <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Tài nguyên Hosting" value="Theo yêu cầu" />
         <Kpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={String(counts.pending)} />
       </div>
 
@@ -246,7 +246,7 @@ export function HostingBoard({
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.plan}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.domain}</td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Chưa có số liệu tài nguyên</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Gửi yêu cầu tại Website của tôi</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.statusLabel}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.expiresLabel}</td>
                     <td className="py-3">
@@ -342,7 +342,7 @@ export function HostingBoard({
           <h2 className={CARD_TITLE_CLASS}>Hướng dẫn và tiện ích</h2>
           <ul className="mt-4 space-y-3">
             <Guide href={`${storefront}/kien-thuc/huong-dan`} title="Hướng dẫn sử dụng KEYON" body="Cách xem dịch vụ và tài khoản sau khi đăng nhập." />
-            <Guide href="/support" title="Hỗ trợ website và hosting" body="Gửi yêu cầu nếu cần dựng website hoặc kiểm tra dịch vụ." />
+            <Guide href="/hosting/websites" title="Website và tài nguyên Hosting" body="Gửi tên miền, cơ sở dữ liệu hoặc hộp thư sau khi đơn Hosting đã thanh toán." />
             <Guide href={`${storefront}/services/microsoft-365-email-deployment`} title="Email doanh nghiệp" body="Triển khai hộp thư theo tên miền khi cần dùng email công ty." />
           </ul>
         </section>
@@ -390,7 +390,7 @@ function Kpi({
         </span>
         <div>
           <p className={CARD_META_CLASS}>{label}</p>
-          <p className={`mt-1 ${value === "Chưa có số liệu" ? CARD_TITLE_CLASS : STAT_VALUE_CLASS}`}>{value}</p>
+          <p className={`mt-1 ${/^\d/.test(value) ? STAT_VALUE_CLASS : CARD_TITLE_CLASS}`}>{value}</p>
         </div>
       </div>
     </section>

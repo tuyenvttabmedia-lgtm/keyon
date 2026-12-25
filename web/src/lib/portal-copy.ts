@@ -4,19 +4,19 @@ export function portalCustomerActionError(error: string | null | undefined) {
   if (value === "Unauthorized") return "Phiên đăng nhập đã hết. Đăng nhập lại để tiếp tục.";
   if (value === "Too many requests") return "Bạn thao tác quá nhanh. Thử lại sau ít phút.";
   if (value === "Thao tác vòng đời máy đang tắt") {
-    return "Thao tác trên máy chưa khả dụng lúc này. Liên hệ hỗ trợ KEYON trong giờ làm việc.";
+    return "Thao tác trên máy đang do KEYON xử lý. Gửi yêu cầu hỗ trợ trong giờ làm việc.";
   }
   if (value === "Gia hạn live đang tắt") {
-    return "Gia hạn tự động chưa khả dụng lúc này. Nếu đơn đã thanh toán, KEYON sẽ xử lý trong giờ làm việc.";
+    return "Gia hạn tự động đang do KEYON xử lý. Nếu đơn đã thanh toán, KEYON sẽ cập nhật hạn dùng trong giờ làm việc.";
   }
   if (value === "Cấp phát live đang tắt") {
-    return "Cấp phát máy chưa khả dụng lúc này. KEYON sẽ xử lý đơn trong giờ làm việc.";
+    return "Cấp phát máy đang do KEYON xử lý. KEYON sẽ ghi nhận máy trong giờ làm việc.";
   }
   if (value === "SKU này chưa nằm trong danh sách cấp phát live") {
-    return "Gói này chưa mở cấp phát tự động. KEYON sẽ xử lý đơn trong giờ làm việc.";
+    return "Gói này đang do KEYON cấp phát. KEYON sẽ xử lý đơn trong giờ làm việc.";
   }
   if (value === "Cài lại máy đang tắt." || value === "Cài lại máy chưa được mở trên máy thật.") {
-    return "Cài lại máy chưa khả dụng trên portal. Liên hệ hỗ trợ KEYON trong giờ làm việc.";
+    return "Cài lại máy cần KEYON xác nhận vì thao tác sẽ xóa dữ liệu. Gửi yêu cầu hỗ trợ trong giờ làm việc.";
   }
   if (/[A-Za-z]{3,}/.test(value) && !/[À-ỹ]/.test(value)) {
     return "Chưa thực hiện được thao tác. Liên hệ hỗ trợ KEYON trong giờ làm việc.";

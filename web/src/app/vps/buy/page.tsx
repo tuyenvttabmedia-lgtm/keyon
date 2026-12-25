@@ -136,7 +136,7 @@ export default async function VpsBuyPage({
       <CatalogOfferSection
         title="Tên miền"
         emptyAll="Chưa có gói tên miền để đặt mua"
-        emptyAllBody="Khi tên miền được mở bán, giá sẽ hiện tại đây. Quản lý DNS trên portal chưa khả dụng."
+        emptyAllBody="Khi tên miền được mở bán, giá sẽ hiện tại đây. Sau khi thanh toán, gửi yêu cầu DNS trên Cloud Portal."
         emptyQuery="Không có tên miền khớp từ khóa"
         offers={domainOffers}
         visible={visibleDomains}
@@ -145,7 +145,7 @@ export default async function VpsBuyPage({
       <CatalogOfferSection
         title="Chứng chỉ SSL"
         emptyAll="Chưa có chứng chỉ SSL để đặt mua"
-        emptyAllBody="Khi chứng chỉ SSL được mở bán, giá sẽ hiện tại đây. Cài đặt chứng chỉ trên portal chưa khả dụng."
+        emptyAllBody="Khi chứng chỉ SSL được mở bán, giá sẽ hiện tại đây. Sau khi thanh toán, gửi yêu cầu cài đặt SSL trên Cloud Portal."
         emptyQuery="Không có chứng chỉ SSL khớp từ khóa"
         offers={sslOffers}
         visible={visibleSsl}

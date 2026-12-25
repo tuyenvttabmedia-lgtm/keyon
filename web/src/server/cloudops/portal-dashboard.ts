@@ -13,6 +13,7 @@ export type PortalMachineRow = {
   name: string;
   plan: string;
   sku: string;
+  orderId: string;
   orderCode: string;
   osImage: string;
   datacenter: string;
@@ -50,6 +51,7 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
       name: resource?.hostname || resource?.providerResourceId || service.osImage || cloudFamilyLabel(service.family),
       plan,
       sku: service.sku,
+      orderId: service.orderId,
       orderCode: service.order.code,
       osImage: service.osImage,
       datacenter: service.datacenter,

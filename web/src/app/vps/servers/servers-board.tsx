@@ -444,7 +444,7 @@ export function ServersBoard({
                       </span>
                       <p className={`mt-1 ${CARD_META_CLASS}`}>{machine.activityLabel}</p>
                     </td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Chưa có số liệu sử dụng theo thời gian thực</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Theo dõi trên trang chi tiết máy</td>
                     <td className="py-3 pr-3">
                       <p className={TABLE_CELL_CLASS}>{machine.expiresLabel}</p>
                       <p className={CARD_META_CLASS}>{machine.daysLeft >= 0 ? `Còn ${machine.daysLeft} ngày` : "Đã tới hạn"}</p>

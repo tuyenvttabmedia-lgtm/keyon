@@ -371,8 +371,30 @@ export async function countPortalTickets(userId: string) {
   return prisma.supportTicket.count({ where: { userId } });
 }
 
+export async function countPortalTicketsByPrefix(userId: string, prefix: string) {
+  return prisma.supportTicket.count({ where: { userId, subject: { startsWith: prefix } } });
+}
+
 export async function countPortalNotifications(userId: string) {
   return prisma.userNotification.count({ where: { userId } });
+}
+
+export async function loadPortalTicketsByPrefix(actor: CustomerActor, prefix: string) {
+  const rows = await prisma.supportTicket.findMany({
+    where: { userId: actor.id, subject: { startsWith: prefix } },
+    orderBy: { createdAt: "desc" },
+    take: PORTAL_TICKET_TAKE,
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    subject: row.subject,
+    body: row.body,
+    status: row.status,
+    statusLabel: ticketStatusLabel(row.status),
+    adminNote: row.adminNote,
+    orderId: row.orderId,
+    createdLabel: row.createdAt.toLocaleString("vi-VN"),
+  })) satisfies PortalTicketRow[];
 }
 
 export async function loadPortalTickets(actor: CustomerActor) {

@@ -8,6 +8,7 @@ const ITEMS = [
   ["#snapshot", "Ảnh chụp"],
   ["#backup", "Sao lưu"],
   ["#renew", "Gia hạn & thời hạn"],
+  ["#request", "Yêu cầu hỗ trợ"],
 ] as const;
 
 export function VpsDetailNav() {

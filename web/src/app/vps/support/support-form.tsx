@@ -13,13 +13,19 @@ import { CTA_PRIMARY_EFFECT, OPACITY_DISABLED_BUSY } from "@/storefront/effects"
 
 export function PortalSupportForm({
   orders,
+  initialSubject = "",
+  initialBody = "",
+  initialOrderId = "",
 }: {
   orders: { id: string; code: string; label?: string }[];
+  initialSubject?: string;
+  initialBody?: string;
+  initialOrderId?: string;
 }) {
   const router = useRouter();
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
-  const [orderId, setOrderId] = useState("");
+  const [subject, setSubject] = useState(initialSubject);
+  const [body, setBody] = useState(initialBody);
+  const [orderId, setOrderId] = useState(initialOrderId);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);

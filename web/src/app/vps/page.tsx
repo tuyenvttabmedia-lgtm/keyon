@@ -197,6 +197,12 @@ export default async function VpsPortalHomePage() {
                 <Link href="/buy" className={LINK_ACCENT_CLASS}>
                   Đặt mua dịch vụ
                 </Link>
+                <Link href="/hosting" className={LINK_ACCENT_CLASS}>
+                  Web Hosting
+                </Link>
+                <Link href="/dns" className={LINK_ACCENT_CLASS}>
+                  Quản lý DNS
+                </Link>
                 <Link href="/support" className={LINK_ACCENT_CLASS}>
                   Hỗ trợ kỹ thuật
                 </Link>

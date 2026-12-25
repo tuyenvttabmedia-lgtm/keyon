@@ -17,6 +17,9 @@ import {
 } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { CopyValue } from "../copy-value";
+import { PortalServiceRequest } from "../service-request";
+import { PortalRequestHistory } from "../request-history";
+import type { PortalTicketRow } from "@/server/cloudops/portal-account";
 
 type FamilyResource = {
   id: string;
@@ -73,6 +76,7 @@ export function CloudFamilyDetail({
   resources,
   usageRecords,
   operations,
+  tickets,
 }: {
   family: string;
   orderId: string;
@@ -93,6 +97,7 @@ export function CloudFamilyDetail({
   resources: FamilyResource[];
   usageRecords: FamilyUsage[];
   operations: Array<{ id: string; type: string; status: string; createdAt?: Date; safeErrorMessage?: string | null }>;
+  tickets: PortalTicketRow[];
 }) {
   const dedicated = resources.find((row) => row.kind === "DEDICATED_SERVER") ?? resources[0];
   const spec = dedicated?.dedicatedSpec;
@@ -294,12 +299,28 @@ export function CloudFamilyDetail({
           </ul>
         )}
       </section>
-      <p className={CARD_META_CLASS}>
-        Quản lý trên portal chưa khả dụng. Cần hỗ trợ?{" "}
-        <Link href="/support" className={LINK_ACCENT_CLASS}>
-          Gửi yêu cầu hỗ trợ
-        </Link>
-      </p>
+      <section className={CARD_PORTAL}>
+        <h2 className={CARD_TITLE_CLASS}>Yêu cầu hỗ trợ dịch vụ</h2>
+        <p className={`mt-2 ${CARD_META_CLASS}`}>
+          Ghi việc cần KEYON xử lý trên dịch vụ này. KEYON phản hồi trong giờ làm việc.
+        </p>
+        <PortalServiceRequest
+          subjectPrefix={family === "DEDICATED" ? "[Dedicated]" : "[Public Cloud]"}
+          defaultSubject={family === "DEDICATED" ? `Yêu cầu Dedicated ${sku}` : `Yêu cầu Public Cloud ${sku}`}
+          submitLabel="Gửi yêu cầu hỗ trợ"
+          orders={[{ id: orderId, label: `${orderCode} · ${planLabel} · Mã gói ${sku}` }]}
+          fields={[
+            { name: "action", label: "Việc cần làm", placeholder: family === "DEDICATED" ? "Khởi động lại, mạng hoặc hỗ trợ phần cứng" : "Instance, mạng, IP hoặc hỗ trợ dự án", required: true },
+            { name: "note", label: "Ghi chú", multiline: true },
+          ]}
+        />
+      </section>
+      {tickets.length > 0 ? (
+        <PortalRequestHistory
+          title={family === "DEDICATED" ? "Yêu cầu Dedicated của tôi" : "Yêu cầu Public Cloud của tôi"}
+          tickets={tickets}
+        />
+      ) : null}
     </div>
   );
 }

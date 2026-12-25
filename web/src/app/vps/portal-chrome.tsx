@@ -26,6 +26,7 @@ function portalSearchTarget(path: string) {
   }
   if (path === "/billing") return { action: "/billing", placeholder: "Tìm theo mã đơn, tên dịch vụ, mã gói hoặc thanh toán..." };
   if (path === "/domains") return { action: "/domains", placeholder: "Tìm tên miền, mã gói hoặc mã đơn..." };
+  if (path === "/dns") return { action: "/dns", placeholder: "Tìm yêu cầu DNS hoặc tên miền..." };
   if (path === "/ssl") return { action: "/ssl", placeholder: "Tìm chứng chỉ SSL, mã gói hoặc mã đơn..." };
   if (path === "/renewals") return { action: "/renewals", placeholder: "Tìm máy, mã gói hoặc mã đơn cần gia hạn..." };
   if (path === "/console") return { action: "/console", placeholder: "Tìm VPS, IP, mã gói hoặc mã đơn để mở console..." };
@@ -35,8 +36,8 @@ function portalSearchTarget(path: string) {
   if (path === "/support") return { action: "/support", placeholder: "Tìm yêu cầu hỗ trợ hoặc mã đơn..." };
   if (path === "/notifications") return { action: "/notifications", placeholder: "Tìm thông báo..." };
   if (path === "/activity") return { action: "/activity", placeholder: "Tìm thao tác, tên máy, mã gói hoặc mã đơn..." };
-  if (path === "/public-cloud") return { action: "/public-cloud", placeholder: "Tìm Public Cloud, mã gói hoặc mã đơn..." };
-  if (path === "/dedicated") return { action: "/dedicated", placeholder: "Tìm Dedicated Server, mã gói hoặc mã đơn..." };
+  if (path === "/public-cloud") return { action: "/public-cloud", placeholder: "Tìm Public Cloud, IP, mã gói hoặc mã đơn..." };
+  if (path === "/dedicated") return { action: "/dedicated", placeholder: "Tìm Dedicated Server, IP, mã gói hoặc mã đơn..." };
   if (path === "/account") return { action: "/support", placeholder: "Tìm yêu cầu hỗ trợ..." };
   if (path === "/") return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã gói hoặc mã đơn..." };
   return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã gói hoặc mã đơn..." };

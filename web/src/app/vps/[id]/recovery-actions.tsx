@@ -9,6 +9,7 @@ import {
   FORM_ERROR_CLASS,
   FORM_LABEL_CLASS,
   INPUT_TEXT_CLASS,
+  LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
 import { CARD_PORTAL, HOVER_OUTLINE_FILL, OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
 
@@ -273,8 +274,11 @@ export function VpsRecoveryActions({
       <section className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Cài lại máy</h2>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
-          Cài lại hệ điều hành sẽ xóa dữ liệu trên máy. Thao tác này chưa khả dụng trên portal.
+          Cài lại hệ điều hành sẽ xóa dữ liệu trên máy. Gửi yêu cầu hỗ trợ để KEYON xác nhận trước khi thực hiện.
         </p>
+        <a href="#request" className={`mt-3 inline-flex ${LINK_ACCENT_CLASS}`}>
+          Gửi yêu cầu cài lại máy
+        </a>
       </section>
       {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}
     </div>

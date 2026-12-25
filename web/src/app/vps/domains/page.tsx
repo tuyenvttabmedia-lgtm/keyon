@@ -1,6 +1,6 @@
 import { CalendarClock, Globe, Shield } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
-import { countPortalDomainPurchases, loadPortalCatalogOffers, loadPortalDomainPurchases } from "@/server/cloudops/portal-account";
+import { countPortalDomainPurchases, countPortalTicketsByPrefix, loadPortalCatalogOffers, loadPortalDomainPurchases } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
@@ -17,12 +17,13 @@ export default async function VpsDomainsPage({
   const { session, storefront } = await requirePortalPage();
   const query = ((await searchParams).q ?? "").trim();
   const actor = { id: session.id, email: session.email };
-  const [allPurchases, offers, domainTotal, paid, pending] = await Promise.all([
+  const [allPurchases, offers, domainTotal, paid, pending, dnsTickets] = await Promise.all([
     loadPortalDomainPurchases(actor),
     loadPortalCatalogOffers("domain"),
     countPortalDomainPurchases(actor),
     countPortalDomainPurchases(actor, true),
     countPortalDomainPurchases(actor, false),
+    countPortalTicketsByPrefix(session.id, "[DNS]"),
   ]);
   const purchases = allPurchases.filter((row) => portalQueryMatch(query, row.name, row.plan, row.orderCode, row.sku));
   const visibleOffers = offers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug, offer.sku));
@@ -31,21 +32,22 @@ export default async function VpsDomainsPage({
       <PortalPageHeader
         icon={Globe}
         title="Tên miền"
-        lead="Theo dõi đơn tên miền đã đặt. Quản lý DNS trên portal chưa khả dụng; KEYON hỗ trợ khi cần trỏ tên miền."
+        lead="Theo dõi đơn tên miền đã đặt. Gửi yêu cầu trỏ DNS trên Cloud Portal để KEYON cập nhật trong giờ làm việc."
+        action={{ href: "/dns", label: "Quản lý DNS" }}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Globe} tone="bg-sky-50 text-sky-700" label="Đơn tên miền" value={domainTotal} />
         <PortalKpi icon={Shield} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={paid} />
         <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={pending} />
-        <PortalKpi icon={Lock} tone="bg-violet-50 text-violet-700" label="Quản lý DNS" value="Chưa khả dụng" />
+        <PortalKpi icon={Lock} tone="bg-violet-50 text-violet-700" label="Yêu cầu DNS" value={dnsTickets} />
       </div>
       {domainTotal === 0 ? (
         <PortalEmptyPanel
           title="Chưa có đơn tên miền"
-          body="Đơn tên miền sẽ hiện tại đây sau khi bạn đặt trên KEYON. Quản lý DNS chưa khả dụng trên portal."
+          body="Đơn tên miền sẽ hiện tại đây sau khi bạn đặt trên KEYON. Sau khi thanh toán, gửi yêu cầu DNS để KEYON trỏ tên miền."
           links={[
             { href: "/buy", label: "Đặt mua dịch vụ" },
-            { href: "/support", label: "Hỗ trợ kỹ thuật" },
+            { href: "/dns", label: "Quản lý DNS" },
             { href: "/hosting", label: "Xem Web Hosting" },
           ]}
         />
@@ -117,7 +119,7 @@ export default async function VpsDomainsPage({
       <PortalQuickGrid
         title="Liên quan"
         items={[
-          { href: "/hosting", label: "Web Hosting", icon: Globe },
+          { href: "/dns", label: "Quản lý DNS", icon: Globe },
           { href: "/ssl", label: "Chứng chỉ SSL", icon: Lock },
           { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Headphones },
         ]}
