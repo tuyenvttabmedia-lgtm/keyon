@@ -18,7 +18,7 @@ export default async function VpsPublicCloudPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  const { session } = await requirePortalPage();
+  const { session, storefront } = await requirePortalPage();
   const query = ((await searchParams).q ?? "").trim();
   const actor = { id: session.id, email: session.email };
   const [data, publicTotal, publicActive, resourceCount, tickets, ticketTotal] = await Promise.all([
@@ -90,7 +90,12 @@ export default async function VpsPublicCloudPage({
           links={[{ href: "/public-cloud", label: "Xem tất cả Public Cloud" }]}
         />
       ) : (
-        <PortalRequestHistory title="Yêu cầu Public Cloud của tôi" tickets={visibleTickets} />
+        <PortalRequestHistory
+          title="Yêu cầu Public Cloud của tôi"
+          tickets={visibleTickets}
+          storefront={storefront}
+          orders={recorded.map((machine) => ({ id: machine.orderId, code: machine.orderCode, paid: true }))}
+        />
       )}
     </div>
   );

@@ -21,11 +21,12 @@ export function PortalServiceRequest({
   subjectPrefix: string;
   defaultSubject: string;
   orders: { id: string; label: string }[];
-  fields: { name: string; label: string; placeholder?: string; required?: boolean; multiline?: boolean }[];
+  fields: { name: string; label: string; placeholder?: string; required?: boolean; multiline?: boolean; defaultValue?: string }[];
   submitLabel: string;
 }) {
   const router = useRouter();
-  const [values, setValues] = useState<Record<string, string>>({});
+  const initialValues = Object.fromEntries(fields.filter((field) => field.defaultValue).map((field) => [field.name, field.defaultValue ?? ""]));
+  const [values, setValues] = useState<Record<string, string>>(initialValues);
   const [orderId, setOrderId] = useState(orders[0]?.id ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +66,7 @@ export function PortalServiceRequest({
         setError(payload.error || "Chưa gửi được yêu cầu");
         return;
       }
-      setValues({});
+      setValues(initialValues);
       setDone(true);
       router.refresh();
     } catch {

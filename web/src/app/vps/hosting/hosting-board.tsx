@@ -114,7 +114,7 @@ export function HostingBoard({
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số Hosting" value={String(counts.all)} />
         <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={String(counts.paid)} />
-        <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Tài nguyên Hosting" value="Theo yêu cầu" />
+        <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Tài nguyên Hosting" value="Gửi yêu cầu" />
         <Kpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={String(counts.pending)} />
       </div>
 

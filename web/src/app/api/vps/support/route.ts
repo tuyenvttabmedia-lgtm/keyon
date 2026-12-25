@@ -42,7 +42,15 @@ export async function POST(req: Request) {
       body: parsed.data.body,
       orderId: parsed.data.orderId,
     },
-    select: { id: true },
+    select: { id: true, subject: true },
   });
-  return NextResponse.json({ ticket });
+  await prisma.userNotification.create({
+    data: {
+      userId: session.id,
+      title: "Yêu cầu hỗ trợ đã được ghi nhận",
+      body: ticket.subject,
+      href: "/support",
+    },
+  });
+  return NextResponse.json({ ticket: { id: ticket.id } });
 }

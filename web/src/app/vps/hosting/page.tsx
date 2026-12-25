@@ -37,7 +37,7 @@ export default async function VpsHostingPage({
         domain: "Gửi tên miền qua yêu cầu Hosting",
         status: row.paid ? "paid" : "pending",
         statusLabel: row.paid ? "Đã thanh toán" : row.statusLabel,
-        expiresLabel: "Theo đơn hàng",
+        expiresLabel: row.paid ? "Theo thời hạn đã mua" : "Chờ thanh toán",
         orderId: row.orderId,
         paid: row.paid,
       }))}

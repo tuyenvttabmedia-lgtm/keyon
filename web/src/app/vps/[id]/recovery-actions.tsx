@@ -280,7 +280,14 @@ export function VpsRecoveryActions({
           Gửi yêu cầu cài lại máy
         </a>
       </section>
-      {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}
+      {error ? (
+        <p className={FORM_ERROR_CLASS}>
+          {error}{" "}
+          <a href="#request" className={LINK_ACCENT_CLASS}>
+            Gửi yêu cầu hỗ trợ máy
+          </a>
+        </p>
+      ) : null}
     </div>
   );
 }

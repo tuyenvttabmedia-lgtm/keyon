@@ -3,7 +3,7 @@ import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { PortalResourceList } from "../resource-list";
 import { PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
-import { Camera } from "lucide-react";
+import { Camera, Headphones } from "lucide-react";
 import { countCustomerCloudServices } from "@/server/cloudops/access";
 import { PORTAL_SERVICE_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
 
@@ -32,7 +32,7 @@ export default async function VpsBackupPage({
       <PortalPageHeader
         icon={LifeBuoy}
         title="Sao lưu & khôi phục"
-        lead="Chọn máy để xem điểm sao lưu và khôi phục dữ liệu trên trang chi tiết. Phí sao lưu chỉ hiện khi đã có số liệu xác minh. Nếu thao tác chưa thực hiện được, KEYON hỗ trợ trong giờ làm việc."
+        lead="Chọn máy để xem điểm sao lưu và khôi phục dữ liệu trên trang chi tiết. Phí sao lưu chỉ hiện khi đã có số liệu xác minh. Nếu cần KEYON hỗ trợ, gửi yêu cầu trên trang chi tiết máy."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={vpsTotal} />
@@ -55,7 +55,7 @@ export default async function VpsBackupPage({
           { href: "/servers", label: "Danh sách VPS", icon: Server },
           { href: "/snapshots", label: "Ảnh chụp máy chủ", icon: Camera },
           { href: "/renewals", label: "Gia hạn dịch vụ", icon: CalendarClock },
-          { href: "/activity", label: "Lịch sử hoạt động", icon: LifeBuoy },
+          { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Headphones },
         ]}
       />
     </div>

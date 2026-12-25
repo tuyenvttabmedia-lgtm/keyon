@@ -32,7 +32,7 @@ export default async function VpsConsolePage({
       <PortalPageHeader
         icon={Monitor}
         title="Console & truy cập"
-        lead="Chọn máy để mở console trên trang chi tiết. Mật khẩu không hiện trên portal; xem trong Tài khoản KEYON sau khi email đã xác thực. Nếu thao tác chưa thực hiện được, KEYON hỗ trợ trong giờ làm việc."
+        lead="Chọn máy để mở console trên trang chi tiết. Mật khẩu xem trong Tài khoản KEYON sau khi email đã xác thực. Nếu cần KEYON hỗ trợ, gửi yêu cầu trên trang chi tiết máy."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={vpsTotal} />

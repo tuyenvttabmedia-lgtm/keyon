@@ -399,13 +399,22 @@ export default async function VpsPortalDetailPage({
           submitLabel="Gửi yêu cầu hỗ trợ máy"
           orders={[{ id: service.order.id, label: `${service.order.code} · ${planLabel} · Mã gói ${service.sku}` }]}
           fields={[
-            { name: "machine", label: "Máy", placeholder: machineName, required: true },
+            { name: "machine", label: "Máy", placeholder: machineName, defaultValue: machineName, required: true },
             { name: "action", label: "Việc cần làm", placeholder: "Console, ảnh chụp, sao lưu, khởi động lại hoặc cài lại hệ điều hành", required: true },
             { name: "note", label: "Ghi chú", multiline: true },
           ]}
         />
       </section>
-      {relatedVpsTickets.length > 0 ? <PortalRequestHistory title="Yêu cầu hỗ trợ máy của tôi" tickets={relatedVpsTickets} /> : null}
+      {relatedVpsTickets.length > 0 ? (
+        <PortalRequestHistory
+          title="Yêu cầu hỗ trợ máy của tôi"
+          tickets={relatedVpsTickets}
+          storefront={storefront}
+          orders={[{ id: service.order.id, code: service.order.code, paid: orderPaid }]}
+        />
+      ) : (
+        <p className={CARD_META_CLASS}>Chưa có yêu cầu hỗ trợ gắn với máy này. Gửi yêu cầu ở khung bên trên khi cần KEYON xử lý.</p>
+      )}
     </div>
   );
 }

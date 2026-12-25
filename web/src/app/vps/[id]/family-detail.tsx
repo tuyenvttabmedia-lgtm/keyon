@@ -319,6 +319,8 @@ export function CloudFamilyDetail({
         <PortalRequestHistory
           title={family === "DEDICATED" ? "Yêu cầu Dedicated của tôi" : "Yêu cầu Public Cloud của tôi"}
           tickets={tickets}
+          storefront={storefront}
+          orders={[{ id: orderId, code: orderCode, paid: orderPaid }]}
         />
       ) : null}
     </div>

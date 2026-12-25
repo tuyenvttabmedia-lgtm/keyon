@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { Activity, CalendarClock, HardDrive, Play, Server } from "lucide-react";
+import { Activity, CalendarClock, Globe, HardDrive, Headphones, Lock, Play, Server } from "lucide-react";
 import { requirePortalPage } from "./portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import {
   countPortalDomainPurchases,
   countPortalHostingPurchases,
+  countPortalOpenTickets,
   countPortalSslPurchases,
+  countPortalTicketsByPrefix,
   loadPortalCloudOrders,
   loadPortalDomainPurchases,
   loadPortalHostingPurchases,
@@ -37,7 +39,7 @@ export const dynamic = "force-dynamic";
 export default async function VpsPortalHomePage() {
   const { session, storefront } = await requirePortalPage();
   const actor = { id: session.id, email: session.email };
-  const [data, hosting, domains, ssl, pending, cloudOrders, vpsTotal, activeVps, expiring, hostingPaid, domainPaid, sslPaid] = await Promise.all([
+  const [data, hosting, domains, ssl, pending, cloudOrders, vpsTotal, activeVps, expiring, hostingPaid, domainPaid, sslPaid, openTickets, dnsTickets] = await Promise.all([
     loadPortalDashboard(actor),
     loadPortalHostingPurchases(actor),
     loadPortalDomainPurchases(actor),
@@ -50,6 +52,8 @@ export default async function VpsPortalHomePage() {
     countPortalHostingPurchases(actor, true),
     countPortalDomainPurchases(actor, true),
     countPortalSslPurchases(actor, true),
+    countPortalOpenTickets(session.id),
+    countPortalTicketsByPrefix(session.id, "[DNS]"),
   ]);
   const name = session.name?.trim() || session.email;
   const vps = data.machines.filter((machine) => machine.family === "VPS");
@@ -66,7 +70,7 @@ export default async function VpsPortalHomePage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className={SECTION_TITLE_CLASS}>Xin chào, {name}</h1>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý VPS, Web Hosting và các dịch vụ cloud của bạn tại KEYON.</p>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý VPS, Web Hosting, tên miền, DNS, SSL và các dịch vụ cloud của bạn tại KEYON.</p>
         </div>
         <Link
           href="/buy"
@@ -81,6 +85,13 @@ export default async function VpsPortalHomePage() {
         <Kpi href="/servers?view=active" icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={String(activeVps)} note={activeVps > 0 ? "Dịch vụ còn hạn" : "Chưa có máy đang hoạt động"} />
         <Kpi href="/hosting" icon={HardDrive} tone="bg-amber-50 text-amber-700" label="Hosting đã ghi nhận" value={String(hostingPaid)} note={hostingPaid > 0 ? "Theo đơn đã thanh toán" : "Chưa có Hosting"} />
         <Kpi href="/servers?view=expiring" icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Sắp hết hạn" value={String(expiring)} note="Trong 7 ngày" />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi href="/domains" icon={Globe} tone="bg-sky-50 text-sky-700" label="Tên miền đã thanh toán" value={String(domainPaid)} note={domainPaid > 0 ? "Theo đơn đã thanh toán" : "Chưa có tên miền"} />
+        <Kpi href="/ssl" icon={Lock} tone="bg-emerald-50 text-emerald-700" label="SSL đã thanh toán" value={String(sslPaid)} note={sslPaid > 0 ? "Theo đơn đã thanh toán" : "Chưa có chứng chỉ SSL"} />
+        <Kpi href="/dns" icon={Globe} tone="bg-amber-50 text-amber-700" label="Yêu cầu DNS" value={String(dnsTickets)} note={dnsTickets > 0 ? "Theo yêu cầu đã gửi" : "Gửi yêu cầu trỏ tên miền"} />
+        <Kpi href="/support" icon={Headphones} tone="bg-violet-50 text-violet-700" label="Yêu cầu đang mở" value={String(openTickets)} note={openTickets > 0 ? "KEYON đang xử lý" : "Chưa có yêu cầu mở"} />
       </div>
 
       {pendingOrders.length > 0 ? (
@@ -270,7 +281,7 @@ export default async function VpsPortalHomePage() {
               <Spec label="CPU" value={data.focus.cpu || "Chưa có trên gói đã mua"} />
               <Spec label="RAM" value={data.focus.ram || "Chưa có trên gói đã mua"} />
               <Spec label="Ổ cứng" value={data.focus.storage || "Chưa có trên gói đã mua"} />
-              <p className={CARD_META_CLASS}>Số liệu này là cấu hình gói đã mua. Mức sử dụng CPU, RAM và ổ cứng theo thời gian thực chưa có trên portal.</p>
+              <p className={CARD_META_CLASS}>Cấu hình theo gói đã mua. KEYON chưa ghi nhận mức sử dụng CPU, RAM và ổ cứng theo thời gian thực.</p>
             </dl>
           ) : (
             <p className={`mt-4 ${EMPTY_BODY_CLASS}`}>Chưa có máy để hiện cấu hình gói.</p>
@@ -282,7 +293,7 @@ export default async function VpsPortalHomePage() {
         <section className={CARD_PORTAL}>
           <h2 className={CARD_TITLE_CLASS}>Lưu lượng mạng</h2>
           {data.networkUsage.length === 0 ? (
-            <p className={`mt-4 ${EMPTY_BODY_CLASS}`}>Chưa có số liệu lưu lượng đã xác minh.</p>
+            <p className={`mt-4 ${EMPTY_BODY_CLASS}`}>Lưu lượng mạng hiện khi KEYON đã ghi nhận số liệu đã xác minh trên máy.</p>
           ) : (
             <ul className="mt-4 space-y-3">
               {data.networkUsage.slice(0, 6).map((row) => (
@@ -313,6 +324,12 @@ export default async function VpsPortalHomePage() {
                 </Link>
                 <Link href={`/${data.focus.id}#snapshot`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
                   Ảnh chụp
+                </Link>
+                <Link href={`/${data.focus.id}#backup`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
+                  Sao lưu
+                </Link>
+                <Link href={`/${data.focus.id}#request`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
+                  Yêu cầu hỗ trợ
                 </Link>
                 <Link href={`/${data.focus.id}#renew`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
                   Gia hạn dịch vụ

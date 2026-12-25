@@ -2,8 +2,9 @@ import Link from "next/link";
 import { Activity, CheckCircle2, Clock3 } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { countCustomerCloudOperations, countCustomerCloudServices, listCustomerCloudOperations } from "@/server/cloudops/access";
+import { countPortalTickets, loadPortalTickets } from "@/server/cloudops/portal-account";
 import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
-import { CARD_META_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 import {
@@ -25,12 +26,15 @@ export default async function VpsActivityPage({
   const { view, q } = await searchParams;
   const query = (q ?? "").trim();
   const actor = { id: session.id, email: session.email };
-  const [operations, operationTotal, openTotal, serviceTotal] = await Promise.all([
+  const [operations, operationTotal, openTotal, serviceTotal, tickets, ticketTotal] = await Promise.all([
     listCustomerCloudOperations(actor, PORTAL_ACTIVITY_TAKE),
     countCustomerCloudOperations(actor),
     countCustomerCloudOperations(actor, { open: true }),
     countCustomerCloudServices(actor),
+    loadPortalTickets(actor),
+    countPortalTickets(session.id),
   ]);
+  const visibleTickets = tickets.filter((ticket) => portalQueryMatch(query, ticket.subject, ticket.body, ticket.statusLabel)).slice(0, 8);
   const openStatuses = new Set(["RUNNING", "UNKNOWN", "PENDING"]);
   const grouped =
     view === "open"
@@ -71,9 +75,9 @@ export default async function VpsActivityPage({
         <Link href={portalListHref("/activity", { view: "open", q: query })} className={view === "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Đang xử lý</Link>
         <Link href={portalListHref("/activity", { view: "failed", q: query })} className={view === "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Chưa thành công</Link>
       </div>
-      {operationTotal === 0 ? (
-        <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên dịch vụ cloud sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }]} />
-      ) : visible.length === 0 ? (
+      {operationTotal === 0 && ticketTotal === 0 ? (
+        <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên dịch vụ cloud và yêu cầu hỗ trợ sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }, { href: "/support", label: "Hỗ trợ kỹ thuật" }]} />
+      ) : operationTotal === 0 ? null : visible.length === 0 ? (
         <PortalEmptyPanel
           title={query ? "Không có thao tác khớp từ khóa" : "Không có thao tác trong nhóm này"}
           body={query ? "Thử lại với tên thao tác, tên máy, mã gói hoặc mã đơn khác." : "Chọn Tất cả để xem nhật ký đầy đủ."}
@@ -125,6 +129,32 @@ export default async function VpsActivityPage({
           ) : null}
         </section>
       )}
+      {ticketTotal > 0 ? (
+        <section className={CARD_PORTAL}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={CARD_TITLE_CLASS}>Yêu cầu hỗ trợ gần đây</h2>
+            <Link href="/support" className={LINK_ACCENT_CLASS}>
+              Xem tất cả
+            </Link>
+          </div>
+          {visibleTickets.length === 0 ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Không có yêu cầu hỗ trợ khớp từ khóa.</p>
+          ) : (
+            <ul className="mt-4 space-y-4">
+              {visibleTickets.map((ticket) => (
+                <li key={ticket.id} className="border-b border-border/70 pb-4 last:border-0 last:pb-0">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className={CARD_TITLE_CLASS}>{ticket.subject}</p>
+                    <p className={CARD_META_CLASS}>{ticket.statusLabel}</p>
+                  </div>
+                  <p className={`mt-2 whitespace-pre-wrap ${SECTION_LEAD_CLASS}`}>{ticket.body}</p>
+                  <p className={`mt-2 ${CARD_META_CLASS}`}>{ticket.createdLabel}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

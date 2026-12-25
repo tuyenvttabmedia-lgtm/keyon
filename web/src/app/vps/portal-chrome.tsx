@@ -104,7 +104,7 @@ export function PortalChrome({
                 <PortalSearch
                   action={search.action}
                   placeholder={search.placeholder}
-                  keepView={path === "/servers" || path === "/billing" || path === "/renewals" || path === "/activity"}
+                  keepView={path === "/servers" || path === "/billing" || path === "/renewals" || path === "/activity" || path === "/support"}
                 />
               </Suspense>
               <Link

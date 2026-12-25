@@ -18,7 +18,7 @@ export default async function VpsDedicatedPage({
 }: {
   searchParams: Promise<{ q?: string }>;
 }) {
-  const { session } = await requirePortalPage();
+  const { session, storefront } = await requirePortalPage();
   const query = ((await searchParams).q ?? "").trim();
   const actor = { id: session.id, email: session.email };
   const [data, dedicatedTotal, dedicatedActive, dedicatedExpiring, tickets, ticketTotal] = await Promise.all([
@@ -90,7 +90,12 @@ export default async function VpsDedicatedPage({
           links={[{ href: "/dedicated", label: "Xem tất cả Dedicated Server" }]}
         />
       ) : (
-        <PortalRequestHistory title="Yêu cầu Dedicated của tôi" tickets={visibleTickets} />
+        <PortalRequestHistory
+          title="Yêu cầu Dedicated của tôi"
+          tickets={visibleTickets}
+          storefront={storefront}
+          orders={recorded.map((machine) => ({ id: machine.orderId, code: machine.orderCode, paid: true }))}
+        />
       )}
     </div>
   );

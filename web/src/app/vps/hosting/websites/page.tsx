@@ -38,8 +38,8 @@ export default async function VpsHostingWebsitesPage({
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Globe} tone="bg-sky-50 text-sky-700" label="Website đã ghi nhận" value={hostingPaid} />
-        <PortalKpi icon={Database} tone="bg-emerald-50 text-emerald-700" label="Cơ sở dữ liệu" value="Theo yêu cầu" />
-        <PortalKpi icon={Mail} tone="bg-amber-50 text-amber-700" label="Hộp thư" value="Theo yêu cầu" />
+        <PortalKpi icon={Database} tone="bg-emerald-50 text-emerald-700" label="Cơ sở dữ liệu" value="Gửi yêu cầu Hosting" />
+        <PortalKpi icon={Mail} tone="bg-amber-50 text-amber-700" label="Hộp thư" value="Gửi yêu cầu Hosting" />
         <PortalKpi icon={HardDrive} tone="bg-violet-50 text-violet-700" label="Yêu cầu Hosting" value={ticketTotal} />
       </div>
       {hostingPaid === 0 ? (
@@ -131,7 +131,16 @@ export default async function VpsHostingWebsitesPage({
           links={[{ href: "/hosting/websites", label: "Xem tất cả website" }]}
         />
       ) : (
-        <PortalRequestHistory title="Yêu cầu Hosting của tôi" tickets={visibleTickets} />
+        <PortalRequestHistory
+          title="Yêu cầu Hosting của tôi"
+          tickets={visibleTickets}
+          storefront={storefront}
+          orders={[...new Map(recorded.map((row) => [row.orderId, row])).values()].map((row) => ({
+            id: row.orderId,
+            code: row.orderCode,
+            paid: row.paid,
+          }))}
+        />
       )}
       <PortalQuickGrid
         title="Thao tác nhanh"

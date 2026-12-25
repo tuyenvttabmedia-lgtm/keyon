@@ -151,7 +151,16 @@ export default async function VpsSslPage({
           links={[{ href: "/ssl", label: "Xem tất cả chứng chỉ SSL" }]}
         />
       ) : (
-        <PortalRequestHistory title="Yêu cầu SSL của tôi" tickets={visibleTickets} />
+        <PortalRequestHistory
+          title="Yêu cầu SSL của tôi"
+          tickets={visibleTickets}
+          storefront={storefront}
+          orders={[...new Map(allPurchases.map((row) => [row.orderId, row])).values()].map((row) => ({
+            id: row.orderId,
+            code: row.orderCode,
+            paid: row.paid,
+          }))}
+        />
       )}
       <PortalQuickGrid
         title="Liên quan"

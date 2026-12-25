@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Cloud, Globe, HardDrive, Headphones, LifeBuoy, Lock, MessageSquare, Network, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import {
@@ -9,8 +10,8 @@ import {
   countPortalTickets,
   loadPortalTickets,
 } from "@/server/cloudops/portal-account";
-import { PORTAL_TICKET_TAKE, portalListCapped, portalQueryMatch } from "@/lib/portal-copy";
-import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
+import { PORTAL_TICKET_TAKE, portalListCapped, portalListHref, portalQueryMatch } from "@/lib/portal-copy";
+import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
 import { PortalSupportForm } from "./support-form";
@@ -20,13 +21,14 @@ export const dynamic = "force-dynamic";
 export default async function VpsSupportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; topic?: string; order?: string }>;
+  searchParams: Promise<{ q?: string; topic?: string; order?: string; view?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
   const params = await searchParams;
   const query = (params.q ?? "").trim();
   const topic = (params.topic ?? "").trim();
   const requestedOrder = (params.order ?? "").trim();
+  const view = (params.view ?? "").trim();
   const actor = { id: session.id, email: session.email };
   const [allTickets, ticketTotal, openTickets, cloudOrders, hosting, domains, ssl] = await Promise.all([
     loadPortalTickets(actor),
@@ -65,7 +67,8 @@ export default async function VpsSupportPage({
             ? "Yêu cầu Hosting"
             : "";
   const initialOrderId = requestedOrder && orderChoices.has(requestedOrder) ? requestedOrder : "";
-  const tickets = allTickets.filter((ticket) =>
+  const viewedTickets = view === "open" ? allTickets.filter((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS") : allTickets;
+  const tickets = viewedTickets.filter((ticket) =>
     portalQueryMatch(
       query,
       ticket.subject,
@@ -96,12 +99,20 @@ export default async function VpsSupportPage({
           initialOrderId={initialOrderId}
         />
       </section>
+      <div className="flex flex-wrap gap-3">
+        <Link href={portalListHref("/support", { q: query })} className={view !== "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+          Tất cả
+        </Link>
+        <Link href={portalListHref("/support", { view: "open", q: query })} className={view === "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+          Đang mở
+        </Link>
+      </div>
       {ticketTotal === 0 ? (
         <PortalEmptyPanel title="Chưa có yêu cầu hỗ trợ" body="Yêu cầu đã gửi sẽ hiện tại đây cùng trạng thái xử lý." />
       ) : tickets.length === 0 ? (
         <PortalEmptyPanel
-          title="Không có yêu cầu khớp từ khóa"
-          body="Thử lại với tiêu đề, nội dung hoặc mã đơn khác."
+          title={view === "open" && !query ? "Không có yêu cầu đang mở" : "Không có yêu cầu khớp từ khóa"}
+          body={view === "open" && !query ? "Yêu cầu đang mở sẽ hiện tại đây khi KEYON còn đang xử lý." : "Thử lại với tiêu đề, nội dung hoặc mã đơn khác."}
           links={[{ href: "/support", label: "Xem tất cả yêu cầu" }]}
         />
       ) : (
@@ -114,7 +125,7 @@ export default async function VpsSupportPage({
                   <p className={CARD_TITLE_CLASS}>{ticket.subject}</p>
                   <p className={CARD_META_CLASS}>{ticket.statusLabel}</p>
                 </div>
-                <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>{ticket.body}</p>
+                <p className={`mt-2 whitespace-pre-wrap ${SECTION_LEAD_CLASS}`}>{ticket.body}</p>
                 <p className={`mt-2 ${CARD_META_CLASS}`}>
                   {ticket.createdLabel}
                   {ticket.orderId && orderChoices.get(ticket.orderId) ? (
