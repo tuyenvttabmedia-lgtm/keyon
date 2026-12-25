@@ -1,0 +1,145 @@
+import { prisma } from "@/lib/db";
+import { customerOrderWhere } from "@/server/org/customer-order-access";
+import { listCustomerCloudServices } from "@/server/cloudops/access";
+import { cloudServiceSpecs, cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
+import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
+import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
+import { cloudFamilyLabel } from "@/server/cloudops/family";
+
+export type PortalMachineRow = {
+  id: string;
+  family: string;
+  name: string;
+  plan: string;
+  spec: string;
+  ipv4: string;
+  stateLabel: string;
+  lifecycleLabel: string;
+  expiresLabel: string;
+  daysLeft: number;
+  active: boolean;
+};
+
+export async function loadPortalDashboard(actor: { id: string; email: string }) {
+  const services = await listCustomerCloudServices(actor);
+  const machines: PortalMachineRow[] = services.map((service) => {
+    const resource =
+      service.resources.find((row) => row.kind === "VPS" || row.kind === "DEDICATED_SERVER" || row.kind === "PROJECT") ??
+      service.resources[0];
+    const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
+    const spec = [specs.cpu, specs.ram, specs.storage].filter(Boolean).join(" / ") || service.planCode;
+    const daysLeft = Math.ceil((service.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+    return {
+      id: service.id,
+      family: service.family,
+      name: resource?.hostname || resource?.providerResourceId || service.osImage || cloudFamilyLabel(service.family),
+      plan: service.planCode,
+      spec,
+      ipv4: resource?.ipv4 || "Đang cấp",
+      stateLabel: cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận",
+      lifecycleLabel:
+        service.family === "VPS"
+          ? cloudServiceLifecycleLabel({
+              status: service.status,
+              expiresAt: service.expiresAt,
+              renewalStatus: service.renewals[0]?.status,
+              resourceState: resource?.providerState,
+            })
+          : service.status === "ACTIVE"
+            ? "Đang hoạt động"
+            : "Đã ghi nhận",
+      expiresLabel: service.expiresAt.toLocaleDateString("vi-VN"),
+      daysLeft,
+      active: service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now(),
+    };
+  });
+
+  const serviceIds = services.map((service) => service.id);
+  const operations =
+    serviceIds.length === 0
+      ? []
+      : await prisma.cloudOperation.findMany({
+          where: { cloudServiceId: { in: serviceIds } },
+          orderBy: { createdAt: "desc" },
+          take: 8,
+          select: {
+            id: true,
+            type: true,
+            status: true,
+            createdAt: true,
+            cloudServiceId: true,
+          },
+        });
+  const serviceOperations = operations.filter((row) => row.cloudServiceId);
+
+  const orderWhere = await customerOrderWhere(actor);
+  const orders = await prisma.order.findMany({
+    where: {
+      ...orderWhere,
+      items: { some: { cloudService: { isNot: null } } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+    select: {
+      id: true,
+      code: true,
+      status: true,
+      paidAt: true,
+      createdAt: true,
+      totalVnd: true,
+    },
+  });
+
+  const networkUsage = services.flatMap((service) =>
+    service.usageRecords
+      .filter((row) => row.meter === "NETWORK")
+      .map((row) => ({
+        id: row.id,
+        serviceId: service.id,
+        quantity: row.quantity.toString(),
+        unit: row.unit,
+        periodStart: row.periodStart,
+        periodEnd: row.periodEnd,
+      })),
+  );
+
+  const focus = services.find((service) => service.family === "VPS") ?? services[0] ?? null;
+  const focusResource =
+    focus?.resources.find((row) => row.kind === "VPS" || row.kind === "DEDICATED_SERVER" || row.kind === "PROJECT") ??
+    focus?.resources[0] ??
+    null;
+  const focusSpecs = focus ? cloudServiceSpecs(focus.orderItem.variant.planSpecs) : null;
+
+  return {
+    services,
+    machines,
+    activeVps: machines.filter((row) => row.family === "VPS" && row.active).length,
+    expiringSoon: machines.filter((row) => row.active && row.daysLeft <= 14).length,
+    operations: serviceOperations.map((row) => ({
+      id: row.id,
+      serviceId: row.cloudServiceId as string,
+      label: `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)}`,
+      atLabel: row.createdAt.toLocaleString("vi-VN"),
+    })),
+    orders: orders.map((order) => ({
+      id: order.id,
+      code: order.code,
+      status: order.status,
+      paid: Boolean(order.paidAt) || order.status === "PAID" || order.status === "COMPLETED" || order.status === "FULFILLING",
+      createdLabel: order.createdAt.toLocaleDateString("vi-VN"),
+      totalVnd: order.totalVnd,
+    })),
+    networkUsage,
+    focus: focus
+      ? {
+          id: focus.id,
+          name: focusResource?.hostname || focusResource?.providerResourceId || focus.osImage,
+          cpu: focusSpecs?.cpu || null,
+          ram: focusSpecs?.ram || null,
+          storage: focusSpecs?.storage || null,
+          providerState: focusResource?.providerState ?? null,
+          family: focus.family,
+        }
+      : null,
+  };
+}

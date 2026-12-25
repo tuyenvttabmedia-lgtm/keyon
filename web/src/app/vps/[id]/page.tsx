@@ -87,7 +87,7 @@ export default async function VpsPortalDetailPage({
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/" className={LINK_ACCENT_CLASS}>
+        <Link href="/servers" className={LINK_ACCENT_CLASS}>
           Tất cả máy
         </Link>
         <h1 className={`mt-3 ${PAGE_TITLE_CLASS}`}>{service.osImage}</h1>

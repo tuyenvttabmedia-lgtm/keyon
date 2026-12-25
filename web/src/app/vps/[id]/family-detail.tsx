@@ -92,8 +92,8 @@ export function CloudFamilyDetail({
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/" className={LINK_ACCENT_CLASS}>
-          Tất cả dịch vụ
+        <Link href="/servers" className={LINK_ACCENT_CLASS}>
+          Tất cả máy
         </Link>
         <h1 className={`mt-3 ${PAGE_TITLE_CLASS}`}>{cloudFamilyLabel(family)}</h1>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Đơn {orderCode}</p>

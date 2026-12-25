@@ -1,0 +1,24 @@
+import { redirect } from "next/navigation";
+import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
+import { readPortalSession } from "@/server/cloudops/portal-session";
+import { SECTION_TITLE_CLASS } from "@/storefront/typography";
+import { PortalEmptyService } from "../empty-service";
+
+export const dynamic = "force-dynamic";
+
+export default async function VpsDomainsPage() {
+  const session = await readPortalSession();
+  const storefront = cloudOpsStorefrontOrigin();
+  if (!session) redirect(`${storefront}/login?next=${encodeURIComponent("/portal/vps")}`);
+  return (
+    <div className="space-y-6">
+      <h1 className={SECTION_TITLE_CLASS}>Tên miền</h1>
+      <PortalEmptyService
+        title="Chưa có tên miền"
+        body="Portal chưa quản lý tên miền. Khi tài khoản có tên miền được ghi nhận, danh sách sẽ hiện tại đây."
+        href={`${storefront}/support`}
+        cta="Liên hệ hỗ trợ"
+      />
+    </div>
+  );
+}

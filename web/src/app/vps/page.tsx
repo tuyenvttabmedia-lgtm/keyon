@@ -1,23 +1,26 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Activity, Globe, HardDrive, Lock, Server } from "lucide-react";
 import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
-import { listCustomerCloudServices } from "@/server/cloudops/access";
 import { readPortalSession } from "@/server/cloudops/portal-session";
-import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
-import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
-import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
-import { cloudFamilyLabel, cloudFamilyLifecycleLabel } from "@/server/cloudops/family";
+import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import {
+  BADGE_CLASS,
   BODY_CLASS,
   CARD_META_CLASS,
   CARD_TITLE_CLASS,
+  CTA_LABEL_CLASS,
   EMPTY_BODY_CLASS,
   EMPTY_TITLE_CLASS,
   LINK_ACCENT_CLASS,
-  PAGE_TITLE_CLASS,
   SECTION_LEAD_CLASS,
+  SECTION_TITLE_CLASS,
+  STAT_VALUE_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_HEADER_CLASS,
 } from "@/storefront/typography";
-import { CARD_PORTAL, ELEVATION_NONE } from "@/storefront/effects";
+import { CARD_PORTAL, CTA_PRIMARY_EFFECT, ELEVATION_NONE } from "@/storefront/effects";
+import { VpsPowerActions } from "./[id]/power-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -26,83 +29,239 @@ export default async function VpsPortalHomePage() {
   if (!session) {
     redirect(`${cloudOpsStorefrontOrigin()}/login?next=${encodeURIComponent("/portal/vps")}`);
   }
-  const services = await listCustomerCloudServices({ id: session.id, email: session.email });
+  const data = await loadPortalDashboard({ id: session.id, email: session.email });
   const storefront = cloudOpsStorefrontOrigin();
+  const name = session.name?.trim() || session.email;
+  const preview = data.machines.slice(0, 5);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className={PAGE_TITLE_CLASS}>Dịch vụ cloud</h1>
-        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-          Xem VPS, Dedicated Server và Public Cloud thuộc tài khoản của bạn.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className={SECTION_TITLE_CLASS}>Xin chào, {name}</h1>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý VPS, hosting và các dịch vụ của bạn tại KEYON.</p>
+        </div>
+        <a
+          href={`${storefront}/services/cloud-server`}
+          className={`inline-flex h-11 items-center rounded-xl bg-navy px-4 text-white ${CTA_LABEL_CLASS} ${CTA_PRIMARY_EFFECT}`}
+        >
+          Đăng ký dịch vụ mới
+        </a>
       </div>
-      {services.length === 0 ? (
-        <div className={`rounded-2xl border border-dashed border-border bg-white px-6 py-16 text-center ${ELEVATION_NONE}`}>
-          <p className={EMPTY_TITLE_CLASS}>Chưa có dịch vụ cloud</p>
-          <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Dịch vụ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận.</p>
-          <a href={`${storefront}/products/cloud-server`} className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
-            Xem gói VPS Linux
-          </a>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {services.map((service) => {
-            const resource = service.resources.find((row) => row.kind === "VPS" || row.kind === "DEDICATED_SERVER" || row.kind === "PROJECT") ?? service.resources[0];
-            if (service.family !== "VPS") {
-              return (
-                <Link key={service.id} href={`/${service.id}`} className={`block ${CARD_PORTAL}`}>
-                  <p className={CARD_TITLE_CLASS}>{cloudFamilyLabel(service.family)}</p>
-                  <p className={`mt-1 ${BODY_CLASS}`}>{resource?.hostname || resource?.providerResourceId || service.planCode}</p>
-                  <p className={CARD_META_CLASS}>
-                    {service.sku} · {service.datacenter} · bắt đầu {service.startsAt.toLocaleDateString("vi-VN")} · hạn {service.expiresAt.toLocaleDateString("vi-VN")}
-                  </p>
-                  <p className={CARD_META_CLASS}>
-                    {cloudFamilyLifecycleLabel({
-                      family: service.family,
-                      status: service.status,
-                      lifecyclePhase: service.lifecyclePhase,
-                      expiresAt: service.expiresAt,
-                    })}
-                  </p>
-                </Link>
-              );
-            }
-            return (
-              <Link key={service.id} href={`/${service.id}`} className={`block ${CARD_PORTAL}`}>
-                <p className={CARD_TITLE_CLASS}>{resource?.hostname || service.osImage}</p>
-                <p className={`mt-1 ${BODY_CLASS}`}>IPv4: {resource?.ipv4 || "Đang cấp"}</p>
-                <p className={CARD_META_CLASS}>
-                  {service.osImage} · {service.datacenter}
-                </p>
-                <p className={CARD_META_CLASS}>
-                  {cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận"}
-                  {" · "}
-                  {cloudServiceLifecycleLabel({
-                    status: service.status,
-                    expiresAt: service.expiresAt,
-                    renewalStatus: service.renewals[0]?.status,
-                    resourceState: resource?.providerState,
-                  })}
-                  {" · "}
-                  {service.order.status === "COMPLETED" || service.order.status === "PAID" || service.order.status === "FULFILLING"
-                    ? "Đã thanh toán"
-                    : service.order.status === "PENDING_PAYMENT"
-                      ? "Chờ thanh toán"
-                      : "Đang theo dõi thanh toán"}
-                  {" · "}
-                  Chu kỳ {cloudOpsBillingCycleLabel(service.renewals[0]?.sku ?? service.sku)}
-                  {" · "}
-                  Hạn dùng {service.expiresAt.toLocaleDateString("vi-VN")}
-                </p>
-                {service.expiresAt.getTime() - Date.now() <= 7 * 24 * 60 * 60 * 1000 ? (
-                  <p className={CARD_META_CLASS}>Máy sắp hết hạn hoặc đã tới hạn. Gia hạn trên KEYON sau khi mở chi tiết máy.</p>
-                ) : null}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi
+          href="/servers"
+          icon={Server}
+          tone="bg-sky-50 text-sky-700"
+          label="VPS đang hoạt động"
+          value={String(data.activeVps)}
+          note={
+            data.expiringSoon > 0
+              ? `${data.expiringSoon} sắp hết hạn`
+              : data.activeVps > 0
+                ? "Theo máy đã ghi nhận"
+                : "Chưa có máy đang hoạt động"
+          }
+        />
+        <Kpi href="/hosting" icon={HardDrive} tone="bg-violet-50 text-violet-700" label="Hosting" value="0" note="Chưa ghi nhận trên portal" />
+        <Kpi href="/domains" icon={Globe} tone="bg-amber-50 text-amber-700" label="Tên miền" value="0" note="Chưa ghi nhận trên portal" />
+        <Kpi href="/ssl" icon={Lock} tone="bg-emerald-50 text-emerald-700" label="SSL" value="0" note="Chưa ghi nhận trên portal" />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,0.8fr)]">
+        <section className={CARD_PORTAL}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={CARD_TITLE_CLASS}>Danh sách máy chủ VPS</h2>
+            <Link href="/servers" className={LINK_ACCENT_CLASS}>
+              Xem tất cả
+            </Link>
+          </div>
+          {preview.length === 0 ? (
+            <div className="mt-6">
+              <p className={EMPTY_TITLE_CLASS}>Chưa có dịch vụ cloud</p>
+              <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Dịch vụ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận.</p>
+            </div>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-left">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Tên máy chủ</th>
+                    <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Cấu hình</th>
+                    <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>IP công cộng</th>
+                    <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Trạng thái</th>
+                    <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Hết hạn</th>
+                    <th className={`py-2 ${TABLE_HEADER_CLASS}`}>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.map((machine) => (
+                    <tr key={machine.id} className="border-b border-border/70">
+                      <td className="py-3 pr-3">
+                        <p className={TABLE_CELL_CLASS}>{machine.name}</p>
+                        <p className={CARD_META_CLASS}>{machine.plan}</p>
+                      </td>
+                      <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.spec}</td>
+                      <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>
+                      <td className="py-3 pr-3">
+                        <span className={`inline-flex rounded-full px-2 py-1 ${stateTone(machine.stateLabel)} ${BADGE_CLASS}`}>
+                          {machine.stateLabel}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <p className={TABLE_CELL_CLASS}>{machine.expiresLabel}</p>
+                        <p className={CARD_META_CLASS}>{machine.daysLeft >= 0 ? `Còn ${machine.daysLeft} ngày` : "Đã tới hạn"}</p>
+                      </td>
+                      <td className="py-3">
+                        <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
+                          Quản lý
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className={CARD_PORTAL}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={CARD_TITLE_CLASS}>{data.focus ? `Cấu hình ${data.focus.name}` : "Cấu hình gói"}</h2>
+            {data.focus ? (
+              <Link href={`/${data.focus.id}`} className={LINK_ACCENT_CLASS}>
+                Chi tiết
               </Link>
-            );
-          })}
+            ) : null}
+          </div>
+          {data.focus ? (
+            <dl className="mt-4 space-y-4">
+              <Spec label="CPU" value={data.focus.cpu || "Chưa có trên gói đã mua"} />
+              <Spec label="RAM" value={data.focus.ram || "Chưa có trên gói đã mua"} />
+              <Spec label="Ổ cứng" value={data.focus.storage || "Chưa có trên gói đã mua"} />
+              <p className={CARD_META_CLASS}>Số liệu này là cấu hình gói đã mua. Portal chưa có mức sử dụng CPU, RAM, ổ cứng theo thời gian thực.</p>
+            </dl>
+          ) : (
+            <p className={`mt-4 ${EMPTY_BODY_CLASS}`}>Chưa có máy để hiện cấu hình gói.</p>
+          )}
+        </section>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <section className={CARD_PORTAL}>
+          <h2 className={CARD_TITLE_CLASS}>Lưu lượng mạng</h2>
+          {data.networkUsage.length === 0 ? (
+            <p className={`mt-4 ${EMPTY_BODY_CLASS}`}>Chưa có số liệu lưu lượng đã xác minh.</p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {data.networkUsage.slice(0, 6).map((row) => (
+                <li key={row.id}>
+                  <p className={BODY_CLASS}>
+                    {row.quantity} {row.unit}
+                  </p>
+                  <p className={CARD_META_CLASS}>
+                    {row.periodStart.toLocaleDateString("vi-VN")} – {row.periodEnd.toLocaleDateString("vi-VN")}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className={CARD_PORTAL}>
+          <h2 className={CARD_TITLE_CLASS}>Thao tác nhanh</h2>
+          {data.focus?.family === "VPS" ? (
+            <div className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <Link href={`/${data.focus.id}`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
+                  Quản lý VPS
+                </Link>
+                <Link href={`/${data.focus.id}`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
+                  Console
+                </Link>
+                <Link href={`/${data.focus.id}`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
+                  Gia hạn dịch vụ
+                </Link>
+              </div>
+              <VpsPowerActions serviceId={data.focus.id} providerState={data.focus.providerState} />
+            </div>
+          ) : data.focus ? (
+            <Link href={`/${data.focus.id}`} className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+              Mở dịch vụ đang chọn
+            </Link>
+          ) : (
+            <p className={`mt-4 ${EMPTY_BODY_CLASS}`}>Thao tác máy hiện khi tài khoản đã có VPS được ghi nhận.</p>
+          )}
+        </section>
+
+        <section className={CARD_PORTAL}>
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-navy" aria-hidden />
+            <h2 className={CARD_TITLE_CLASS}>Hoạt động gần đây</h2>
+          </div>
+          {data.operations.length === 0 ? (
+            <p className={`mt-4 ${EMPTY_BODY_CLASS}`}>Chưa có thao tác trên dịch vụ cloud.</p>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {data.operations.map((row) => (
+                <li key={row.id}>
+                  <Link href={`/${row.serviceId}`} className={BODY_CLASS}>
+                    {row.label}
+                  </Link>
+                  <p className={CARD_META_CLASS}>{row.atLabel}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function stateTone(label: string) {
+  if (label === "Đang chạy") return "bg-emerald-50 text-emerald-700";
+  if (label === "Đã dừng") return "bg-slate-100 text-slate-600";
+  return "bg-amber-50 text-amber-700";
+}
+
+function Kpi({
+  href,
+  icon: Icon,
+  tone,
+  label,
+  value,
+  note,
+}: {
+  href: string;
+  icon: typeof Server;
+  tone: string;
+  label: string;
+  value: string;
+  note: string;
+}) {
+  return (
+    <Link href={href} className={`${CARD_PORTAL} block ${ELEVATION_NONE}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className={CARD_META_CLASS}>{label}</p>
+          <p className={`mt-2 ${STAT_VALUE_CLASS}`}>{value}</p>
         </div>
-      )}
+        <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
+          <Icon className="h-5 w-5" aria-hidden />
+        </span>
+      </div>
+      <p className={`mt-3 ${CARD_META_CLASS}`}>{note}</p>
+    </Link>
+  );
+}
+
+function Spec({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className={CARD_META_CLASS}>{label}</dt>
+      <dd className={BODY_CLASS}>{value}</dd>
     </div>
   );
 }
