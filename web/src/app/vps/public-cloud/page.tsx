@@ -1,22 +1,33 @@
-import { PortalEmptyService } from "../empty-service";
+import { Cloud, Layers, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
-import { SECTION_LEAD_CLASS, SECTION_TITLE_CLASS } from "@/storefront/typography";
+import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
+import { PortalFamilyBoard } from "../family-board";
+import { PortalKpi, PortalPageHeader } from "../portal-ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function VpsPublicCloudPage() {
-  const { storefront } = await requirePortalPage();
+  const { session, storefront } = await requirePortalPage();
+  const data = await loadPortalDashboard({ id: session.id, email: session.email });
+  const machines = data.machines.filter((machine) => machine.family === "PUBLIC_CLOUD");
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className={SECTION_TITLE_CLASS}>Public Cloud</h1>
-        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý project, instance và tài nguyên Public Cloud khi dịch vụ được mở.</p>
+    <div className="space-y-5">
+      <PortalPageHeader
+        icon={Cloud}
+        title="Public Cloud"
+        lead="Quản lý project và tài nguyên Public Cloud khi dịch vụ được ghi nhận trên tài khoản."
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <PortalKpi icon={Cloud} tone="bg-sky-50 text-sky-700" label="Dịch vụ đã ghi nhận" value={machines.length} />
+        <PortalKpi icon={Server} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={machines.filter((row) => row.active).length} />
+        <PortalKpi icon={Layers} tone="bg-violet-50 text-violet-700" label="Tài nguyên" value={machines.length === 0 ? "Chưa có" : String(machines.length)} />
+        <PortalKpi icon={Cloud} tone="bg-amber-50 text-amber-700" label="Trạng thái mở bán" value="Chưa mở" />
       </div>
-      <PortalEmptyService
-        title="Public Cloud chưa mở"
-        body="KEYON chưa mở quản lý Public Cloud trên portal. Khi dịch vụ được ghi nhận, danh sách sẽ hiện tại đây."
-        href={`${storefront}/support`}
-        cta="Liên hệ hỗ trợ"
+      <PortalFamilyBoard
+        machines={machines}
+        emptyTitle="Public Cloud chưa mở"
+        emptyBody="KEYON chưa mở quản lý Public Cloud trên portal. Khi dịch vụ được ghi nhận, danh sách sẽ hiện tại đây."
+        supportHref={`${storefront}/support`}
       />
     </div>
   );

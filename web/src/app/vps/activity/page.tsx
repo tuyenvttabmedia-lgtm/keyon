@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { Activity, CheckCircle2, Clock3 } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { listCustomerCloudServices } from "@/server/cloudops/access";
 import { listCloudOperations } from "@/server/cloudops/operations";
 import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
-import { CARD_META_CLASS, EMPTY_BODY_CLASS, EMPTY_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS, SECTION_TITLE_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
+import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -12,24 +14,24 @@ export default async function VpsActivityPage() {
   const { session } = await requirePortalPage();
   const services = await listCustomerCloudServices({ id: session.id, email: session.email });
   const ids = services.map((service) => service.id);
-  const operations =
-    ids.length === 0
-      ? []
-      : await listCloudOperations({ cloudServiceId: { in: ids } }, 50);
-
+  const operations = ids.length === 0 ? [] : await listCloudOperations({ cloudServiceId: { in: ids } }, 50);
+  const open = operations.filter((row) => row.status === "RUNNING" || row.status === "UNKNOWN" || row.status === "PENDING").length;
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className={SECTION_TITLE_CLASS}>Lịch sử hoạt động</h1>
-        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Nhật ký thao tác và sự kiện trên dịch vụ cloud của tài khoản.</p>
+    <div className="space-y-5">
+      <PortalPageHeader
+        icon={Activity}
+        title="Lịch sử hoạt động"
+        lead="Nhật ký thao tác và sự kiện trên dịch vụ cloud của tài khoản."
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <PortalKpi icon={Activity} tone="bg-sky-50 text-sky-700" label="Thao tác đã ghi" value={operations.length} />
+        <PortalKpi icon={Clock3} tone="bg-amber-50 text-amber-700" label="Đang xử lý" value={open} />
+        <PortalKpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Dịch vụ liên quan" value={services.length} />
       </div>
-      <section className={CARD_PORTAL}>
-        {operations.length === 0 ? (
-          <>
-            <p className={EMPTY_TITLE_CLASS}>Chưa có hoạt động</p>
-            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thao tác trên VPS sẽ hiện tại đây sau khi được ghi nhận.</p>
-          </>
-        ) : (
+      {operations.length === 0 ? (
+        <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên VPS sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }]} />
+      ) : (
+        <section className={CARD_PORTAL}>
           <div className="overflow-x-auto">
             <table className="min-w-full text-left">
               <thead>
@@ -60,8 +62,8 @@ export default async function VpsActivityPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

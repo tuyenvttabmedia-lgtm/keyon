@@ -1,25 +1,44 @@
+import { Camera, CalendarClock, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { PortalResourceList } from "../resource-list";
-import { SECTION_LEAD_CLASS, SECTION_TITLE_CLASS } from "@/storefront/typography";
+import { PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
+import { LifeBuoy, Monitor } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function VpsSnapshotsPage() {
   const { session } = await requirePortalPage();
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
+  const machines = data.machines.filter((machine) => machine.family === "VPS");
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className={SECTION_TITLE_CLASS}>Ảnh chụp máy chủ</h1>
-        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Tạo, khôi phục hoặc xóa ảnh chụp trên từng VPS.</p>
+    <div className="space-y-5">
+      <PortalPageHeader
+        icon={Camera}
+        title="Ảnh chụp máy chủ"
+        lead="Tạo, khôi phục hoặc xóa ảnh chụp trên từng VPS. Mỗi máy giữ một ảnh chụp theo dịch vụ hiện tại."
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={machines.length} />
+        <PortalKpi icon={Camera} tone="bg-emerald-50 text-emerald-700" label="Máy còn hạn" value={machines.filter((row) => row.active).length} />
+        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={machines.filter((row) => row.active && row.daysLeft <= 7).length} />
+        <PortalKpi icon={LifeBuoy} tone="bg-violet-50 text-violet-700" label="Sao lưu" value="Theo từng máy" />
       </div>
       <PortalResourceList
-        machines={data.machines.filter((machine) => machine.family === "VPS")}
+        machines={machines}
         emptyTitle="Chưa có VPS để quản lý ảnh chụp"
         emptyBody="Ảnh chụp hiện khi tài khoản đã có VPS được ghi nhận."
         actionLabel="Quản lý ảnh chụp"
         hash="snapshot"
+      />
+      <PortalQuickGrid
+        title="Thao tác liên quan"
+        items={[
+          { href: "/servers", label: "Danh sách VPS", icon: Server },
+          { href: "/backup", label: "Sao lưu & khôi phục", icon: LifeBuoy },
+          { href: "/console", label: "Console", icon: Monitor },
+          { href: "/activity", label: "Lịch sử hoạt động", icon: CalendarClock },
+        ]}
       />
     </div>
   );

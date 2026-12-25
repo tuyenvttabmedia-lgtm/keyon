@@ -1,28 +1,40 @@
-import { redirect } from "next/navigation";
-import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
-import { readPortalSession } from "@/server/cloudops/portal-session";
+import { CreditCard, Receipt, Wallet } from "lucide-react";
+import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { CARD_META_CLASS, CARD_TITLE_CLASS, EMPTY_BODY_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, SECTION_TITLE_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, EMPTY_BODY_CLASS, EMPTY_TITLE_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
+import { PortalKpi, PortalPageHeader } from "../portal-ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function VpsBillingPage() {
-  const session = await readPortalSession();
-  const storefront = cloudOpsStorefrontOrigin();
-  if (!session) {
-    redirect(`${storefront}/login?next=${encodeURIComponent("/portal/vps")}`);
-  }
+  const { session, storefront } = await requirePortalPage();
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
+  const paid = data.orders.filter((order) => order.paid).length;
+  const unpaid = data.orders.length - paid;
+  const total = data.orders.reduce((sum, order) => sum + order.totalVnd, 0);
   return (
-    <div className="space-y-6">
-      <h1 className={SECTION_TITLE_CLASS}>Đơn hàng & thanh toán</h1>
+    <div className="space-y-5">
+      <PortalPageHeader
+        icon={CreditCard}
+        title="Đơn hàng & thanh toán"
+        lead="Theo dõi đơn dịch vụ cloud, trạng thái thanh toán và mở chi tiết đơn trên KEYON."
+        action={{ href: `${storefront}/account/orders`, label: "Xem đơn trên KEYON", external: true }}
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <PortalKpi icon={Receipt} tone="bg-sky-50 text-sky-700" label="Tổng đơn cloud" value={data.orders.length} />
+        <PortalKpi icon={Wallet} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={paid} />
+        <PortalKpi icon={CreditCard} tone="bg-amber-50 text-amber-700" label="Chưa thanh toán" value={unpaid} />
+        <PortalKpi icon={Wallet} tone="bg-violet-50 text-violet-700" label="Tổng giá trị đơn" value={`${total.toLocaleString("vi-VN")} ₫`} />
+      </div>
       <section className={CARD_PORTAL}>
-        <h2 className={CARD_TITLE_CLASS}>Đơn dịch vụ cloud</h2>
         {data.orders.length === 0 ? (
-          <p className={`mt-4 ${EMPTY_BODY_CLASS}`}>Chưa có đơn dịch vụ cloud trên tài khoản này.</p>
+          <>
+            <p className={EMPTY_TITLE_CLASS}>Chưa có đơn dịch vụ cloud</p>
+            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Đơn sẽ hiện tại đây sau khi bạn đặt mua trên KEYON.</p>
+          </>
         ) : (
-          <div className="mt-4 overflow-x-auto">
+          <div className="overflow-x-auto">
             <table className="min-w-full text-left">
               <thead>
                 <tr className="border-b border-border">

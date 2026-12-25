@@ -1,34 +1,43 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { cloudOpsStorefrontOrigin } from "@/lib/cloudops-portal";
-import { readPortalSession } from "@/server/cloudops/portal-session";
-import { EMPTY_BODY_CLASS, EMPTY_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS, SECTION_TITLE_CLASS } from "@/storefront/typography";
-import { CARD_PORTAL } from "@/storefront/effects";
+import { Database, Globe, HardDrive, Mail } from "lucide-react";
+import { requirePortalPage } from "../../portal-gate";
+import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../../portal-ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function VpsHostingWebsitesPage() {
-  const session = await readPortalSession();
-  const storefront = cloudOpsStorefrontOrigin();
-  if (!session) redirect(`${storefront}/login?next=${encodeURIComponent("/portal/vps")}`);
+  const { storefront } = await requirePortalPage();
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className={SECTION_TITLE_CLASS}>Quản lý website</h1>
-        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Website, cơ sở dữ liệu và email đi cùng dịch vụ Hosting đã ghi nhận.</p>
+    <div className="space-y-5">
+      <PortalPageHeader
+        icon={Globe}
+        title="Website của tôi"
+        lead="Website, cơ sở dữ liệu và email đi cùng dịch vụ Hosting đã ghi nhận trên tài khoản."
+        action={{ href: "/hosting", label: "Về danh sách Hosting" }}
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <PortalKpi icon={Globe} tone="bg-sky-50 text-sky-700" label="Website" value={0} />
+        <PortalKpi icon={Database} tone="bg-emerald-50 text-emerald-700" label="Cơ sở dữ liệu" value={0} />
+        <PortalKpi icon={Mail} tone="bg-amber-50 text-amber-700" label="Hộp thư" value={0} />
+        <PortalKpi icon={HardDrive} tone="bg-violet-50 text-violet-700" label="Dịch vụ Hosting" value={0} />
       </div>
-      <section className={CARD_PORTAL}>
-        <p className={EMPTY_TITLE_CLASS}>Chưa có website Hosting</p>
-        <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Khi tài khoản có dịch vụ Hosting, danh sách website sẽ hiện tại đây.</p>
-        <div className="mt-4 flex flex-wrap gap-4">
-          <Link href="/hosting" className={LINK_ACCENT_CLASS}>
-            Về danh sách Hosting
-          </Link>
-          <a href={`${storefront}/support`} className={LINK_ACCENT_CLASS}>
-            Liên hệ hỗ trợ
-          </a>
-        </div>
-      </section>
+      <PortalEmptyPanel
+        title="Chưa có website Hosting"
+        body="Khi tài khoản có dịch vụ Hosting, danh sách website sẽ hiện tại đây."
+        links={[
+          { href: "/hosting", label: "Về danh sách Hosting" },
+          { href: "/hosting/new", label: "Tạo Hosting mới" },
+          { href: `${storefront}/support`, label: "Liên hệ hỗ trợ", external: true },
+        ]}
+      />
+      <PortalQuickGrid
+        title="Thao tác nhanh"
+        items={[
+          { href: "/hosting", label: "Danh sách Hosting", icon: HardDrive },
+          { href: "/hosting/new", label: "Tạo Hosting mới", icon: Globe },
+          { href: "/domains", label: "Tên miền", icon: Globe },
+          { href: `${storefront}/support`, label: "Hỗ trợ website", icon: Mail, external: true },
+        ]}
+      />
     </div>
   );
 }

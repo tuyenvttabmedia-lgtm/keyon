@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { CalendarClock, RefreshCw, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { CARD_META_CLASS, EMPTY_BODY_CLASS, EMPTY_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS, SECTION_TITLE_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
+import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -10,20 +12,29 @@ export default async function VpsRenewalsPage() {
   const { session } = await requirePortalPage();
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
   const rows = data.machines.filter((machine) => machine.family === "VPS");
-
+  const expiring = rows.filter((machine) => machine.active && machine.daysLeft <= 7).length;
+  const expired = rows.filter((machine) => machine.daysLeft < 0 || !machine.active).length;
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className={SECTION_TITLE_CLASS}>Gia hạn dịch vụ</h1>
-        <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Theo dõi hạn dùng VPS và mở trang máy để tạo đơn gia hạn.</p>
+    <div className="space-y-5">
+      <PortalPageHeader
+        icon={RefreshCw}
+        title="Gia hạn dịch vụ"
+        lead="Theo dõi hạn dùng VPS và mở trang máy để tạo đơn gia hạn. Máy chỉ được gia hạn sau khi thanh toán hợp lệ."
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={rows.length} />
+        <PortalKpi icon={RefreshCw} tone="bg-emerald-50 text-emerald-700" label="Còn hạn" value={rows.filter((row) => row.active).length} />
+        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={expiring} />
+        <PortalKpi icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Hết hạn hoặc tạm dừng" value={expired} />
       </div>
-      <section className={CARD_PORTAL}>
-        {rows.length === 0 ? (
-          <>
-            <p className={EMPTY_TITLE_CLASS}>Chưa có VPS để gia hạn</p>
-            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Khi tài khoản có VPS đã ghi nhận, hạn dùng sẽ hiện tại đây.</p>
-          </>
-        ) : (
+      {rows.length === 0 ? (
+        <PortalEmptyPanel
+          title="Chưa có VPS để gia hạn"
+          body="Khi tài khoản có VPS đã ghi nhận, hạn dùng sẽ hiện tại đây."
+          links={[{ href: "/buy", label: "Đặt mua dịch vụ" }]}
+        />
+      ) : (
+        <section className={CARD_PORTAL}>
           <div className="overflow-x-auto">
             <table className="min-w-full text-left">
               <thead>
@@ -53,8 +64,8 @@ export default async function VpsRenewalsPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }
