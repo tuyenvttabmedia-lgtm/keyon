@@ -65,7 +65,13 @@ export default async function VpsSupportPage({
           ? "Yêu cầu chứng chỉ SSL"
           : topic === "hosting"
             ? "Yêu cầu Hosting"
-            : "";
+            : topic === "vps"
+              ? "Yêu cầu hỗ trợ VPS"
+              : topic === "dedicated"
+                ? "Yêu cầu Dedicated Server"
+                : topic === "public-cloud"
+                  ? "Yêu cầu Public Cloud"
+                  : "";
   const initialOrderId = requestedOrder && orderChoices.has(requestedOrder) ? requestedOrder : "";
   const viewedTickets = view === "open" ? allTickets.filter((ticket) => ticket.status === "OPEN" || ticket.status === "IN_PROGRESS") : allTickets;
   const tickets = viewedTickets.filter((ticket) =>
@@ -100,10 +106,10 @@ export default async function VpsSupportPage({
         />
       </section>
       <div className="flex flex-wrap gap-3">
-        <Link href={portalListHref("/support", { q: query })} className={view !== "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+        <Link href={portalListHref("/support", { q: query, topic, order: requestedOrder })} className={view !== "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
           Tất cả
         </Link>
-        <Link href={portalListHref("/support", { view: "open", q: query })} className={view === "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+        <Link href={portalListHref("/support", { view: "open", q: query, topic, order: requestedOrder })} className={view === "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
           Đang mở
         </Link>
       </div>
@@ -128,6 +134,7 @@ export default async function VpsSupportPage({
                 <p className={`mt-2 whitespace-pre-wrap ${SECTION_LEAD_CLASS}`}>{ticket.body}</p>
                 <p className={`mt-2 ${CARD_META_CLASS}`}>
                   {ticket.createdLabel}
+                  {ticket.updated ? ` · Cập nhật ${ticket.updatedLabel}` : ""}
                   {ticket.orderId && orderChoices.get(ticket.orderId) ? (
                     <>
                       {" · Đơn "}

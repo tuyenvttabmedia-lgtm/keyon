@@ -16,7 +16,7 @@ import { cloudRenewalEligible, cloudServiceInGrace, cloudServiceLifecycleLabel }
 import { cloudOpsBillingCycleLabel, cloudOpsDurationLabel } from "@/lib/cloudops-renewal";
 import { cloudOpsGraceHours } from "@/server/cloudops/gates";
 import { cloudOrderPaymentLabel, cloudRenewalStatusLabel, cloudResourceStatusLabel } from "@/lib/cloudops-labels";
-import { portalCustomerActionError } from "@/lib/portal-copy";
+import { portalCustomerActionError, portalTicketRelatedToService } from "@/lib/portal-copy";
 import { readCloudBackupFee } from "@/server/cloudops/pricing";
 import {
   cloudOperationLabel,
@@ -59,7 +59,13 @@ export default async function VpsPortalDetailPage({
       listCloudOperations({ cloudServiceId: service.id }, 8),
       loadPortalTicketsByPrefix(actor, service.family === "DEDICATED" ? "[Dedicated]" : "[Public Cloud]"),
     ]);
-    const relatedTickets = tickets.filter((ticket) => !ticket.orderId || ticket.orderId === service.order.id);
+    const relatedTickets = tickets.filter((ticket) =>
+      portalTicketRelatedToService(ticket, {
+        orderId: service.order.id,
+        name: service.resources[0]?.hostname || service.resources[0]?.providerResourceId || service.sku,
+        sku: service.sku,
+      }),
+    );
     return (
       <CloudFamilyDetail
         family={service.family}
@@ -97,7 +103,13 @@ export default async function VpsPortalDetailPage({
     listCloudOperations({ cloudServiceId: service.id }, 8),
     loadPortalTicketsByPrefix(actor, "[VPS]"),
   ]);
-  const relatedVpsTickets = vpsTickets.filter((ticket) => !ticket.orderId || ticket.orderId === service.order.id);
+  const relatedVpsTickets = vpsTickets.filter((ticket) =>
+    portalTicketRelatedToService(ticket, {
+      orderId: service.order.id,
+      name: service.resources.find((row) => row.kind === "VPS")?.hostname || service.resources[0]?.hostname || service.sku,
+      sku: service.sku,
+    }),
+  );
   const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
   const ipv6 = resource?.providerResourceId ? await readCustomerCloudIpv6(resource.providerResourceId) : null;
   const usable = service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now();
@@ -310,7 +322,7 @@ export default async function VpsPortalDetailPage({
         ) : null}
         <div id="renew" className="mt-4">
           {canRenew ? (
-            <VpsRenewActions serviceId={service.id} prices={renewPrices} />
+            <VpsRenewActions serviceId={service.id} prices={renewPrices} supportHref={`/support?order=${service.order.id}`} />
           ) : (
             <p className={CARD_META_CLASS}>
               {service.status === "CANCELLED"
@@ -350,7 +362,7 @@ export default async function VpsPortalDetailPage({
         <h2 className={CARD_TITLE_CLASS}>Điều khiển máy</h2>
         {usable ? (
           <div className="mt-3">
-            <VpsPowerActions serviceId={service.id} providerState={resource?.providerState ?? null} />
+            <VpsPowerActions serviceId={service.id} providerState={resource?.providerState ?? null} requestHref="#request" />
           </div>
         ) : (
           <p className={`mt-2 ${CARD_META_CLASS}`}>Máy chưa còn hạn dùng. Gia hạn để bật, tắt hoặc khởi động lại.</p>

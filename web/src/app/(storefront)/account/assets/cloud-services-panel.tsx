@@ -70,8 +70,8 @@ export function CloudServicesPanel({ services }: { services: CloudServiceCard[] 
               </ul>
             ) : null}
             <p className="mt-3">
-              <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-                Mở portal cloud
+              <a href={`/portal/vps?to=${encodeURIComponent(`/${service.id}`)}`} className={LINK_ACCENT_CLASS}>
+                Mở trên Cloud Portal
               </a>
             </p>
           </li>

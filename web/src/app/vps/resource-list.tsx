@@ -68,9 +68,14 @@ export function PortalResourceList({
                     <p className={CARD_META_CLASS}>{machine.daysLeft >= 0 ? `Còn ${machine.daysLeft} ngày` : "Đã tới hạn"}</p>
                   </td>
                   <td className="py-3">
-                    <Link href={`/${machine.id}#${hash}`} className={LINK_ACCENT_CLASS}>
-                      {actionLabel}
-                    </Link>
+                    <div className="flex flex-wrap gap-3">
+                      <Link href={`/${machine.id}#${hash}`} className={LINK_ACCENT_CLASS}>
+                        {actionLabel}
+                      </Link>
+                      <Link href={`/${machine.id}#request`} className={LINK_ACCENT_CLASS}>
+                        Gửi yêu cầu
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}

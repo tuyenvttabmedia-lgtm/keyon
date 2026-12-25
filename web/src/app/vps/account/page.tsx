@@ -58,7 +58,7 @@ export default async function VpsAccountPage() {
         items={[
           { href: `${storefront}/account/assets`, label: "Tài sản đã giao", icon: KeyRound, external: true },
           { href: "/billing", label: "Đơn cloud", icon: Shield },
-          { href: "/notifications", label: "Thông báo", icon: Bell },
+          { href: "/notifications?view=unread", label: "Thông báo chưa đọc", icon: Bell },
           { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Headphones },
         ]}
       />

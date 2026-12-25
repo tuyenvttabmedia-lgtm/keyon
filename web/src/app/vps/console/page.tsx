@@ -55,7 +55,7 @@ export default async function VpsConsolePage({
           { href: "/servers", label: "Danh sách VPS", icon: Server },
           { href: `${storefront}/account/assets`, label: "Thông tin đăng nhập", icon: KeyRound, external: true },
           { href: `${storefront}/account/security`, label: "Xác thực email", icon: ShieldCheck, external: true },
-          { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Headphones },
+          { href: "/support?topic=vps", label: "Hỗ trợ kỹ thuật", icon: Headphones },
         ]}
       />
     </div>

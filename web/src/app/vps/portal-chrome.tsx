@@ -35,7 +35,7 @@ function portalSearchTarget(path: string) {
   if (path === "/buy") return { action: "/buy", placeholder: "Tìm gói đang bán hoặc mã gói..." };
   if (path === "/support") return { action: "/support", placeholder: "Tìm yêu cầu hỗ trợ hoặc mã đơn..." };
   if (path === "/notifications") return { action: "/notifications", placeholder: "Tìm thông báo..." };
-  if (path === "/activity") return { action: "/activity", placeholder: "Tìm thao tác, tên máy, mã gói hoặc mã đơn..." };
+  if (path === "/activity") return { action: "/activity", placeholder: "Tìm thao tác, yêu cầu hỗ trợ, tên máy, mã gói hoặc mã đơn..." };
   if (path === "/public-cloud") return { action: "/public-cloud", placeholder: "Tìm Public Cloud, IP, mã gói hoặc mã đơn..." };
   if (path === "/dedicated") return { action: "/dedicated", placeholder: "Tìm Dedicated Server, IP, mã gói hoặc mã đơn..." };
   if (path === "/account") return { action: "/support", placeholder: "Tìm yêu cầu hỗ trợ..." };
@@ -104,7 +104,15 @@ export function PortalChrome({
                 <PortalSearch
                   action={search.action}
                   placeholder={search.placeholder}
-                  keepView={path === "/servers" || path === "/billing" || path === "/renewals" || path === "/activity" || path === "/support"}
+                  keepView={
+                    path === "/servers" ||
+                    path === "/billing" ||
+                    path === "/renewals" ||
+                    path === "/activity" ||
+                    path === "/support" ||
+                    path === "/notifications"
+                  }
+                  keepSupportContext={path === "/support"}
                 />
               </Suspense>
               <Link
@@ -182,20 +190,28 @@ function PortalSearch({
   action,
   placeholder,
   keepView,
+  keepSupportContext = false,
 }: {
   action: string;
   placeholder: string;
   keepView: boolean;
+  keepSupportContext?: boolean;
 }) {
   const params = useSearchParams();
   const query = params.get("q") ?? "";
   const view = params.get("view");
+  const topic = params.get("topic") ?? "";
+  const order = params.get("order") ?? "";
   return (
     <form action={action} method="get" className="relative min-w-[12rem] flex-1">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-      {keepView && view && ["active", "expiring", "expired", "open", "failed", "paid", "unpaid"].includes(view) ? (
+      {keepView && view && ["active", "expiring", "expired", "open", "failed", "paid", "unpaid", "unread", "read"].includes(view) ? (
         <input type="hidden" name="view" value={view} />
       ) : null}
+      {keepSupportContext && ["dns", "ssl", "hosting", "reinstall", "vps", "dedicated", "public-cloud"].includes(topic) ? (
+        <input type="hidden" name="topic" value={topic} />
+      ) : null}
+      {keepSupportContext && /^[a-z0-9_-]{8,64}$/i.test(order) ? <input type="hidden" name="order" value={order} /> : null}
       <input
         name="q"
         defaultValue={query}

@@ -572,7 +572,14 @@ export function ServersBoard({
           </div>
         </div>
         {listCapped ? <p className={`mt-3 ${CARD_META_CLASS}`}>Đang hiện các máy VPS mới nhất.</p> : null}
-        {error ? <p className={`mt-3 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
+        {error ? (
+          <p className={`mt-3 ${FORM_ERROR_CLASS}`}>
+            {error}{" "}
+            <Link href="/support?topic=vps" className={LINK_ACCENT_CLASS}>
+              Gửi yêu cầu hỗ trợ VPS
+            </Link>
+          </p>
+        ) : null}
       </section>
     </div>
   );

@@ -310,6 +310,13 @@ export function CloudFamilyDetail({
           submitLabel="Gửi yêu cầu hỗ trợ"
           orders={[{ id: orderId, label: `${orderCode} · ${planLabel} · Mã gói ${sku}` }]}
           fields={[
+            {
+              name: "machine",
+              label: family === "DEDICATED" ? "Máy hoặc IP" : "Dự án hoặc mã dịch vụ",
+              placeholder: family === "DEDICATED" ? dedicated?.hostname || dedicated?.ipv4 || sku : projectRef || sku,
+              defaultValue: family === "DEDICATED" ? dedicated?.hostname || dedicated?.ipv4 || sku : projectRef || sku,
+              required: true,
+            },
             { name: "action", label: "Việc cần làm", placeholder: family === "DEDICATED" ? "Khởi động lại, mạng hoặc hỗ trợ phần cứng" : "Instance, mạng, IP hoặc hỗ trợ dự án", required: true },
             { name: "note", label: "Ghi chú", multiline: true },
           ]}
@@ -322,7 +329,9 @@ export function CloudFamilyDetail({
           storefront={storefront}
           orders={[{ id: orderId, code: orderCode, paid: orderPaid }]}
         />
-      ) : null}
+      ) : (
+        <p className={CARD_META_CLASS}>Chưa có yêu cầu hỗ trợ gắn với dịch vụ này. Gửi yêu cầu ở khung bên trên khi cần KEYON xử lý.</p>
+      )}
     </div>
   );
 }

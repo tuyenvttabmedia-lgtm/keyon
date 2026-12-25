@@ -7,6 +7,7 @@ import {
   FORM_ERROR_CLASS,
   FORM_LABEL_CLASS,
   INPUT_TEXT_CLASS,
+  LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
 import { OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
 
@@ -19,9 +20,11 @@ const TERM_LABEL: Record<(typeof CLOUDOPS_PILOT_SKUS)[number], string> = {
 export function VpsRenewActions({
   serviceId,
   prices,
+  supportHref = "/support",
 }: {
   serviceId: string;
   prices?: Partial<Record<(typeof CLOUDOPS_PILOT_SKUS)[number], number>>;
+  supportHref?: string;
 }) {
   const [sku, setSku] = useState<(typeof CLOUDOPS_PILOT_SKUS)[number]>("KYN-CS-VPS2-1M");
   const [pending, setPending] = useState(false);
@@ -76,7 +79,14 @@ export function VpsRenewActions({
           {pending ? "Đang tạo đơn…" : "Gia hạn"}
         </button>
       </div>
-      {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}
+      {error ? (
+        <p className={FORM_ERROR_CLASS}>
+          {error}{" "}
+          <a href={supportHref} className={LINK_ACCENT_CLASS}>
+            Gửi yêu cầu hỗ trợ
+          </a>
+        </p>
+      ) : null}
     </div>
   );
 }

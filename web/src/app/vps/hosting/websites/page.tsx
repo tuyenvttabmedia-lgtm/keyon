@@ -123,6 +123,7 @@ export default async function VpsHostingWebsitesPage({
         <PortalEmptyPanel
           title="Chưa có yêu cầu Hosting"
           body="Yêu cầu gắn tên miền, cơ sở dữ liệu hoặc hộp thư sẽ hiện tại đây cùng trạng thái xử lý."
+          links={[{ href: "/support?topic=hosting", label: "Hỗ trợ kỹ thuật" }]}
         />
       ) : visibleTickets.length === 0 ? (
         <PortalEmptyPanel

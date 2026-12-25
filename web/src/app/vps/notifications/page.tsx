@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Bell } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { countPortalNotifications, countPortalUnreadNotifications, loadPortalNotifications } from "@/server/cloudops/portal-account";
-import { PORTAL_NOTIFICATION_TAKE, portalListCapped, portalNotificationTarget, portalQueryMatch } from "@/lib/portal-copy";
-import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
+import { PORTAL_NOTIFICATION_TAKE, portalListCapped, portalListHref, portalNotificationTarget, portalQueryMatch } from "@/lib/portal-copy";
+import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 import { NotificationActions } from "./notification-actions";
@@ -13,16 +13,18 @@ export const dynamic = "force-dynamic";
 export default async function VpsNotificationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; view?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const query = ((await searchParams).q ?? "").trim();
+  const { q, view } = await searchParams;
+  const query = (q ?? "").trim();
   const [allRows, notificationTotal, unread] = await Promise.all([
     loadPortalNotifications({ id: session.id, email: session.email }),
     countPortalNotifications(session.id),
     countPortalUnreadNotifications(session.id),
   ]);
-  const rows = allRows.filter((row) => portalQueryMatch(query, row.title, row.body));
+  const viewed = view === "unread" ? allRows.filter((row) => !row.read) : view === "read" ? allRows.filter((row) => row.read) : allRows;
+  const rows = viewed.filter((row) => portalQueryMatch(query, row.title, row.body));
   return (
     <div className="space-y-5">
       <PortalPageHeader icon={Bell} title="Thông báo" lead="Thông báo đơn hàng, dịch vụ và hỗ trợ của tài khoản đang đăng nhập." />
@@ -30,13 +32,24 @@ export default async function VpsNotificationsPage({
         <PortalKpi icon={Bell} tone="bg-sky-50 text-sky-700" label="Thông báo" value={notificationTotal} />
         <PortalKpi icon={Bell} tone="bg-amber-50 text-amber-700" label="Chưa đọc" value={unread} />
       </div>
+      <div className="flex flex-wrap gap-3">
+        <Link href={portalListHref("/notifications", { q: query })} className={view !== "unread" && view !== "read" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+          Tất cả
+        </Link>
+        <Link href={portalListHref("/notifications", { view: "unread", q: query })} className={view === "unread" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+          Chưa đọc
+        </Link>
+        <Link href={portalListHref("/notifications", { view: "read", q: query })} className={view === "read" ? TAB_ACTIVE_CLASS : TAB_CLASS}>
+          Đã đọc
+        </Link>
+      </div>
       {unread > 0 ? <NotificationActions all /> : null}
       {notificationTotal === 0 ? (
         <PortalEmptyPanel title="Chưa có thông báo" body="Thông báo mới sẽ hiện tại đây khi có cập nhật đơn hàng hoặc dịch vụ." />
       ) : rows.length === 0 ? (
         <PortalEmptyPanel
-          title="Không có thông báo khớp từ khóa"
-          body="Thử lại với tiêu đề hoặc nội dung khác."
+          title={query ? "Không có thông báo khớp từ khóa" : view === "unread" ? "Không có thông báo chưa đọc" : view === "read" ? "Không có thông báo đã đọc" : "Không có thông báo"}
+          body={query ? "Thử lại với tiêu đề hoặc nội dung khác." : "Chọn Tất cả để xem toàn bộ thông báo đã ghi nhận."}
           links={[{ href: "/notifications", label: "Xem tất cả thông báo" }]}
         />
       ) : (

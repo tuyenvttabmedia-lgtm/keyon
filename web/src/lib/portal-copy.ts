@@ -59,12 +59,41 @@ export function portalListCapped(count: number, take: number) {
   return count >= take;
 }
 
-export function portalListHref(path: string, opts?: { view?: string | null; q?: string | null }) {
+export function portalTicketStatusLabel(status: string | null | undefined) {
+  if (status === "OPEN") return "Mới mở";
+  if (status === "IN_PROGRESS") return "Đang xử lý";
+  if (status === "RESOLVED") return "Đã xử lý";
+  if (status === "CLOSED") return "Đã đóng";
+  return "Đã ghi nhận";
+}
+
+export function portalTicketRelatedToService(
+  ticket: { orderId: string | null; subject: string; body: string },
+  service: { orderId: string; name: string; sku: string },
+) {
+  if (ticket.orderId) return ticket.orderId === service.orderId;
+  const haystack = `${ticket.subject} ${ticket.body}`.toLowerCase();
+  return haystack.includes(service.name.toLowerCase()) || haystack.includes(service.sku.toLowerCase());
+}
+
+export function portalSafeOrderId(value: string | null | undefined) {
+  const raw = (value ?? "").trim();
+  return /^[a-z0-9_-]{8,64}$/i.test(raw) ? raw : "";
+}
+
+export function portalListHref(
+  path: string,
+  opts?: { view?: string | null; q?: string | null; topic?: string | null; order?: string | null },
+) {
   const params = new URLSearchParams();
   const view = (opts?.view ?? "").trim();
   if (view) params.set("view", view);
   const q = (opts?.q ?? "").trim();
   if (q) params.set("q", q);
+  const topic = (opts?.topic ?? "").trim();
+  if (topic) params.set("topic", topic);
+  const order = portalSafeOrderId(opts?.order);
+  if (order) params.set("order", order);
   const suffix = params.toString();
   return suffix ? `${path}?${suffix}` : path;
 }
@@ -72,9 +101,18 @@ export function portalListHref(path: string, opts?: { view?: string | null; q?: 
 export function portalNotificationTarget(href: string | null | undefined, storefront: string) {
   const value = (href ?? "").trim();
   if (!value) return null;
-  if (value.startsWith("/account/tickets")) return { href: "/support", external: false };
+  if (value.startsWith("/account/tickets")) {
+    try {
+      const url = new URL(value, "https://keyon.vn");
+      const orderId = portalSafeOrderId(url.searchParams.get("orderId") || url.searchParams.get("order"));
+      return { href: orderId ? `/support?order=${encodeURIComponent(orderId)}` : "/support", external: false };
+    } catch {
+      return { href: "/support", external: false };
+    }
+  }
   if (value.startsWith("/account/orders")) return { href: "/billing", external: false };
   if (value.startsWith("/account/notifications")) return { href: "/notifications", external: false };
+  if (value.startsWith("/account/assets")) return { href: `${storefront}${value}`, external: true };
   if (value.startsWith("/account/")) return { href: `${storefront}${value}`, external: true };
   if (value.startsWith("/") && !value.startsWith("//")) return { href: value, external: false };
   return null;

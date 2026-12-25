@@ -281,9 +281,9 @@ export function HostingCreate({
                 <p className={`mt-3 ${EMPTY_BODY_CLASS}`}>Chưa có gói Hosting để đặt hàng.</p>
               )}
               <p className={`mt-4 ${SECTION_LEAD_CLASS}`}>
-                Đặt hàng và thanh toán trên trang sản phẩm KEYON. Tên website và tên miền dự kiến chưa gắn vào đơn; sau khi thanh toán, gửi lại thông tin này qua{" "}
-                <Link href="/support" className={LINK_ACCENT_CLASS}>
-                  hỗ trợ kỹ thuật
+                Đặt hàng và thanh toán trên trang sản phẩm KEYON. Tên website và tên miền dự kiến chưa gắn vào đơn; sau khi thanh toán, gửi lại thông tin này trên{" "}
+                <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                  Website của tôi
                 </Link>{" "}
                 để KEYON đối chiếu.
               </p>

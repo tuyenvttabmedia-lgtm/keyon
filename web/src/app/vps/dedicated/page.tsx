@@ -82,6 +82,7 @@ export default async function VpsDedicatedPage({
         <PortalEmptyPanel
           title="Chưa có yêu cầu Dedicated Server"
           body="Yêu cầu khởi động lại, mạng hoặc hỗ trợ phần cứng sẽ hiện tại đây cùng trạng thái xử lý."
+          links={[{ href: "/support?topic=dedicated", label: "Hỗ trợ kỹ thuật" }]}
         />
       ) : visibleTickets.length === 0 ? (
         <PortalEmptyPanel

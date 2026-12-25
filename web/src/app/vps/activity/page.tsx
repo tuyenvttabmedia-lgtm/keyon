@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, CheckCircle2, Clock3 } from "lucide-react";
+import { Activity, CheckCircle2, Clock3, Headphones } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { countCustomerCloudOperations, countCustomerCloudServices, listCustomerCloudOperations } from "@/server/cloudops/access";
 import { countPortalTickets, loadPortalTickets } from "@/server/cloudops/portal-account";
@@ -63,12 +63,13 @@ export default async function VpsActivityPage({
       <PortalPageHeader
         icon={Activity}
         title="Lịch sử hoạt động"
-        lead="Nhật ký thao tác và sự kiện trên dịch vụ cloud của tài khoản."
+        lead="Nhật ký thao tác trên dịch vụ cloud và yêu cầu hỗ trợ của tài khoản."
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Activity} tone="bg-sky-50 text-sky-700" label="Thao tác đã ghi" value={operationTotal} />
         <PortalKpi icon={Clock3} tone="bg-amber-50 text-amber-700" label="Đang xử lý" value={openTotal} />
         <PortalKpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Dịch vụ liên quan" value={serviceTotal} />
+        <PortalKpi icon={Headphones} tone="bg-violet-50 text-violet-700" label="Yêu cầu hỗ trợ" value={ticketTotal} />
       </div>
       <div className="flex flex-wrap gap-3">
         <Link href={portalListHref("/activity", { q: query })} className={view !== "open" && view !== "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>
@@ -144,11 +145,17 @@ export default async function VpsActivityPage({
               {visibleTickets.map((ticket) => (
                 <li key={ticket.id} className="border-b border-border/70 pb-4 last:border-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <p className={CARD_TITLE_CLASS}>{ticket.subject}</p>
+                    <Link href="/support" className={CARD_TITLE_CLASS}>
+                      {ticket.subject}
+                    </Link>
                     <p className={CARD_META_CLASS}>{ticket.statusLabel}</p>
                   </div>
                   <p className={`mt-2 whitespace-pre-wrap ${SECTION_LEAD_CLASS}`}>{ticket.body}</p>
-                  <p className={`mt-2 ${CARD_META_CLASS}`}>{ticket.createdLabel}</p>
+                  <p className={`mt-2 ${CARD_META_CLASS}`}>
+                    {ticket.createdLabel}
+                    {ticket.updated ? ` · Cập nhật ${ticket.updatedLabel}` : ""}
+                  </p>
+                  {ticket.adminNote ? <p className={`mt-2 ${CARD_META_CLASS}`}>Phản hồi KEYON: {ticket.adminNote}</p> : null}
                 </li>
               ))}
             </ul>

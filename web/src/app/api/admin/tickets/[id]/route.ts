@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { toErrorResponse } from "@/lib/errors";
 import { requireStaffSession } from "@/server/auth/require-staff";
+import { portalTicketStatusLabel } from "@/lib/portal-copy";
 
 const schema = z.object({
   status: z.enum(["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"]),
@@ -27,11 +28,11 @@ export async function PATCH(
     await prisma.userNotification.create({
       data: {
         userId: ticket.userId,
-        title: `Yêu cầu hỗ trợ: ${ticket.status}`,
+        title: `Yêu cầu hỗ trợ: ${portalTicketStatusLabel(ticket.status)}`,
         body: body.adminNote?.trim()
           ? body.adminNote
           : `Trạng thái yêu cầu «${ticket.subject}» đã cập nhật.`,
-        href: "/account/tickets",
+        href: ticket.orderId ? `/account/tickets?orderId=${ticket.orderId}` : "/account/tickets",
       },
     });
     return NextResponse.json({ ticket });

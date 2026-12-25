@@ -30,6 +30,7 @@ export function PortalRequestHistory({
               <p className={`mt-2 whitespace-pre-wrap ${SECTION_LEAD_CLASS}`}>{ticket.body}</p>
               <p className={`mt-2 ${CARD_META_CLASS}`}>
                 {ticket.createdLabel}
+                {ticket.updated ? ` · Cập nhật ${ticket.updatedLabel}` : ""}
                 {order && storefront ? (
                   <>
                     {" · Đơn "}

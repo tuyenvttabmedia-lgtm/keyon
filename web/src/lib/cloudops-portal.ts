@@ -41,12 +41,20 @@ export function safePortalReturnPath(value: string | null | undefined) {
       view === "open" ||
       view === "failed" ||
       view === "paid" ||
-      view === "unpaid"
+      view === "unpaid" ||
+      view === "unread" ||
+      view === "read"
     ) {
       params.set("view", view);
     }
     const q = (url.searchParams.get("q") ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80);
     if (q) params.set("q", q);
+    const topic = (url.searchParams.get("topic") ?? "").trim();
+    if (topic === "dns" || topic === "ssl" || topic === "hosting" || topic === "reinstall" || topic === "vps" || topic === "dedicated" || topic === "public-cloud") {
+      params.set("topic", topic);
+    }
+    const order = (url.searchParams.get("order") ?? "").trim();
+    if (/^[a-z0-9_-]{8,64}$/i.test(order)) params.set("order", order);
     const query = params.toString();
     return query ? `${pathname}?${query}` : pathname;
   } catch {

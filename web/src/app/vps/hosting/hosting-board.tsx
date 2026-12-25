@@ -245,17 +245,32 @@ export function HostingBoard({
                       <p className={CARD_META_CLASS}>Mã gói {service.sku}</p>
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.plan}</td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.domain}</td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>Gửi yêu cầu tại Website của tôi</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
+                      <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                        {service.domain}
+                      </Link>
+                    </td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
+                      <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                        Gửi yêu cầu tại Website của tôi
+                      </Link>
+                    </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.statusLabel}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{service.expiresLabel}</td>
                     <td className="py-3">
-                      <a
-                        href={service.paid ? `${storefront}/account/orders/${service.orderId}` : `${storefront}/checkout/${service.orderId}`}
-                        className={LINK_ACCENT_CLASS}
-                      >
-                        {service.paid ? "Xem đơn" : "Thanh toán"}
-                      </a>
+                      <div className="flex flex-wrap gap-3">
+                        <a
+                          href={service.paid ? `${storefront}/account/orders/${service.orderId}` : `${storefront}/checkout/${service.orderId}`}
+                          className={LINK_ACCENT_CLASS}
+                        >
+                          {service.paid ? "Xem đơn" : "Thanh toán"}
+                        </a>
+                        {service.paid ? (
+                          <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                            Yêu cầu Hosting
+                          </Link>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -270,15 +285,26 @@ export function HostingBoard({
                 <p className={CARD_META_CLASS}>{service.plan}</p>
                 <p className={CARD_META_CLASS}>Mã gói {service.sku}</p>
                 <p className={CARD_META_CLASS}>{service.code}</p>
-                <p className={CARD_META_CLASS}>{service.domain}</p>
+                <p className={CARD_META_CLASS}>
+                  <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                    {service.domain}
+                  </Link>
+                </p>
                 <p className={CARD_META_CLASS}>{service.expiresLabel}</p>
                 <p className={CARD_META_CLASS}>{service.statusLabel}</p>
-                <a
-                  href={service.paid ? `${storefront}/account/orders/${service.orderId}` : `${storefront}/checkout/${service.orderId}`}
-                  className={`mt-3 inline-flex ${LINK_ACCENT_CLASS}`}
-                >
-                  {service.paid ? "Xem đơn" : "Thanh toán"}
-                </a>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <a
+                    href={service.paid ? `${storefront}/account/orders/${service.orderId}` : `${storefront}/checkout/${service.orderId}`}
+                    className={LINK_ACCENT_CLASS}
+                  >
+                    {service.paid ? "Xem đơn" : "Thanh toán"}
+                  </a>
+                  {service.paid ? (
+                    <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
+                      Yêu cầu Hosting
+                    </Link>
+                  ) : null}
+                </div>
               </article>
             ))}
           </div>

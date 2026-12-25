@@ -8,6 +8,7 @@ import {
   PORTAL_NOTIFICATION_TAKE,
   PORTAL_PURCHASE_TAKE,
   PORTAL_TICKET_TAKE,
+  portalTicketStatusLabel,
 } from "@/lib/portal-copy";
 
 export type PortalPurchaseRow = {
@@ -49,6 +50,8 @@ export type PortalTicketRow = {
   adminNote: string | null;
   orderId: string | null;
   createdLabel: string;
+  updatedLabel: string;
+  updated: boolean;
 };
 
 export type PortalNotificationRow = {
@@ -60,12 +63,28 @@ export type PortalNotificationRow = {
   createdLabel: string;
 };
 
-function ticketStatusLabel(status: string) {
-  if (status === "OPEN") return "Mới mở";
-  if (status === "IN_PROGRESS") return "Đang xử lý";
-  if (status === "RESOLVED") return "Đã xử lý";
-  if (status === "CLOSED") return "Đã đóng";
-  return "Đã ghi nhận";
+function mapPortalTicket(row: {
+  id: string;
+  subject: string;
+  body: string;
+  status: string;
+  adminNote: string | null;
+  orderId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): PortalTicketRow {
+  return {
+    id: row.id,
+    subject: row.subject,
+    body: row.body,
+    status: row.status,
+    statusLabel: portalTicketStatusLabel(row.status),
+    adminNote: row.adminNote,
+    orderId: row.orderId,
+    createdLabel: row.createdAt.toLocaleString("vi-VN"),
+    updatedLabel: row.updatedAt.toLocaleString("vi-VN"),
+    updated: row.updatedAt.getTime() - row.createdAt.getTime() > 1000,
+  };
 }
 
 function matchesHosting(product: { categoryKey: string | null; slug: string; name: string }) {
@@ -385,16 +404,7 @@ export async function loadPortalTicketsByPrefix(actor: CustomerActor, prefix: st
     orderBy: { createdAt: "desc" },
     take: PORTAL_TICKET_TAKE,
   });
-  return rows.map((row) => ({
-    id: row.id,
-    subject: row.subject,
-    body: row.body,
-    status: row.status,
-    statusLabel: ticketStatusLabel(row.status),
-    adminNote: row.adminNote,
-    orderId: row.orderId,
-    createdLabel: row.createdAt.toLocaleString("vi-VN"),
-  })) satisfies PortalTicketRow[];
+  return rows.map(mapPortalTicket);
 }
 
 export async function loadPortalTickets(actor: CustomerActor) {
@@ -403,16 +413,7 @@ export async function loadPortalTickets(actor: CustomerActor) {
     orderBy: { createdAt: "desc" },
     take: PORTAL_TICKET_TAKE,
   });
-  return rows.map((row) => ({
-    id: row.id,
-    subject: row.subject,
-    body: row.body,
-    status: row.status,
-    statusLabel: ticketStatusLabel(row.status),
-    adminNote: row.adminNote,
-    orderId: row.orderId,
-    createdLabel: row.createdAt.toLocaleString("vi-VN"),
-  })) satisfies PortalTicketRow[];
+  return rows.map(mapPortalTicket);
 }
 
 export async function loadPortalNotifications(actor: CustomerActor) {

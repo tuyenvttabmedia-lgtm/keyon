@@ -82,6 +82,7 @@ export default async function VpsPublicCloudPage({
         <PortalEmptyPanel
           title="Chưa có yêu cầu Public Cloud"
           body="Yêu cầu instance, mạng hoặc hỗ trợ dự án sẽ hiện tại đây cùng trạng thái xử lý."
+          links={[{ href: "/support?topic=public-cloud", label: "Hỗ trợ kỹ thuật" }]}
         />
       ) : visibleTickets.length === 0 ? (
         <PortalEmptyPanel

@@ -55,7 +55,7 @@ export default async function VpsSnapshotsPage({
           { href: "/servers", label: "Danh sách VPS", icon: Server },
           { href: "/backup", label: "Sao lưu & khôi phục", icon: LifeBuoy },
           { href: "/console", label: "Console", icon: Monitor },
-          { href: "/support", label: "Hỗ trợ kỹ thuật", icon: Headphones },
+          { href: "/support?topic=vps", label: "Hỗ trợ kỹ thuật", icon: Headphones },
         ]}
       />
     </div>

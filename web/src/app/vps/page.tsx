@@ -12,6 +12,7 @@ import {
   loadPortalDomainPurchases,
   loadPortalHostingPurchases,
   loadPortalSslPurchases,
+  loadPortalTickets,
 } from "@/server/cloudops/portal-account";
 import { countCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
@@ -39,7 +40,7 @@ export const dynamic = "force-dynamic";
 export default async function VpsPortalHomePage() {
   const { session, storefront } = await requirePortalPage();
   const actor = { id: session.id, email: session.email };
-  const [data, hosting, domains, ssl, pending, cloudOrders, vpsTotal, activeVps, expiring, hostingPaid, domainPaid, sslPaid, openTickets, dnsTickets] = await Promise.all([
+  const [data, hosting, domains, ssl, pending, cloudOrders, vpsTotal, activeVps, expiring, hostingPaid, domainPaid, sslPaid, openTickets, dnsTickets, dedicatedTotal, publicTotal, recentTickets] = await Promise.all([
     loadPortalDashboard(actor),
     loadPortalHostingPurchases(actor),
     loadPortalDomainPurchases(actor),
@@ -54,6 +55,9 @@ export default async function VpsPortalHomePage() {
     countPortalSslPurchases(actor, true),
     countPortalOpenTickets(session.id),
     countPortalTicketsByPrefix(session.id, "[DNS]"),
+    countCustomerCloudServices(actor, { family: "DEDICATED" }),
+    countCustomerCloudServices(actor, { family: "PUBLIC_CLOUD" }),
+    loadPortalTickets(actor),
   ]);
   const name = session.name?.trim() || session.email;
   const vps = data.machines.filter((machine) => machine.family === "VPS");
@@ -64,6 +68,7 @@ export default async function VpsPortalHomePage() {
   const pendingRenewals = cloudOrders.filter((order) => !order.paid && !pendingOrderIds.has(order.id));
   const recordedOther = hostingPaid + domainPaid + sslPaid;
   const machineNames = new Map(data.machines.map((machine) => [machine.id, machine.name]));
+  const ticketPreview = recentTickets.slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -93,6 +98,13 @@ export default async function VpsPortalHomePage() {
         <Kpi href="/dns" icon={Globe} tone="bg-amber-50 text-amber-700" label="Yêu cầu DNS" value={String(dnsTickets)} note={dnsTickets > 0 ? "Theo yêu cầu đã gửi" : "Gửi yêu cầu trỏ tên miền"} />
         <Kpi href="/support" icon={Headphones} tone="bg-violet-50 text-violet-700" label="Yêu cầu đang mở" value={String(openTickets)} note={openTickets > 0 ? "KEYON đang xử lý" : "Chưa có yêu cầu mở"} />
       </div>
+
+      {dedicatedTotal > 0 || publicTotal > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Kpi href="/dedicated" icon={Server} tone="bg-sky-50 text-sky-700" label="Dedicated Server đã ghi nhận" value={String(dedicatedTotal)} note={dedicatedTotal > 0 ? "Theo dõi máy chủ riêng" : "Chưa có Dedicated Server"} />
+          <Kpi href="/public-cloud" icon={Activity} tone="bg-violet-50 text-violet-700" label="Public Cloud đã ghi nhận" value={String(publicTotal)} note={publicTotal > 0 ? "Theo dõi dự án đã ghi nhận" : "Chưa có Public Cloud"} />
+        </div>
+      ) : null}
 
       {pendingOrders.length > 0 ? (
         <section className={CARD_PORTAL}>
@@ -336,7 +348,7 @@ export default async function VpsPortalHomePage() {
                 </Link>
               </div>
               {vps.find((machine) => machine.id === data.focus?.id)?.active ? (
-                <VpsPowerActions serviceId={data.focus.id} providerState={data.focus.providerState} />
+                <VpsPowerActions serviceId={data.focus.id} providerState={data.focus.providerState} requestHref={`/${data.focus.id}#request`} />
               ) : (
                 <p className={CARD_META_CLASS}>Máy chưa còn hạn dùng. Gia hạn để bật, tắt hoặc khởi động lại.</p>
               )}
@@ -375,6 +387,28 @@ export default async function VpsPortalHomePage() {
               ))}
             </ul>
           )}
+          {ticketPreview.length > 0 ? (
+            <div className="mt-5 border-t border-border pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className={CARD_TITLE_CLASS}>Yêu cầu hỗ trợ gần đây</p>
+                <Link href="/support" className={LINK_ACCENT_CLASS}>
+                  Xem tất cả
+                </Link>
+              </div>
+              <ul className="mt-3 space-y-3">
+                {ticketPreview.map((ticket) => (
+                  <li key={ticket.id}>
+                    <Link href="/support" className={BODY_CLASS}>
+                      {ticket.subject}
+                    </Link>
+                    <p className={CARD_META_CLASS}>
+                      {ticket.statusLabel} · {ticket.createdLabel}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
       </div>
     </div>

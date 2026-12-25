@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CARD_META_CLASS, CTA_COMPACT_CLASS, FORM_ERROR_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, CTA_COMPACT_CLASS, FORM_ERROR_CLASS, LINK_ACCENT_CLASS } from "@/storefront/typography";
 import { HOVER_OUTLINE_FILL, OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
 
 const ACTIONS = [
@@ -18,7 +18,15 @@ function actionAllowed(action: (typeof ACTIONS)[number]["id"], state: string | n
   return state === "running";
 }
 
-export function VpsPowerActions({ serviceId, providerState }: { serviceId: string; providerState: string | null }) {
+export function VpsPowerActions({
+  serviceId,
+  providerState,
+  requestHref = "/support?topic=vps",
+}: {
+  serviceId: string;
+  providerState: string | null;
+  requestHref?: string;
+}) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -69,7 +77,14 @@ export function VpsPowerActions({ serviceId, providerState }: { serviceId: strin
       {ACTIONS.every((action) => !actionAllowed(action.id, providerState)) ? (
         <p className={CARD_META_CLASS}>Máy đang xử lý. Nút điều khiển tạm ẩn đến khi trạng thái ổn định.</p>
       ) : null}
-      {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}
+      {error ? (
+        <p className={FORM_ERROR_CLASS}>
+          {error}{" "}
+          <a href={requestHref} className={LINK_ACCENT_CLASS}>
+            Gửi yêu cầu hỗ trợ máy
+          </a>
+        </p>
+      ) : null}
     </div>
   );
 }
