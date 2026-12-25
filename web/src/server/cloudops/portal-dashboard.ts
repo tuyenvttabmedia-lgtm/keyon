@@ -5,16 +5,28 @@ import { cloudServiceSpecs, cloudOperationLabel, cloudOperationStatusLabel } fro
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
 import { cloudFamilyLabel } from "@/server/cloudops/family";
+import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
 
 export type PortalMachineRow = {
   id: string;
   family: string;
   name: string;
   plan: string;
+  sku: string;
+  orderCode: string;
+  osImage: string;
+  datacenter: string;
+  datacenterLabel: string;
+  cpu: string;
+  ram: string;
+  storage: string;
   spec: string;
   ipv4: string;
+  providerState: string | null;
+  serviceStatus: string;
   stateLabel: string;
   lifecycleLabel: string;
+  activityLabel: string;
   expiresLabel: string;
   daysLeft: number;
   active: boolean;
@@ -29,14 +41,26 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
     const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
     const spec = [specs.cpu, specs.ram, specs.storage].filter(Boolean).join(" / ") || service.planCode;
     const daysLeft = Math.ceil((service.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+    const runningDays = Math.max(0, Math.floor((Date.now() - service.startsAt.getTime()) / (24 * 60 * 60 * 1000)));
+    const providerState = resource?.providerState ?? null;
     return {
       id: service.id,
       family: service.family,
       name: resource?.hostname || resource?.providerResourceId || service.osImage || cloudFamilyLabel(service.family),
       plan: service.planCode,
+      sku: service.sku,
+      orderCode: service.order.code,
+      osImage: service.osImage,
+      datacenter: service.datacenter,
+      datacenterLabel: cloudOpsDatacenterLabel(service.datacenter) || service.datacenter,
+      cpu: specs.cpu || "",
+      ram: specs.ram || "",
+      storage: specs.storage || "",
       spec,
       ipv4: resource?.ipv4 || "Đang cấp",
-      stateLabel: cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận",
+      providerState,
+      serviceStatus: service.status,
+      stateLabel: cloudOpsProviderStateLabel(providerState) ?? "Đã ghi nhận",
       lifecycleLabel:
         service.family === "VPS"
           ? cloudServiceLifecycleLabel({
@@ -48,6 +72,12 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
           : service.status === "ACTIVE"
             ? "Đang hoạt động"
             : "Đã ghi nhận",
+      activityLabel:
+        providerState === "running"
+          ? `Hoạt động ${runningDays} ngày`
+          : providerState === "stopped"
+            ? "Đã tắt"
+            : cloudOpsProviderStateLabel(providerState) ?? "Đã ghi nhận",
       expiresLabel: service.expiresAt.toLocaleDateString("vi-VN"),
       daysLeft,
       active: service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now(),

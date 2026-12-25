@@ -67,7 +67,7 @@ export function PortalChrome({
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
                 <input
                   name="q"
-                  placeholder="Tìm máy chủ, tên miền, hóa đơn..."
+                  placeholder="Tìm kiếm VPS, IP, mã dịch vụ..."
                   className={`h-10 w-full rounded-xl border border-border bg-navy-soft pl-9 pr-3 ${INPUT_TEXT_CLASS}`}
                 />
               </form>
