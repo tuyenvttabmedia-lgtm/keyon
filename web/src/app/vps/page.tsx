@@ -25,7 +25,7 @@ import { VpsPowerActions } from "./[id]/power-actions";
 export const dynamic = "force-dynamic";
 
 export default async function VpsPortalHomePage() {
-  const { session } = await requirePortalPage();
+  const { session, storefront } = await requirePortalPage();
   const actor = { id: session.id, email: session.email };
   const [data, hosting, pending] = await Promise.all([
     loadPortalDashboard(actor),
@@ -37,7 +37,7 @@ export default async function VpsPortalHomePage() {
   const preview = vps.slice(0, 5);
   const expiring = vps.filter((machine) => machine.active && machine.daysLeft <= 7).length;
   const hostingPaid = hosting.filter((row) => row.paid).length;
-  const pendingOpen = pending.filter((item) => !item.cloudService).length;
+  const pendingOrders = pending.filter((item) => !item.cloudService);
 
   return (
     <div className="space-y-6">
@@ -57,9 +57,39 @@ export default async function VpsPortalHomePage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi href="/servers" icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số VPS" value={String(vps.length)} note={vps.length > 0 ? "Theo máy đã ghi nhận" : "Chưa có VPS"} />
         <Kpi href="/servers?view=active" icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang hoạt động" value={String(data.activeVps)} note={data.activeVps > 0 ? "Dịch vụ còn hạn" : "Chưa có máy đang hoạt động"} />
-        <Kpi href="/hosting" icon={HardDrive} tone="bg-amber-50 text-amber-700" label="Hosting đã ghi nhận" value={String(hostingPaid)} note={pendingOpen > 0 ? `${pendingOpen} đơn VPS đang xử lý` : "Theo đơn đã thanh toán"} />
+        <Kpi href="/hosting" icon={HardDrive} tone="bg-amber-50 text-amber-700" label="Hosting đã ghi nhận" value={String(hostingPaid)} note={hostingPaid > 0 ? "Theo đơn đã thanh toán" : "Chưa có Hosting"} />
         <Kpi href="/servers?view=expiring" icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Sắp hết hạn" value={String(expiring)} note="Trong 7 ngày" />
       </div>
+
+      {pendingOrders.length > 0 ? (
+        <section className={CARD_PORTAL}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className={CARD_TITLE_CLASS}>Đơn VPS đang xử lý</h2>
+            <Link href="/servers" className={LINK_ACCENT_CLASS}>
+              Xem máy chủ
+            </Link>
+          </div>
+          <ul className="mt-4 space-y-3">
+            {pendingOrders.map((item) => {
+              const paid = Boolean(item.order.paidAt) || item.order.status === "PAID" || item.order.status === "FULFILLING";
+              return (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className={CARD_TITLE_CLASS}>{item.order.code}</p>
+                    <p className={CARD_META_CLASS}>{paid ? "Đã thanh toán, đang chờ ghi nhận máy" : "Chờ thanh toán"}</p>
+                  </div>
+                  <a
+                    href={paid ? `${storefront}/account/orders/${item.order.id}` : `${storefront}/checkout/${item.order.id}`}
+                    className={LINK_ACCENT_CLASS}
+                  >
+                    {paid ? "Xem đơn" : "Thanh toán"}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,0.8fr)]">
         <section className={CARD_PORTAL}>
@@ -71,8 +101,15 @@ export default async function VpsPortalHomePage() {
           </div>
           {preview.length === 0 ? (
             <div className="mt-6">
-              <p className={EMPTY_TITLE_CLASS}>Chưa có dịch vụ cloud</p>
-              <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Dịch vụ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận.</p>
+              <p className={EMPTY_TITLE_CLASS}>{hostingPaid > 0 ? "Chưa có máy chủ VPS" : "Chưa có dịch vụ cloud"}</p>
+              <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>
+                {hostingPaid > 0
+                  ? "Máy VPS hiện ở đây sau khi đơn đã được cấp phát và ghi nhận. Hosting đã thanh toán nằm ở danh sách Hosting."
+                  : "Dịch vụ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận."}
+              </p>
+              <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+                Đặt mua dịch vụ
+              </Link>
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto">
@@ -172,11 +209,18 @@ export default async function VpsPortalHomePage() {
                 <Link href={`/${data.focus.id}#console`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
                   Console
                 </Link>
+                <Link href={`/${data.focus.id}#snapshot`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
+                  Ảnh chụp
+                </Link>
                 <Link href={`/${data.focus.id}#renew`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
                   Gia hạn dịch vụ
                 </Link>
               </div>
-              <VpsPowerActions serviceId={data.focus.id} providerState={data.focus.providerState} />
+              {vps.find((machine) => machine.id === data.focus?.id)?.active ? (
+                <VpsPowerActions serviceId={data.focus.id} providerState={data.focus.providerState} />
+              ) : (
+                <p className={CARD_META_CLASS}>Máy chưa còn hạn dùng. Gia hạn để bật, tắt hoặc khởi động lại.</p>
+              )}
             </div>
           ) : data.focus ? (
             <Link href={`/${data.focus.id}`} className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
@@ -188,9 +232,14 @@ export default async function VpsPortalHomePage() {
         </section>
 
         <section className={CARD_PORTAL}>
-          <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-navy" aria-hidden />
-            <h2 className={CARD_TITLE_CLASS}>Hoạt động gần đây</h2>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-navy" aria-hidden />
+              <h2 className={CARD_TITLE_CLASS}>Hoạt động gần đây</h2>
+            </div>
+            <Link href="/activity" className={LINK_ACCENT_CLASS}>
+              Xem tất cả
+            </Link>
           </div>
           {data.operations.length === 0 ? (
             <p className={`mt-4 ${EMPTY_BODY_CLASS}`}>Chưa có thao tác trên dịch vụ cloud.</p>

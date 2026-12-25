@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
 import { readPortalSession } from "@/server/cloudops/portal-session";
+import { portalCustomerActionError } from "@/lib/portal-copy";
 
 const schema = z.object({
   subject: z.string().trim().min(3).max(200),
@@ -14,11 +15,11 @@ const schema = z.object({
 export async function POST(req: Request) {
   const session = await readPortalSession();
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: portalCustomerActionError("Unauthorized") }, { status: 401 });
   }
   const limited = await rateLimit(`portal-ticket:${session.id}`, 20);
   if (!limited.ok) {
-    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    return NextResponse.json({ error: portalCustomerActionError("Too many requests") }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

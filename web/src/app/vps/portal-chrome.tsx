@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Bell, CircleHelp, Headset, Search } from "lucide-react";
 import { PortalNav, type PortalNavCounts } from "./portal-nav";
 import {
@@ -79,14 +79,9 @@ export function PortalChrome({
               >
                 Menu
               </button>
-              <form action={searchAction} method="get" className="relative min-w-[12rem] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-                <input
-                  name="q"
-                  placeholder={searchPlaceholder}
-                  className={`h-10 w-full rounded-xl border border-border bg-navy-soft pl-9 pr-3 ${INPUT_TEXT_CLASS}`}
-                />
-              </form>
+              <Suspense fallback={<div className="relative min-w-[12rem] flex-1" />}>
+                <PortalSearch action={searchAction} placeholder={searchPlaceholder} />
+              </Suspense>
               <Link
                 href="/notifications"
                 className={`relative inline-flex h-10 w-10 items-center justify-center rounded-full text-navy ${TRANSITION_UI}`}
@@ -123,6 +118,17 @@ export function PortalChrome({
                 <Suspense fallback={null}>
                   <PortalNav counts={counts} onNavigate={() => setOpen(false)} />
                 </Suspense>
+                <div className={`mt-4 rounded-2xl border border-white/10 p-4 ${ELEVATION_NONE}`}>
+                  <p className={`${BODY_CLASS} !text-white`}>Cần hỗ trợ?</p>
+                  <p className={`mt-2 ${BODY_MUTED_CLASS} !text-white/70`}>Đội ngũ KEYON hỗ trợ trong giờ làm việc.</p>
+                  <Link
+                    href="/support"
+                    onClick={() => setOpen(false)}
+                    className={`mt-3 inline-flex h-9 items-center rounded-xl bg-accent px-3 text-white ${CTA_COMPACT_CLASS} ${TRANSITION_UI}`}
+                  >
+                    Gửi yêu cầu hỗ trợ
+                  </Link>
+                </div>
               </div>
             ) : null}
           </header>
@@ -130,5 +136,20 @@ export function PortalChrome({
         </div>
       </div>
     </div>
+  );
+}
+
+function PortalSearch({ action, placeholder }: { action: string; placeholder: string }) {
+  const query = useSearchParams().get("q") ?? "";
+  return (
+    <form action={action} method="get" className="relative min-w-[12rem] flex-1">
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+      <input
+        name="q"
+        defaultValue={query}
+        placeholder={placeholder}
+        className={`h-10 w-full rounded-xl border border-border bg-navy-soft pl-9 pr-3 ${INPUT_TEXT_CLASS}`}
+      />
+    </form>
   );
 }

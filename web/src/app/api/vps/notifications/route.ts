@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { readPortalSession } from "@/server/cloudops/portal-session";
+import { portalCustomerActionError } from "@/lib/portal-copy";
 
 const schema = z.object({
   id: z.string().trim().min(1).optional(),
@@ -11,7 +12,7 @@ const schema = z.object({
 export async function POST(req: Request) {
   const session = await readPortalSession();
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: portalCustomerActionError("Unauthorized") }, { status: 401 });
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success || (!parsed.data.id && !parsed.data.all)) {

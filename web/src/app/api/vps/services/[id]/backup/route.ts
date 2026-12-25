@@ -4,6 +4,7 @@ import { audit } from "@/lib/audit";
 import { rateLimit } from "@/lib/rate-limit";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { restoreCustomerCloudBackup } from "@/server/cloudops/recovery";
+import { portalCustomerActionError } from "@/lib/portal-copy";
 
 const schema = z.object({
   restorePoint: z.string().min(1),
@@ -16,11 +17,11 @@ export async function POST(
 ) {
   const session = await readPortalSession();
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: portalCustomerActionError("Unauthorized") }, { status: 401 });
   }
   const limited = await rateLimit(`cloudops-backup:${session.id}`, 10);
   if (!limited.ok) {
-    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    return NextResponse.json({ error: portalCustomerActionError("Too many requests") }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) {
@@ -35,7 +36,7 @@ export async function POST(
     idempotencyKey: req.headers.get("idempotency-key"),
   });
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ error: portalCustomerActionError(result.error) }, { status: result.status });
   }
   await audit("cloudops.portal_backup_restore", "CloudService", id, session.id, {
     restorePoint: parsed.data.restorePoint,

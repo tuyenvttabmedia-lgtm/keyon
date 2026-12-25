@@ -5,7 +5,7 @@ import { listCustomerCloudServices } from "@/server/cloudops/access";
 import { listCloudOperations } from "@/server/cloudops/operations";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
 import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
-import { CARD_META_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 
@@ -44,9 +44,9 @@ export default async function VpsActivityPage({
         <PortalKpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Dịch vụ liên quan" value={services.length} />
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link href="/activity" className={LINK_ACCENT_CLASS}>Tất cả</Link>
-        <Link href="/activity?view=open" className={LINK_ACCENT_CLASS}>Đang xử lý</Link>
-        <Link href="/activity?view=failed" className={LINK_ACCENT_CLASS}>Chưa thành công</Link>
+        <Link href="/activity" className={view !== "open" && view !== "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>
+        <Link href="/activity?view=open" className={view === "open" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Đang xử lý</Link>
+        <Link href="/activity?view=failed" className={view === "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Chưa thành công</Link>
       </div>
       {operations.length === 0 ? (
         <PortalEmptyPanel title="Chưa có hoạt động" body="Thao tác trên VPS sẽ hiện tại đây sau khi được ghi nhận." links={[{ href: "/servers", label: "Xem máy chủ VPS" }]} />

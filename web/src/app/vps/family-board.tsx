@@ -21,7 +21,7 @@ export function PortalFamilyBoard({
         title={emptyTitle}
         body={emptyBody}
         links={[
-          { href: supportHref, label: "Liên hệ hỗ trợ", external: true },
+          { href: supportHref, label: "Liên hệ hỗ trợ", external: supportHref.startsWith("http") },
           { href: "/servers", label: "Xem máy chủ VPS" },
         ]}
       />
@@ -47,6 +47,7 @@ export function PortalFamilyBoard({
                 <td className="py-3 pr-3">
                   <p className={TABLE_CELL_CLASS}>{machine.name}</p>
                   <p className={CARD_META_CLASS}>{machine.plan}</p>
+                  <p className={CARD_META_CLASS}>{machine.datacenterLabel}</p>
                 </td>
                 <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{machine.spec}</td>
                 <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{machine.ipv4}</td>

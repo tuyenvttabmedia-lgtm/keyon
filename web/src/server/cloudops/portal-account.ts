@@ -14,6 +14,7 @@ export type PortalPurchaseRow = {
   status: string;
   statusLabel: string;
   paid: boolean;
+  paidAt: Date | null;
   createdLabel: string;
   totalVnd: number;
 };
@@ -120,6 +121,7 @@ async function loadPurchases(
         status: item.order.status,
         statusLabel: cloudOrderPaymentLabel(item.order.status, item.order.paidAt),
         paid,
+        paidAt: item.order.paidAt,
         createdLabel: item.order.createdAt.toLocaleDateString("vi-VN"),
         totalVnd: item.order.totalVnd,
       } satisfies PortalPurchaseRow;

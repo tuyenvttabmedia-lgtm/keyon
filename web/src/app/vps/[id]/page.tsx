@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { requirePortalPage } from "../portal-gate";
 import { CopyValue } from "../copy-value";
+import { loadPortalBuyPlans } from "@/server/cloudops/portal-buy";
+import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
+import { CLOUDOPS_PILOT_SKUS } from "@/lib/cloudops-pilot";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
 import { listCloudOperations } from "@/server/cloudops/operations";
@@ -82,6 +85,13 @@ export default async function VpsPortalDetailPage({
   const snapshotHistory = operations
     .filter((row) => row.type === "SNAPSHOT_CREATE" || row.type === "SNAPSHOT_REVERT" || row.type === "SNAPSHOT_DELETE")
     .map((row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)}`);
+  const renewPlans = await loadPortalBuyPlans();
+  const renewPrices = Object.fromEntries(
+    renewPlans
+      .filter((plan) => (CLOUDOPS_PILOT_SKUS as readonly string[]).includes(plan.sku))
+      .map((plan) => [plan.sku, plan.priceVnd]),
+  ) as Partial<Record<(typeof CLOUDOPS_PILOT_SKUS)[number], number>>;
+  const daysLeft = Math.ceil((service.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
 
   const machineName = resource?.hostname || resource?.providerResourceId || service.osImage;
   const stateLabel = cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận";
@@ -96,7 +106,13 @@ export default async function VpsPortalDetailPage({
           <div>
             <h1 className={SECTION_TITLE_CLASS}>{machineName}</h1>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-              Đơn {service.order.code} · {service.planCode} · {service.osImage}
+              Đơn{" "}
+              <a href={`${storefront}/account/orders/${service.order.id}`} className={LINK_ACCENT_CLASS}>
+                {service.order.code}
+              </a>
+              {" · "}
+              {service.planCode} · {service.osImage}
+              {daysLeft >= 0 ? ` · Còn ${daysLeft} ngày` : " · Đã tới hạn"}
             </p>
           </div>
           <span className={`inline-flex rounded-full bg-sky-50 px-2 py-1 text-sky-700 ${BADGE_CLASS}`}>{stateLabel}</span>
@@ -114,7 +130,7 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>IPv6</dt>
-            <dd className={FIELD_VALUE_CLASS}>{ipv6 || "OVHcloud chưa trả IPv6"}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{ipv6 || "Chưa có IPv6"}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>CPU</dt>
@@ -138,7 +154,9 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Hostname</dt>
-            <dd className={FIELD_VALUE_CLASS}>{resource?.hostname || resource?.providerResourceId || "Đang cấp"}</dd>
+            <dd>
+              <CopyValue value={resource?.hostname || resource?.providerResourceId || "Đang cấp"} label="hostname" />
+            </dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Gói</dt>
@@ -146,7 +164,7 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
-            <dd className={FIELD_VALUE_CLASS}>{service.datacenter}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{cloudOpsDatacenterLabel(service.datacenter) || service.datacenter}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Trạng thái</dt>
@@ -167,7 +185,10 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Hạn dùng</dt>
-            <dd className={FIELD_VALUE_CLASS}>{service.expiresAt.toLocaleDateString("vi-VN")}</dd>
+            <dd className={FIELD_VALUE_CLASS}>
+              {service.expiresAt.toLocaleDateString("vi-VN")}
+              {daysLeft >= 0 ? ` · Còn ${daysLeft} ngày` : " · Đã tới hạn"}
+            </dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Chu kỳ thanh toán</dt>
@@ -224,13 +245,19 @@ export default async function VpsPortalDetailPage({
             </a>
           </p>
         ) : null}
-        {canRenew ? (
-          <div id="renew" className="mt-4">
-            <VpsRenewActions serviceId={service.id} />
-          </div>
-        ) : (
-          <div id="renew" />
-        )}
+        <div id="renew" className="mt-4">
+          {canRenew ? (
+            <VpsRenewActions serviceId={service.id} prices={renewPrices} />
+          ) : (
+            <p className={CARD_META_CLASS}>
+              {service.status === "CANCELLED"
+                ? "Máy đã hủy, không gia hạn được."
+                : latestRenewal?.status === "PENDING_PAYMENT"
+                  ? "Đơn gia hạn đang chờ thanh toán."
+                  : "Máy đang có một lần gia hạn chưa xong."}
+            </p>
+          )}
+        </div>
       </section>
       {service.renewals.length > 0 ? (
         <section className={CARD_PORTAL}>
@@ -271,23 +298,21 @@ export default async function VpsPortalDetailPage({
           </ul>
         )}
       </section>
-      {recovery ? (
-        <VpsRecoveryActions
-          serviceId={service.id}
-          usable={usable}
-          readable={recovery.readable}
-          snapshot={recovery.snapshot}
-          backupState={recovery.backupState}
-          restorePoints={recovery.restorePoints}
-          backupRetention={recovery.backupRetention}
-          backupFeeNote={
-            backupFee.status === "RECORDED"
-              ? "Phí sao lưu đã có số liệu xác minh."
-              : "Phí sao lưu chưa có số liệu xác minh."
-          }
-          snapshotHistory={snapshotHistory}
-        />
-      ) : null}
+      <VpsRecoveryActions
+        serviceId={service.id}
+        usable={usable}
+        readable={recovery?.readable ?? false}
+        snapshot={recovery?.snapshot ?? null}
+        backupState={recovery?.backupState ?? "unknown"}
+        restorePoints={recovery?.restorePoints ?? []}
+        backupRetention={recovery?.backupRetention ?? null}
+        backupFeeNote={
+          backupFee.status === "RECORDED"
+            ? "Phí sao lưu đã có số liệu xác minh."
+            : "Phí sao lưu chưa có số liệu xác minh."
+        }
+        snapshotHistory={snapshotHistory}
+      />
     </div>
   );
 }

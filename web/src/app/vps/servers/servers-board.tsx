@@ -400,7 +400,7 @@ export function ServersBoard({
                     <td className="py-3">
                       <div className="flex flex-wrap gap-2">
                         <Link
-                          href={`/${machine.id}`}
+                          href={`/${machine.id}#console`}
                           className={`inline-flex h-9 items-center gap-1 rounded-xl border border-border px-2 text-navy ${CTA_COMPACT_CLASS}`}
                         >
                           <Monitor className="h-3.5 w-3.5" aria-hidden />
@@ -437,9 +437,14 @@ export function ServersBoard({
                   Hết hạn {machine.expiresLabel}
                   {machine.daysLeft >= 0 ? ` · Còn ${machine.daysLeft} ngày` : ""}
                 </p>
-                <Link href={`/${machine.id}`} className={`mt-3 inline-flex ${LINK_ACCENT_CLASS}`}>
-                  Quản lý
-                </Link>
+                <div className="mt-3 flex flex-wrap gap-3">
+                  <Link href={`/${machine.id}#console`} className={LINK_ACCENT_CLASS}>
+                    Console
+                  </Link>
+                  <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
+                    Quản lý
+                  </Link>
+                </div>
               </article>
             ))}
           </div>

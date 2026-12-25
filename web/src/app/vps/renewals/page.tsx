@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarClock, RefreshCw, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { CARD_META_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
+import { CARD_META_CLASS, LINK_ACCENT_CLASS, TAB_ACTIVE_CLASS, TAB_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 
@@ -39,9 +39,9 @@ export default async function VpsRenewalsPage({
         <PortalKpi icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Hết hạn hoặc tạm dừng" value={expired} />
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link href="/renewals" className={LINK_ACCENT_CLASS}>Tất cả</Link>
-        <Link href="/renewals?view=expiring" className={LINK_ACCENT_CLASS}>Sắp hết hạn</Link>
-        <Link href="/renewals?view=expired" className={LINK_ACCENT_CLASS}>Hết hạn</Link>
+        <Link href="/renewals" className={view !== "expiring" && view !== "expired" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>
+        <Link href="/renewals?view=expiring" className={view === "expiring" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Sắp hết hạn</Link>
+        <Link href="/renewals?view=expired" className={view === "expired" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Hết hạn</Link>
       </div>
       {all.length === 0 ? (
         <PortalEmptyPanel

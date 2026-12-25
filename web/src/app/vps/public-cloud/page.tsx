@@ -7,7 +7,7 @@ import { PortalKpi, PortalPageHeader } from "../portal-ui";
 export const dynamic = "force-dynamic";
 
 export default async function VpsPublicCloudPage() {
-  const { session, storefront } = await requirePortalPage();
+  const { session } = await requirePortalPage();
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
   const machines = data.machines.filter((machine) => machine.family === "PUBLIC_CLOUD");
   return (
@@ -27,7 +27,7 @@ export default async function VpsPublicCloudPage() {
         machines={machines}
         emptyTitle="Chưa có dịch vụ Public Cloud"
         emptyBody="Quản lý Public Cloud trên portal chưa khả dụng. Khi dịch vụ được ghi nhận, danh sách sẽ hiện tại đây."
-        supportHref={`${storefront}/support`}
+        supportHref="/support"
       />
     </div>
   );

@@ -7,7 +7,7 @@ import { PortalKpi, PortalPageHeader } from "../portal-ui";
 export const dynamic = "force-dynamic";
 
 export default async function VpsDedicatedPage() {
-  const { session, storefront } = await requirePortalPage();
+  const { session } = await requirePortalPage();
   const data = await loadPortalDashboard({ id: session.id, email: session.email });
   const machines = data.machines.filter((machine) => machine.family === "DEDICATED");
   return (
@@ -27,7 +27,7 @@ export default async function VpsDedicatedPage() {
         machines={machines}
         emptyTitle="Chưa có Dedicated Server"
         emptyBody="Quản lý Dedicated Server trên portal chưa khả dụng. Khi máy được ghi nhận, danh sách sẽ hiện tại đây."
-        supportHref={`${storefront}/support`}
+        supportHref="/support"
       />
     </div>
   );

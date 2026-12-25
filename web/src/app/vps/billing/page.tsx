@@ -1,6 +1,7 @@
 import { CreditCard, Receipt, Wallet } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
+import { loadPortalDomainPurchases, loadPortalHostingPurchases, loadPortalSslPurchases } from "@/server/cloudops/portal-account";
 import { cloudOrderPaymentLabel } from "@/lib/cloudops-labels";
 import { CARD_META_CLASS, EMPTY_BODY_CLASS, EMPTY_TITLE_CLASS, INLINE_PRICE_CLASS, LINK_ACCENT_CLASS, TABLE_CELL_CLASS, TABLE_HEADER_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
@@ -16,35 +17,69 @@ export default async function VpsBillingPage({
   const { session, storefront } = await requirePortalPage();
   const { q } = await searchParams;
   const query = (q ?? "").trim().toLowerCase();
-  const data = await loadPortalDashboard({ id: session.id, email: session.email });
-  const orders = data.orders.filter((order) => !query || order.code.toLowerCase().includes(query));
-  const paid = data.orders.filter((order) => order.paid).length;
-  const unpaid = data.orders.length - paid;
-  const total = data.orders.reduce((sum, order) => sum + order.totalVnd, 0);
+  const actor = { id: session.id, email: session.email };
+  const [data, hosting, domains, ssl] = await Promise.all([
+    loadPortalDashboard(actor),
+    loadPortalHostingPurchases(actor),
+    loadPortalDomainPurchases(actor),
+    loadPortalSslPurchases(actor),
+  ]);
+  const extra = [...hosting, ...domains, ...ssl];
+  const merged = new Map<string, { id: string; code: string; createdLabel: string; status: string; paid: boolean; paidAt: Date | null; totalVnd: number; kind: string }>();
+  for (const order of data.orders) {
+    merged.set(order.id, {
+      id: order.id,
+      code: order.code,
+      createdLabel: order.createdLabel,
+      status: order.status,
+      paid: order.paid,
+      paidAt: order.paidAt,
+      totalVnd: order.totalVnd,
+      kind: "VPS / cloud",
+    });
+  }
+  for (const row of extra) {
+    if (merged.has(row.orderId)) continue;
+    merged.set(row.orderId, {
+      id: row.orderId,
+      code: row.orderCode,
+      createdLabel: row.createdLabel,
+      status: row.status,
+      paid: row.paid,
+      paidAt: row.paidAt,
+      totalVnd: row.totalVnd,
+      kind: row.name,
+    });
+  }
+  const allOrders = [...merged.values()];
+  const orders = allOrders.filter((order) => !query || order.code.toLowerCase().includes(query) || order.kind.toLowerCase().includes(query));
+  const paid = allOrders.filter((order) => order.paid).length;
+  const unpaid = allOrders.length - paid;
+  const total = allOrders.reduce((sum, order) => sum + order.totalVnd, 0);
   return (
     <div className="space-y-5">
       <PortalPageHeader
         icon={CreditCard}
         title="Đơn hàng & thanh toán"
-        lead="Theo dõi đơn dịch vụ cloud, trạng thái thanh toán và mở chi tiết đơn trên KEYON."
+        lead="Theo dõi đơn VPS, Hosting, tên miền, SSL và trạng thái thanh toán."
         action={{ href: `${storefront}/account/orders`, label: "Xem đơn trên KEYON", external: true }}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Receipt} tone="bg-sky-50 text-sky-700" label="Tổng đơn cloud" value={data.orders.length} />
+        <PortalKpi icon={Receipt} tone="bg-sky-50 text-sky-700" label="Tổng đơn" value={allOrders.length} />
         <PortalKpi icon={Wallet} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={paid} />
         <PortalKpi icon={CreditCard} tone="bg-amber-50 text-amber-700" label="Chưa thanh toán" value={unpaid} />
         <PortalKpi icon={Wallet} tone="bg-violet-50 text-violet-700" label="Tổng giá trị đơn" value={`${total.toLocaleString("vi-VN")} ₫`} />
       </div>
       <section className={CARD_PORTAL}>
-        {data.orders.length === 0 ? (
+        {allOrders.length === 0 ? (
           <>
-            <p className={EMPTY_TITLE_CLASS}>Chưa có đơn dịch vụ cloud</p>
+            <p className={EMPTY_TITLE_CLASS}>Chưa có đơn dịch vụ</p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Đơn sẽ hiện tại đây sau khi bạn đặt mua trên KEYON.</p>
           </>
         ) : orders.length === 0 ? (
           <>
             <p className={EMPTY_TITLE_CLASS}>Không có đơn khớp từ khóa</p>
-            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thử lại với mã đơn khác.</p>
+            <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Thử lại với mã đơn hoặc tên dịch vụ khác.</p>
           </>
         ) : (
           <div className="overflow-x-auto">
@@ -52,6 +87,7 @@ export default async function VpsBillingPage({
               <thead>
                 <tr className="border-b border-border">
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Mã đơn</th>
+                  <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Dịch vụ</th>
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Ngày tạo</th>
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Thanh toán</th>
                   <th className={`py-2 pr-3 ${TABLE_HEADER_CLASS}`}>Số tiền</th>
@@ -62,8 +98,9 @@ export default async function VpsBillingPage({
                 {orders.map((order) => (
                   <tr key={order.id} className="border-b border-border/70">
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{order.code}</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{order.kind}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{order.createdLabel}</td>
-                    <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{cloudOrderPaymentLabel(order.status, order.paidAt)}</td>
+                    <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{cloudOrderPaymentLabel(order.status, order.paid ? order.paidAt : null)}</td>
                     <td className={`py-3 pr-3 ${INLINE_PRICE_CLASS}`}>{order.totalVnd.toLocaleString("vi-VN")} ₫</td>
                     <td className="py-3">
                       <a

@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { Bell } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalNotifications } from "@/server/cloudops/portal-account";
-import { CARD_META_CLASS, CARD_TITLE_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
+import { portalNotificationTarget } from "@/lib/portal-copy";
+import { CARD_META_CLASS, CARD_TITLE_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 import { NotificationActions } from "./notification-actions";
@@ -9,7 +11,7 @@ import { NotificationActions } from "./notification-actions";
 export const dynamic = "force-dynamic";
 
 export default async function VpsNotificationsPage() {
-  const { session } = await requirePortalPage();
+  const { session, storefront } = await requirePortalPage();
   const rows = await loadPortalNotifications({ id: session.id, email: session.email });
   const unread = rows.filter((row) => !row.read).length;
   return (
@@ -25,21 +27,35 @@ export default async function VpsNotificationsPage() {
       ) : (
         <section className={CARD_PORTAL}>
           <ul className="space-y-4">
-            {rows.map((row) => (
-              <li key={row.id} className="border-b border-border/70 pb-4 last:border-0 last:pb-0">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className={CARD_TITLE_CLASS}>{row.title}</p>
-                    <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>{row.body}</p>
-                    <p className={`mt-2 ${CARD_META_CLASS}`}>
-                      {row.createdLabel}
-                      {row.read ? "" : " · Chưa đọc"}
-                    </p>
+            {rows.map((row) => {
+              const target = portalNotificationTarget(row.href, storefront);
+              return (
+                <li key={row.id} className="border-b border-border/70 pb-4 last:border-0 last:pb-0">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className={CARD_TITLE_CLASS}>{row.title}</p>
+                      <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>{row.body}</p>
+                      <p className={`mt-2 ${CARD_META_CLASS}`}>
+                        {row.createdLabel}
+                        {row.read ? "" : " · Chưa đọc"}
+                      </p>
+                      {target ? (
+                        target.external ? (
+                          <a href={target.href} className={`mt-2 inline-flex ${LINK_ACCENT_CLASS}`}>
+                            Mở liên kết
+                          </a>
+                        ) : (
+                          <Link href={target.href} className={`mt-2 inline-flex ${LINK_ACCENT_CLASS}`}>
+                            Mở liên kết
+                          </Link>
+                        )
+                      ) : null}
+                    </div>
+                    {row.read ? null : <NotificationActions id={row.id} />}
                   </div>
-                  {row.read ? null : <NotificationActions id={row.id} />}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

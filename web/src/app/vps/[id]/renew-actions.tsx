@@ -16,7 +16,13 @@ const TERM_LABEL: Record<(typeof CLOUDOPS_PILOT_SKUS)[number], string> = {
   "KYN-CS-VPS2-1Y": "12 tháng",
 };
 
-export function VpsRenewActions({ serviceId }: { serviceId: string }) {
+export function VpsRenewActions({
+  serviceId,
+  prices,
+}: {
+  serviceId: string;
+  prices?: Partial<Record<(typeof CLOUDOPS_PILOT_SKUS)[number], number>>;
+}) {
   const [sku, setSku] = useState<(typeof CLOUDOPS_PILOT_SKUS)[number]>("KYN-CS-VPS2-1M");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -56,6 +62,7 @@ export function VpsRenewActions({ serviceId }: { serviceId: string }) {
             {CLOUDOPS_PILOT_SKUS.map((item) => (
               <option key={item} value={item}>
                 {TERM_LABEL[item]}
+                {typeof prices?.[item] === "number" ? ` · ${prices[item]!.toLocaleString("vi-VN")} ₫` : ""}
               </option>
             ))}
           </select>
