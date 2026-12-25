@@ -252,6 +252,8 @@ model CloudPortalTicket {
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   codeHash  String    @unique
+  /// Storefront session that opened the portal. Logout on either side revokes both.
+  parentJti String?
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

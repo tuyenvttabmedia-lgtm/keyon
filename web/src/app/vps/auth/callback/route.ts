@@ -18,6 +18,7 @@ export async function GET(req: Request) {
   }
   const issued = await issuePortalSession({
     userId: user.id,
+    parentJti: user.parentJti,
     userAgent: req.headers.get("user-agent"),
     ip: clientIp(req),
   });

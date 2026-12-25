@@ -21,9 +21,16 @@ export default function VpsPortalLayout({ children }: { children: React.ReactNod
           <Link href="/" className={NAV_ITEM_CLASS}>
             VPS KEYON
           </Link>
-          <a href={`${storefront}/account/assets`} className={LINK_ACCENT_CLASS}>
-            Tài khoản KEYON
-          </a>
+          <div className="flex items-center gap-4">
+            <a href={`${storefront}/account/assets`} className={LINK_ACCENT_CLASS}>
+              Tài khoản KEYON
+            </a>
+            <form action="/api/vps/logout" method="post">
+              <button type="submit" className={LINK_ACCENT_CLASS}>
+                Đăng xuất
+              </button>
+            </form>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>

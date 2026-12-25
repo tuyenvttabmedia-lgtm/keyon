@@ -22,6 +22,7 @@ export type PortalSessionUser = {
   role: UserRole;
   name?: string | null;
   jti: string;
+  parentJti?: string | null;
 };
 
 function secret() {
@@ -34,11 +35,12 @@ function hashCode(code: string) {
   return createHash("sha256").update(code).digest("hex");
 }
 
-export async function createPortalTicket(userId: string) {
+export async function createPortalTicket(userId: string, parentJti?: string | null) {
   const code = randomBytes(32).toString("base64url");
   await prisma.cloudPortalTicket.create({
     data: {
       userId,
+      parentJti: parentJti || null,
       codeHash: hashCode(code),
       expiresAt: new Date(Date.now() + TICKET_TTL_MS),
     },
@@ -63,7 +65,7 @@ export async function consumePortalTicket(code: string) {
     select: { id: true, email: true, role: true, name: true, disabledAt: true },
   });
   if (!user || user.disabledAt) return null;
-  return user;
+  return { ...user, parentJti: ticket.parentJti };
 }
 
 export async function createPortalSessionToken(user: {
@@ -72,12 +74,14 @@ export async function createPortalSessionToken(user: {
   role: UserRole;
   name?: string | null;
   jti: string;
+  parentJti?: string | null;
 }) {
   return new SignJWT({
     email: user.email,
     role: user.role,
     name: user.name ?? null,
     jti: user.jti,
+    parentJti: user.parentJti ?? null,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(user.id)
@@ -90,6 +94,7 @@ export async function createPortalSessionToken(user: {
 
 export async function issuePortalSession(input: {
   userId: string;
+  parentJti?: string | null;
   userAgent?: string | null;
   ip?: string | null;
 }) {
@@ -98,6 +103,10 @@ export async function issuePortalSession(input: {
     select: { id: true, email: true, role: true, name: true, disabledAt: true },
   });
   if (!user || user.disabledAt) return null;
+  if (input.parentJti) {
+    const parentActive = await isAuthSessionActive(input.parentJti);
+    if (!parentActive) return null;
+  }
   const jti = newSessionJti();
   await createAuthSession({
     userId: user.id,
@@ -105,7 +114,7 @@ export async function issuePortalSession(input: {
     userAgent: input.userAgent,
     ip: input.ip,
   });
-  const token = await createPortalSessionToken({ ...user, jti });
+  const token = await createPortalSessionToken({ ...user, jti, parentJti: input.parentJti ?? null });
   return { token, user };
 }
 
@@ -124,6 +133,11 @@ export async function readPortalSession(): Promise<PortalSessionUser | null> {
     if (!jti) return null;
     const active = await isAuthSessionActive(jti);
     if (!active) return null;
+    const parentJti = typeof payload.parentJti === "string" ? payload.parentJti : "";
+    if (parentJti) {
+      const parentActive = await isAuthSessionActive(parentJti);
+      if (!parentActive) return null;
+    }
     void touchAuthSession(jti);
     const account = await prisma.user.findUnique({
       where: { id: payload.sub },
@@ -136,6 +150,7 @@ export async function readPortalSession(): Promise<PortalSessionUser | null> {
       role: account.role,
       name: account.name,
       jti,
+      parentJti: typeof payload.parentJti === "string" ? payload.parentJti : null,
     };
   } catch {
     return null;

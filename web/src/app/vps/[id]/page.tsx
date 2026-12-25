@@ -7,6 +7,12 @@ import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
 import { listCloudOperations } from "@/server/cloudops/operations";
 import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
+import {
+  cloudOperationLabel,
+  cloudOperationStatusLabel,
+  cloudServiceSpecs,
+  readCustomerCloudIpv6,
+} from "@/server/cloudops/portal-view";
 import { VpsPowerActions } from "./power-actions";
 import { VpsRecoveryActions } from "./recovery-actions";
 import {
@@ -38,6 +44,8 @@ export default async function VpsPortalDetailPage({
   const resource = service.resources[0];
   const recovery = resource ? await readCustomerCloudRecovery(actor, service.id) : null;
   const operations = await listCloudOperations({ cloudServiceId: service.id }, 8);
+  const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
+  const ipv6 = resource?.providerResourceId ? await readCustomerCloudIpv6(resource.providerResourceId) : null;
   const usable = service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now();
 
   return (
@@ -54,6 +62,30 @@ export default async function VpsPortalDetailPage({
           <div>
             <dt className={FORM_LABEL_CLASS}>IPv4</dt>
             <dd className={FIELD_VALUE_CLASS}>{resource?.ipv4 || "Đang cấp"}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>IPv6</dt>
+            <dd className={FIELD_VALUE_CLASS}>{ipv6 || "OVHcloud chưa trả IPv6"}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>CPU</dt>
+            <dd className={FIELD_VALUE_CLASS}>{specs.cpu || "Chưa có trên gói đã mua"}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>RAM</dt>
+            <dd className={FIELD_VALUE_CLASS}>{specs.ram || "Chưa có trên gói đã mua"}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Ổ cứng</dt>
+            <dd className={FIELD_VALUE_CLASS}>{specs.storage || "Chưa có trên gói đã mua"}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Ngày tạo</dt>
+            <dd className={FIELD_VALUE_CLASS}>{service.startsAt.toLocaleDateString("vi-VN")}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Trạng thái tài nguyên</dt>
+            <dd className={FIELD_VALUE_CLASS}>{resource?.status ?? "Chưa gắn máy"}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Hostname</dt>
@@ -112,7 +144,7 @@ export default async function VpsPortalDetailPage({
           <ul className="mt-3 space-y-2">
             {operations.map((row) => (
               <li key={row.id} className={CARD_META_CLASS}>
-                {row.type} · {row.status}
+                {cloudOperationLabel(row.type)} · {cloudOperationStatusLabel(row.status)}
                 {row.status === "UNKNOWN" ? " · Đang đối soát, chưa gửi lại" : ""}
               </li>
             ))}

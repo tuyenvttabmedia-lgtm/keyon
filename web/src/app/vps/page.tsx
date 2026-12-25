@@ -48,10 +48,17 @@ export default async function VpsPortalHomePage() {
             const resource = service.resources[0];
             return (
               <Link key={service.id} href={`/${service.id}`} className={`block ${CARD_PORTAL}`}>
-                <p className={CARD_TITLE_CLASS}>{service.osImage}</p>
+                <p className={CARD_TITLE_CLASS}>{resource?.hostname || service.osImage}</p>
                 <p className={`mt-1 ${BODY_CLASS}`}>IPv4: {resource?.ipv4 || "Đang cấp"}</p>
                 <p className={CARD_META_CLASS}>
+                  {service.osImage} · {service.datacenter}
+                </p>
+                <p className={CARD_META_CLASS}>
                   {cloudOpsProviderStateLabel(resource?.providerState) ?? "Đã ghi nhận"}
+                  {" · "}
+                  {service.order.status === "COMPLETED" || service.order.status === "PAID" || service.order.status === "FULFILLING"
+                    ? "Đã thanh toán"
+                    : service.order.status}
                   {" · "}
                   Hạn dùng {service.expiresAt.toLocaleDateString("vi-VN")}
                 </p>

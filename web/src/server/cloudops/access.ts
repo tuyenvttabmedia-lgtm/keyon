@@ -11,7 +11,8 @@ export async function listCustomerCloudServices(actor: CustomerActor) {
     where: { order: orderWhere },
     include: {
       resources: { take: 1, orderBy: { createdAt: "asc" } },
-      order: { select: { code: true } },
+      order: { select: { code: true, status: true } },
+      orderItem: { select: { variant: { select: { planSpecs: true } } } },
     },
     orderBy: { createdAt: "desc" },
     take: 100,
@@ -23,7 +24,8 @@ export async function getCustomerCloudService(actor: CustomerActor, id: string) 
     where: { id },
     include: {
       resources: { take: 1, orderBy: { createdAt: "asc" } },
-      order: { select: { id: true, userId: true, email: true, code: true } },
+      order: { select: { id: true, userId: true, email: true, code: true, status: true } },
+      orderItem: { select: { variant: { select: { planSpecs: true, name: true } } } },
     },
   });
   if (!service) return null;

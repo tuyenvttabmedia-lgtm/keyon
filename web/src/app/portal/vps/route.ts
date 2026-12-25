@@ -11,7 +11,7 @@ export async function GET() {
   if (!session) {
     return NextResponse.redirect(`${storefront}/login?next=${encodeURIComponent("/portal/vps")}`);
   }
-  const code = await createPortalTicket(session.id);
+  const code = await createPortalTicket(session.id, session.jti);
   const target = new URL("/auth/callback", cloudOpsPortalOrigin());
   target.searchParams.set("code", code);
   return NextResponse.redirect(target);
