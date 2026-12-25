@@ -121,7 +121,9 @@ Sự cố local: hàng credential OVHcloud local bị ghi đè trong một lần
 - Không reset về baseline CloudOps `01adf4d`
 - Không revert Batch 01–08
 - File CMS `*.bak-copy-20261220` giữ untracked, không commit
-- Commit hash và push status: ghi ở cuối báo cáo sau khi commit
+- Commit hotfix: `02f0ae1afa406df93373f5af6e81cd373fe73142`
+- Commit cập nhật hash trong báo cáo: ghi sau commit này
+- Push: thực hiện sau khi báo cáo có hash, không deploy
 
 Files changed:
 
@@ -156,5 +158,5 @@ Files changed:
 6. Payment gate mới dựa trên luồng code hiện tại và dữ liệu local. Production payment rows chưa được đối chiếu trong lượt này.
 7. Sau khi Owner review báo cáo này, chưa tự triển khai staging hoặc production.
 
-Commit hash: pending  
-Push status: pending
+Commit hash: `02f0ae1afa406df93373f5af6e81cd373fe73142`  
+Push status: chưa push tại thời điểm ghi hash; sẽ push `origin/main` ngay sau commit cập nhật báo cáo. Không deploy production.
