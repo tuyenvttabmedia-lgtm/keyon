@@ -39,10 +39,9 @@ type HostingRow = {
   code: string;
   plan: string;
   domain: string;
-  status: "active" | "pending" | "suspended" | "expired";
+  status: "paid" | "pending";
   statusLabel: string;
   expiresLabel: string;
-  daysLeft: number;
   orderId: string;
   paid: boolean;
 };
@@ -61,7 +60,7 @@ export function HostingBoard({
   catalogOpen: boolean;
 }) {
   const [query, setQuery] = useState(initialQuery);
-  const [tab, setTab] = useState<"all" | "active" | "pending" | "suspended" | "expired">("all");
+  const [tab, setTab] = useState<"all" | "paid" | "pending">("all");
   const [plan, setPlan] = useState("all");
   const [status, setStatus] = useState("all");
   const [view, setView] = useState<"list" | "grid">("list");
@@ -71,10 +70,8 @@ export function HostingBoard({
   const plans = useMemo(() => [...new Set(services.map((row) => row.plan).filter(Boolean))], [services]);
   const counts = {
     all: services.length,
-    active: services.filter((row) => row.status === "active").length,
+    paid: services.filter((row) => row.status === "paid").length,
     pending: services.filter((row) => row.status === "pending").length,
-    suspended: services.filter((row) => row.status === "suspended").length,
-    expired: services.filter((row) => row.status === "expired").length,
   };
 
   const filtered = services.filter((service) => {
@@ -111,14 +108,9 @@ export function HostingBoard({
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số hosting" value={String(counts.all)} />
-        <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã ghi nhận" value={String(counts.active)} />
+        <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={String(counts.paid)} />
         <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Dung lượng đã dùng" value="Chưa có" />
-        <Kpi
-          icon={CalendarClock}
-          tone="bg-amber-50 text-amber-700"
-          label="Sắp hết hạn (≤ 7 ngày)"
-          value={String(services.filter((row) => row.status === "active" && row.daysLeft <= 7).length)}
-        />
+        <Kpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={String(counts.pending)} />
       </div>
 
       <section className={CARD_PORTAL}>
@@ -126,10 +118,8 @@ export function HostingBoard({
           {(
             [
               ["all", "Tất cả Hosting"],
-              ["active", "Đã ghi nhận"],
+              ["paid", "Đã thanh toán"],
               ["pending", "Chờ thanh toán"],
-              ["suspended", "Tạm ngưng"],
-              ["expired", "Đã hết hạn"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -185,10 +175,8 @@ export function HostingBoard({
             aria-label="Lọc trạng thái hosting"
           >
             <option value="all">Tất cả trạng thái</option>
-            <option value="active">Đã ghi nhận</option>
+            <option value="paid">Đã thanh toán</option>
             <option value="pending">Chờ thanh toán</option>
-            <option value="suspended">Tạm ngưng</option>
-            <option value="expired">Đã hết hạn</option>
           </select>
           <div className="ml-auto flex gap-1">
             <button
@@ -215,9 +203,14 @@ export function HostingBoard({
             <p className={EMPTY_TITLE_CLASS}>{services.length === 0 ? "Chưa có dịch vụ hosting" : "Không có dịch vụ khớp bộ lọc"}</p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>
               {services.length === 0
-                ? "Hosting hiện ở đây sau khi dịch vụ được ghi nhận trên tài khoản."
+                ? "Hosting sẽ hiện ở đây sau khi đơn được ghi nhận trên tài khoản."
                 : "Thử đổi từ khóa, gói hoặc trạng thái."}
             </p>
+            {services.length === 0 ? (
+              <Link href="/hosting/new" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+                Tạo Hosting mới
+              </Link>
+            ) : null}
           </div>
         ) : view === "list" ? (
           <div className="mt-4 overflow-x-auto">

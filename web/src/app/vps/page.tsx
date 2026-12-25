@@ -104,8 +104,8 @@ export default async function VpsPortalHomePage() {
               <p className={EMPTY_TITLE_CLASS}>{hostingPaid > 0 ? "Chưa có máy chủ VPS" : "Chưa có dịch vụ cloud"}</p>
               <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>
                 {hostingPaid > 0
-                  ? "Máy VPS hiện ở đây sau khi đơn đã được cấp phát và ghi nhận. Hosting đã thanh toán nằm ở danh sách Hosting."
-                  : "Dịch vụ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận."}
+                  ? "Máy VPS sẽ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận. Hosting đã thanh toán nằm ở danh sách Hosting."
+                  : "Dịch vụ sẽ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận."}
               </p>
               <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
                 Đặt mua dịch vụ

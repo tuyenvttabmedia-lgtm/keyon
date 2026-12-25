@@ -3,6 +3,7 @@ import { z } from "zod";
 import { rateLimit } from "@/lib/rate-limit";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { requestCustomerCloudReinstall } from "@/server/cloudops/reinstall";
+import { portalCustomerActionError } from "@/lib/portal-copy";
 
 const schema = z.object({
   confirm: z.boolean(),
@@ -16,11 +17,11 @@ export async function POST(
 ) {
   const session = await readPortalSession();
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: portalCustomerActionError("Unauthorized") }, { status: 401 });
   }
   const limited = await rateLimit(`cloudops-reinstall:${session.id}`, 5);
   if (!limited.ok) {
-    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    return NextResponse.json({ error: portalCustomerActionError("Too many requests") }, { status: 429 });
   }
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) {
@@ -35,7 +36,7 @@ export async function POST(
     osImage: parsed.data.osImage,
   });
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+    return NextResponse.json({ error: portalCustomerActionError(result.error) }, { status: result.status });
   }
   return NextResponse.json({ ok: true });
 }

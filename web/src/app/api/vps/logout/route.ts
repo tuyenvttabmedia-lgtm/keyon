@@ -12,7 +12,10 @@ export async function POST() {
   if (session?.parentJti) {
     await revokeAuthSessionByJti(session.parentJti).catch(() => undefined);
   }
-  const response = NextResponse.redirect(new URL("/login", cloudOpsStorefrontOrigin()), 303);
+  const response = NextResponse.redirect(
+    new URL(`/login?next=${encodeURIComponent("/portal/vps")}`, cloudOpsStorefrontOrigin()),
+    303,
+  );
   response.cookies.set({
     name: CLOUDOPS_PORTAL_COOKIE,
     value: "",

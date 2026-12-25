@@ -71,7 +71,7 @@ export function LoginForm({ nextPath = null }: { nextPath?: string | null }) {
           setError(data.error ?? "Nhập mã xác thực 2FA");
           return;
         }
-        throw new Error(data.error ?? "Login failed");
+        throw new Error(data.error ?? "Đăng nhập chưa thành công");
       }
       if (data.totpRequired) {
         router.push("/account/security");
@@ -175,7 +175,7 @@ export function LoginForm({ nextPath = null }: { nextPath?: string | null }) {
           />
           Ghi nhớ đăng nhập
         </label>
-        <Link href="/forgot-password" className={LINK_ACCENT_CLASS}>
+        <Link href={nextPath ? `/forgot-password?next=${encodeURIComponent(nextPath)}` : "/forgot-password"} className={LINK_ACCENT_CLASS}>
           Quên mật khẩu?
         </Link>
       </div>

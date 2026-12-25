@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readPortalSession } from "@/server/cloudops/portal-session";
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { listCloudOperations } from "@/server/cloudops/operations";
+import { portalCustomerActionError } from "@/lib/portal-copy";
 
 export async function GET(
   _req: Request,
@@ -9,7 +10,7 @@ export async function GET(
 ) {
   const session = await readPortalSession();
   if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: portalCustomerActionError("Unauthorized") }, { status: 401 });
   }
   const { id } = await context.params;
   const service = await getCustomerCloudService({ id: session.id, email: session.email }, id);

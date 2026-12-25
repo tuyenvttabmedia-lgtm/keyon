@@ -4,6 +4,7 @@ import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudop
 import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
 import { cloudResourceStatusLabel, cloudUsageReconcileLabel } from "@/lib/cloudops-labels";
 import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
+import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import {
   BODY_CLASS,
   CARD_META_CLASS,
@@ -193,9 +194,9 @@ export function CloudFamilyDetail({
                       <li key={row.id} className={CARD_META_CLASS}>
                         {row.hostname || row.providerResourceId}
                         {row.ipv4 ? ` · ${row.ipv4}` : ""}
-                        {` · ${row.region}`}
+                        {` · ${cloudOpsDatacenterLabel(row.region) || row.region}`}
                         {` · ${cloudResourceStatusLabel(row.status)}`}
-                        {row.providerState ? ` · ${row.providerState}` : ""}
+                        {row.providerState ? ` · ${cloudOpsProviderStateLabel(row.providerState) ?? "Đã ghi nhận"}` : ""}
                       </li>
                     ))}
                   </ul>

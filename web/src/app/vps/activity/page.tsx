@@ -70,7 +70,10 @@ export default async function VpsActivityPage({
                   <tr key={row.id} className="border-b border-border/70">
                     <td className={`py-3 pr-3 ${TABLE_CELL_CLASS}`}>{cloudOperationLabel(row.type)}</td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.cloudServiceId ? names.get(row.cloudServiceId) || "Dịch vụ cloud" : "—"}</td>
-                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{cloudOperationStatusLabel(row.status)}</td>
+                    <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
+                      {cloudOperationStatusLabel(row.status)}
+                      {row.safeErrorMessage ? ` · ${row.safeErrorMessage}` : ""}
+                    </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.createdAt.toLocaleString("vi-VN")}</td>
                     <td className="py-3">
                       {row.cloudServiceId ? (

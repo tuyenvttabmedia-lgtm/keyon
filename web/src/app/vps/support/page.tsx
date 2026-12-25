@@ -1,7 +1,12 @@
 import { Headphones, LifeBuoy, MessageSquare } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
-import { loadPortalTickets } from "@/server/cloudops/portal-account";
+import {
+  loadPortalDomainPurchases,
+  loadPortalHostingPurchases,
+  loadPortalSslPurchases,
+  loadPortalTickets,
+} from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, CARD_TITLE_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader, PortalQuickGrid } from "../portal-ui";
@@ -12,8 +17,19 @@ export const dynamic = "force-dynamic";
 export default async function VpsSupportPage() {
   const { session } = await requirePortalPage();
   const actor = { id: session.id, email: session.email };
-  const [tickets, data] = await Promise.all([loadPortalTickets(actor), loadPortalDashboard(actor)]);
+  const [tickets, data, hosting, domains, ssl] = await Promise.all([
+    loadPortalTickets(actor),
+    loadPortalDashboard(actor),
+    loadPortalHostingPurchases(actor),
+    loadPortalDomainPurchases(actor),
+    loadPortalSslPurchases(actor),
+  ]);
   const open = tickets.filter((row) => row.status === "OPEN" || row.status === "IN_PROGRESS").length;
+  const orderChoices = new Map<string, string>();
+  for (const order of data.orders) orderChoices.set(order.id, order.code);
+  for (const row of [...hosting, ...domains, ...ssl]) {
+    if (!orderChoices.has(row.orderId)) orderChoices.set(row.orderId, row.orderCode);
+  }
   return (
     <div className="space-y-5">
       <PortalPageHeader
@@ -29,7 +45,7 @@ export default async function VpsSupportPage() {
       <section className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Tạo yêu cầu</h2>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Mô tả máy chủ, tên miền hoặc lỗi đang gặp. Ghi mã đơn nếu yêu cầu liên quan đến thanh toán.</p>
-        <PortalSupportForm orders={data.orders.map((order) => ({ id: order.id, code: order.code }))} />
+        <PortalSupportForm orders={[...orderChoices.entries()].map(([id, code]) => ({ id, code }))} />
       </section>
       {tickets.length === 0 ? (
         <PortalEmptyPanel title="Chưa có yêu cầu hỗ trợ" body="Yêu cầu đã gửi sẽ hiện tại đây cùng trạng thái xử lý." />

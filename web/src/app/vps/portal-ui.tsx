@@ -69,7 +69,7 @@ export function PortalKpi({
         </span>
         <div>
           <p className={CARD_META_CLASS}>{label}</p>
-          <p className={`mt-1 ${STAT_VALUE_CLASS}`}>{value}</p>
+          <p className={`mt-1 ${typeof value === "number" || /^\d/.test(String(value)) ? STAT_VALUE_CLASS : CARD_TITLE_CLASS}`}>{value}</p>
         </div>
       </div>
     </section>

@@ -171,7 +171,7 @@ export function ServersBoard({
           </span>
           <div>
             <h1 className={SECTION_TITLE_CLASS}>Máy chủ VPS</h1>
-            <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Quản lý, giám sát và vận hành tất cả máy chủ VPS của bạn.</p>
+            <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Theo dõi máy chủ VPS đã ghi nhận, hạn dùng và thao tác trên từng máy.</p>
           </div>
         </div>
         <a
@@ -326,7 +326,7 @@ export function ServersBoard({
             <p className={EMPTY_TITLE_CLASS}>{machines.length === 0 ? "Chưa có máy chủ VPS" : "Không có máy khớp bộ lọc"}</p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>
               {machines.length === 0
-                ? "Máy hiện ở đây sau khi đơn VPS đã được cấp phát và ghi nhận."
+                ? "Máy sẽ hiện ở đây sau khi đơn VPS đã được cấp phát và ghi nhận."
                 : "Thử đổi từ khóa, hệ điều hành, cấu hình hoặc trạng thái."}
             </p>
           </div>

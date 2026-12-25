@@ -150,7 +150,7 @@ export function HostingCreate({
                 {plans.length === 0 ? (
                   <div className="mt-4">
                     <p className={EMPTY_TITLE_CLASS}>Chưa có gói Hosting để đăng ký</p>
-                    <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>KEYON chưa mở bán gói Hosting. Khi có gói trong catalog, bạn chọn gói và thời hạn ngay trên trang này.</p>
+                    <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>KEYON chưa mở bán gói Hosting. Khi có gói đang bán, bạn chọn gói và thời hạn ngay trên trang này.</p>
                     <a href={`${storefront}/support`} className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
                       Liên hệ hỗ trợ
                     </a>
@@ -276,7 +276,13 @@ export function HostingCreate({
               ) : (
                 <p className={`mt-3 ${EMPTY_BODY_CLASS}`}>Chưa có gói Hosting để đặt hàng.</p>
               )}
-              <p className={`mt-4 ${SECTION_LEAD_CLASS}`}>Đặt hàng và thanh toán trên trang sản phẩm KEYON. Dịch vụ Hosting được ghi nhận sau khi đơn hoàn tất.</p>
+              <p className={`mt-4 ${SECTION_LEAD_CLASS}`}>
+                Đặt hàng và thanh toán trên trang sản phẩm KEYON. Tên website và tên miền dự kiến chưa gắn vào đơn; sau khi thanh toán, gửi lại thông tin này qua{" "}
+                <Link href="/support" className={LINK_ACCENT_CLASS}>
+                  hỗ trợ kỹ thuật
+                </Link>{" "}
+                để KEYON đối chiếu.
+              </p>
             </section>
           ) : null}
 
@@ -342,7 +348,7 @@ export function HostingCreate({
             <ul className="mt-3 space-y-2">
               {(selected?.plan.specs.length
                 ? selected.plan.specs.map((spec) => `${spec.label}: ${spec.value}`)
-                : ["Gói Hosting chỉ hiện khi đã có trong catalog KEYON", "Đơn hàng tạo trên trang sản phẩm", "Hỗ trợ tiếng Việt trong giờ làm việc"]
+                : ["Gói Hosting chỉ hiện khi đã mở bán trên KEYON", "Đơn hàng tạo trên trang sản phẩm", "Hỗ trợ tiếng Việt trong giờ làm việc"]
               ).map((item) => (
                 <li key={item} className={`flex gap-2 ${CARD_META_CLASS}`}>
                   <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />

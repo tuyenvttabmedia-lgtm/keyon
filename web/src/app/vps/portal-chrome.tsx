@@ -80,7 +80,7 @@ export function PortalChrome({
                 Menu
               </button>
               <Suspense fallback={<div className="relative min-w-[12rem] flex-1" />}>
-                <PortalSearch action={searchAction} placeholder={searchPlaceholder} />
+                <PortalSearch action={searchAction} placeholder={searchPlaceholder} keepView={path === "/servers"} />
               </Suspense>
               <Link
                 href="/notifications"
@@ -139,11 +139,22 @@ export function PortalChrome({
   );
 }
 
-function PortalSearch({ action, placeholder }: { action: string; placeholder: string }) {
-  const query = useSearchParams().get("q") ?? "";
+function PortalSearch({
+  action,
+  placeholder,
+  keepView,
+}: {
+  action: string;
+  placeholder: string;
+  keepView: boolean;
+}) {
+  const params = useSearchParams();
+  const query = params.get("q") ?? "";
+  const view = params.get("view");
   return (
     <form action={action} method="get" className="relative min-w-[12rem] flex-1">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+      {keepView && (view === "active" || view === "expiring") ? <input type="hidden" name="view" value={view} /> : null}
       <input
         name="q"
         defaultValue={query}

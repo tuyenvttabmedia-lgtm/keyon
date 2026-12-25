@@ -27,10 +27,9 @@ export default async function VpsHostingPage({
         code: row.orderCode,
         plan: row.plan,
         domain: "Chưa gắn tên miền",
-        status: row.paid ? "active" : "pending",
+        status: row.paid ? "paid" : "pending",
         statusLabel: row.paid ? "Đã thanh toán" : row.statusLabel,
         expiresLabel: "Theo đơn hàng",
-        daysLeft: 0,
         orderId: row.orderId,
         paid: row.paid,
       }))}

@@ -23,7 +23,7 @@ import {
   LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
 
-export function RegisterForm() {
+export function RegisterForm({ nextPath = null }: { nextPath?: string | null }) {
   const router = useRouter();
   const turnstileSiteKey = useTurnstileSiteKey();
   const [name, setName] = useState("");
@@ -72,7 +72,7 @@ export function RegisterForm() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Đăng ký thất bại");
-      router.push("/account/profile");
+      router.push(nextPath || "/account/profile");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Lỗi");

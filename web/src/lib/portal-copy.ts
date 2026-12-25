@@ -12,7 +12,18 @@ export function portalCustomerActionError(error: string | null | undefined) {
   if (value === "Cấp phát live đang tắt") {
     return "Cấp phát máy chưa khả dụng lúc này. KEYON sẽ xử lý đơn trong giờ làm việc.";
   }
+  if (value === "SKU này chưa nằm trong danh sách cấp phát live") {
+    return "Gói này chưa mở cấp phát tự động. KEYON sẽ xử lý đơn trong giờ làm việc.";
+  }
+  if (value === "Cài lại máy đang tắt." || value === "Cài lại máy chưa được mở trên máy thật.") {
+    return "Cài lại máy chưa khả dụng trên portal. Liên hệ hỗ trợ KEYON trong giờ làm việc.";
+  }
   return value;
+}
+
+export function portalAuthHref(path: "/login" | "/register" | "/forgot-password", next: string | null) {
+  if (!next) return path;
+  return `${path}?next=${encodeURIComponent(next)}`;
 }
 
 export function portalNotificationTarget(href: string | null | undefined, storefront: string) {

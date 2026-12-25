@@ -130,7 +130,7 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>IPv6</dt>
-            <dd className={FIELD_VALUE_CLASS}>{ipv6 || "Chưa có IPv6"}</dd>
+            <dd>{ipv6 ? <CopyValue value={ipv6} label="IPv6" /> : <span className={FIELD_VALUE_CLASS}>Chưa có IPv6</span>}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>CPU</dt>
