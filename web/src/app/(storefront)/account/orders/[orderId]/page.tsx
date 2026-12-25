@@ -15,6 +15,8 @@ import { buildCustomerOrderTimeline } from "@/storefront/lib/order-timeline";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
+import { cloudCustomerMayRevealAccess, cloudCustomerProvisionLabel } from "@/server/cloudops/provision-view";
+import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,9 @@ export default async function OrderDetailPage({
             variant: { include: { product: { include: { brand: true } } } },
             deliveries: { orderBy: { createdAt: "desc" } },
             fulfillmentJobs: true,
+            cloudProvisionAttempt: { select: { status: true } },
+            cloudRenewal: { select: { id: true } },
+            cloudService: { select: { id: true, resources: { select: { status: true, providerState: true }, take: 1 } } },
           },
         },
         payments: { orderBy: { createdAt: "desc" } },
@@ -170,13 +175,25 @@ export default async function OrderDetailPage({
     const product = item.variant.product;
     const gallery = parseStringList(product.galleryUrls);
     const delivery = item.deliveries[0];
+    const pilot = isCloudOpsPilotSku(item.variant.sku);
+    const resourceReady = Boolean(item.cloudService?.resources[0]);
+    const mayReveal = cloudCustomerMayRevealAccess({
+      pilot,
+      hasDelivery: Boolean(delivery),
+      resourceReady,
+    });
     let licensePlain: string | null = null;
-    if (delivery && canRevealLicense) {
+    if (delivery && canRevealLicense && mayReveal) {
       try {
         licensePlain = presentCustomerDelivery(decryptPayload(delivery.payloadEnc));
       } catch {
         licensePlain = null;
       }
+    }
+    if (pilot && licensePlain) {
+      void audit("cloudops.credential_view", "OrderItem", item.id, session.id, {
+        orderCode: order.code,
+      });
     }
     return {
       id: item.id,
@@ -187,7 +204,18 @@ export default async function OrderDetailPage({
       unitPriceVnd: item.unitPriceVnd,
       quantity: item.quantity,
       licensePlain,
-      secretLabel: isCloudOpsPilotSku(item.variant.sku) ? "Thông tin truy cập" : undefined,
+      secretLabel: pilot ? "Thông tin truy cập" : undefined,
+      statusNote: pilot
+        ? cloudCustomerProvisionLabel({
+            orderStatus: order.status,
+            paid,
+            renewal: Boolean(item.cloudRenewal),
+            jobStatus: item.fulfillmentJobs[0]?.status,
+            attemptStatus: item.cloudProvisionAttempt?.status,
+            hasService: Boolean(item.cloudService),
+            hasDelivery: Boolean(delivery) && resourceReady,
+          })
+        : undefined,
     };
   });
 

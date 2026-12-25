@@ -1,10 +1,16 @@
 import { prisma } from "@/lib/db";
 import {
   CLOUDOPS_PILOT_DATACENTER,
+  CLOUDOPS_PILOT_PLAN_CODE,
+  isCloudOpsPilotOs,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
 import { cloudOpsOsFromOrderTitle } from "@/lib/cloudops-manual-delivery";
+import { enqueueEmail } from "@/server/queue";
+import { childLogger } from "@/lib/logger";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
+import { cloudOpsPaymentBlockReason } from "@/server/cloudops/payment-gate";
+import { mappingOsImages } from "@/server/cloudops/pricing";
 import {
   CLOUDOPS_PROVIDER_ACCOUNT_ID,
   OvhHttpError,
@@ -20,6 +26,7 @@ import {
 import { verifyCloudOpsMachineReady } from "@/server/cloudops/ready";
 import { recordCloudCostSnapshot } from "@/server/cloudops/pricing";
 
+const log = childLogger("cloudops-provision");
 const RUNNING_STALE_MS = 120_000;
 
 export type CloudOpsProvisionResult = {
@@ -182,9 +189,19 @@ async function recordProvisionedMachine(input: {
     include: { order: true, variant: true, cloudService: true },
   });
   if (!item) return;
-  const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(input.expiration)
-    ? new Date(`${input.expiration}T23:59:59.000Z`)
-    : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.expiration)) {
+    throw new Error("Chưa xác minh được hạn máy trên OVHcloud");
+  }
+  const expiresAt = new Date(`${input.expiration}T23:59:59.000Z`);
+  const taken = await prisma.cloudResource.findFirst({
+    where: {
+      providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID,
+      providerResourceId: input.serviceName,
+      cloudService: { orderItemId: { not: item.id } },
+    },
+    select: { id: true },
+  });
+  if (taken) throw new Error("Máy này đã gắn với dịch vụ khác");
 
   if (item.cloudService) {
     await prisma.cloudResource.updateMany({
@@ -195,6 +212,7 @@ async function recordProvisionedMachine(input: {
         osImage: input.osImage,
         region: CLOUDOPS_PILOT_DATACENTER,
         status: "SYNCED",
+        providerState: "running",
         lastSyncedAt: new Date(),
       },
     });
@@ -208,7 +226,7 @@ async function recordProvisionedMachine(input: {
       userId: item.order.userId,
       customerEmail: item.order.email,
       sku: item.variant.sku,
-      planCode: "vps-2027-model2",
+      planCode: CLOUDOPS_PILOT_PLAN_CODE,
       osImage: input.osImage,
       datacenter: CLOUDOPS_PILOT_DATACENTER,
       status: expiresAt.getTime() < Date.now() ? "EXPIRED" : "ACTIVE",
@@ -223,7 +241,9 @@ async function recordProvisionedMachine(input: {
           ipv4: input.ipv4,
           region: CLOUDOPS_PILOT_DATACENTER,
           osImage: input.osImage,
+          hostname: input.serviceName,
           status: "SYNCED",
+          providerState: "running",
           lastSyncedAt: new Date(),
         },
       },
@@ -244,6 +264,45 @@ async function markAttempt(
   },
 ) {
   await prisma.cloudProvisionAttempt.update({ where: { id }, data });
+}
+
+async function notifyProvisionReady(orderItemId: string, serviceName: string) {
+  const item = await prisma.orderItem.findUnique({
+    where: { id: orderItemId },
+    include: { order: { select: { id: true, code: true, email: true, userId: true } } },
+  });
+  if (!item) return;
+  const operation = await beginCloudOperation({
+    type: "READY_CHECK",
+    idempotencyKey: `cloudops-ready:${orderItemId}`,
+    actorSource: "WORKER",
+    orderId: item.orderId,
+    orderItemId,
+    providerResourceId: serviceName,
+  });
+  if (operation.status === "SUCCEEDED") return;
+  await finishCloudOperation(operation.id, {
+    status: "SUCCEEDED",
+    providerResourceId: serviceName,
+    reconciliationNote: "Máy READY trước khi giao thông tin truy cập",
+  });
+  await enqueueEmail({
+    type: "generic",
+    to: item.order.email,
+    subject: `[KEYON] Máy VPS đã sẵn sàng — ${item.order.code}`,
+    text: `Máy VPS của đơn ${item.order.code} đã được xác minh. Thông tin truy cập sẽ hiện trong Tài khoản KEYON sau khi bàn giao.`,
+    html: `<p>Máy VPS của đơn <strong>${item.order.code}</strong> đã được xác minh.</p><p>Thông tin truy cập sẽ hiện trong Tài khoản KEYON sau khi bàn giao.</p>`,
+  }).catch((err) => log.warn({ err }, "provision ready email enqueue failed"));
+  if (item.order.userId) {
+    await prisma.userNotification.create({
+      data: {
+        userId: item.order.userId,
+        title: `Máy VPS đã sẵn sàng — ${item.order.code}`,
+        body: "Máy đã được xác minh. Thông tin truy cập sẽ hiện sau khi KEYON bàn giao.",
+        href: `/account/orders/${item.order.id}`,
+      },
+    });
+  }
 }
 
 export async function reconcileCloudProvision(orderItemId: string): Promise<CloudOpsProvisionResult> {
@@ -270,14 +329,14 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
     serviceName = await findServiceName(credentials, attempt.providerOrderId);
   }
   if (!serviceName) {
+    const checkoutUnknown = attempt.status === "UNKNOWN" || Boolean(attempt.checkoutStartedAt);
     await markAttempt(attempt.id, {
-      status:
-        attempt.status === "UNKNOWN" || attempt.checkoutStartedAt
-          ? "UNKNOWN"
-          : attempt.status === "RUNNING" || attempt.status === "QUEUED"
-            ? "FAILED"
-            : attempt.status,
-      errorNote: note("Chưa thấy tên máy trên đơn OVHcloud"),
+      status: checkoutUnknown ? "UNKNOWN" : attempt.status === "WAITING_MACHINE" ? "WAITING_MACHINE" : "FAILED",
+      errorNote: note(
+        checkoutUnknown
+          ? "Chưa thấy tên máy trên đơn OVHcloud. Giữ UNKNOWN, không đặt lại."
+          : "Chưa thấy tên máy trên đơn OVHcloud",
+      ),
     });
     const fresh = await prisma.cloudProvisionAttempt.findUnique({ where: { id: attempt.id } });
     return {
@@ -321,18 +380,35 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
   }
 
   const osImage = cloudOpsOsFromOrderTitle(attempt.orderItem.title) ?? attempt.orderItem.title;
-  await recordProvisionedMachine({
-    orderItemId,
-    serviceName,
-    ipv4: machine.ipv4,
-    osImage,
-    expiration: machine.expiration,
-  });
+  try {
+    await recordProvisionedMachine({
+      orderItemId,
+      serviceName,
+      ipv4: machine.ipv4,
+      osImage,
+      expiration: machine.expiration,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Chưa gắn được máy vào dịch vụ";
+    await markAttempt(attempt.id, {
+      status: "UNKNOWN",
+      serviceName,
+      errorNote: note(message),
+    });
+    return {
+      orderItemId,
+      status: "UNKNOWN",
+      serviceName,
+      ipv4: machine.ipv4,
+      note: message,
+    };
+  }
   await markAttempt(attempt.id, {
     status: "SUCCEEDED",
     serviceName,
     errorNote: null,
   });
+  await notifyProvisionReady(orderItemId, serviceName);
   await prisma.fulfillmentJob.updateMany({
     where: { orderItemId, status: "WAITING_HUMAN" },
     data: {
@@ -354,7 +430,7 @@ export async function provisionPaidCloudOrder(orderItemId: string): Promise<Clou
     where: { id: orderItemId },
     select: { id: true, orderId: true, cloudService: { select: { id: true } } },
   });
-  if (item && result.status !== "RUNNING") {
+  if (item && result.status !== "RUNNING" && result.status !== "WAITING_MACHINE") {
     const operation = await beginCloudOperation({
       type: "PROVISION",
       idempotencyKey: `cloudops-provision:${orderItemId}`,
@@ -364,12 +440,7 @@ export async function provisionPaidCloudOrder(orderItemId: string): Promise<Clou
       orderItemId: item.id,
       providerResourceId: result.serviceName,
     });
-    const status =
-      result.status === "SUCCEEDED"
-        ? "SUCCEEDED"
-        : result.status === "UNKNOWN" || result.status === "WAITING_MACHINE"
-          ? "UNKNOWN"
-          : "FAILED";
+    const status = result.status === "SUCCEEDED" ? "SUCCEEDED" : result.status === "UNKNOWN" ? "UNKNOWN" : "FAILED";
     if (operation.status !== "SUCCEEDED" || status !== "SUCCEEDED") {
       await finishCloudOperation(operation.id, {
         status,
@@ -386,7 +457,7 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
   const item = await prisma.orderItem.findUnique({
     where: { id: orderItemId },
     include: {
-      order: true,
+      order: { include: { payments: { select: { status: true } } } },
       variant: true,
       cloudService: { include: { resources: true } },
       cloudProvisionAttempt: true,
@@ -402,10 +473,33 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
   if (item.quantity !== 1) {
     throw new Error("Pilot chỉ cấp phát một máy mỗi đơn");
   }
-  if (!["PAID", "FULFILLING", "COMPLETED"].includes(item.order.status)) {
-    throw new Error("Chỉ cấp phát đơn đã thanh toán");
+  const paymentBlock = cloudOpsPaymentBlockReason(item.order);
+  if (paymentBlock) {
+    return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: paymentBlock };
+  }
+  if (!item.variant.active || item.unitPriceVnd <= 0) {
+    return {
+      orderItemId,
+      status: "FAILED",
+      serviceName: null,
+      ipv4: null,
+      note: "Gói bán không hợp lệ để cấp phát",
+    };
   }
   if (item.cloudService?.resources[0]) {
+    const ready = await verifyCloudOpsMachineReady({
+      serviceName: item.cloudService.resources[0].providerResourceId,
+      ipv4: item.cloudService.resources[0].ipv4,
+    });
+    if (!ready.ok) {
+      return {
+        orderItemId,
+        status: "WAITING_MACHINE",
+        serviceName: item.cloudService.resources[0].providerResourceId,
+        ipv4: item.cloudService.resources[0].ipv4,
+        note: ready.note,
+      };
+    }
     return {
       orderItemId,
       status: "SUCCEEDED",
@@ -447,15 +541,65 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
     };
   }
 
-  const attempt = await prisma.cloudProvisionAttempt.upsert({
-    where: { orderItemId },
-    create: {
-      orderItemId,
-      idempotencyKey: `cloudops-provision:${orderItemId}`,
-      status: "RUNNING",
-    },
-    update: { status: "RUNNING", errorNote: null },
+  const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: item.variant.sku } });
+  const duration = durationForMonths(mapping?.durationMonths ?? 0);
+  const osImage = cloudOpsOsFromOrderTitle(item.title);
+  const allowedOs = mappingOsImages(mapping?.osImages);
+  if (!mapping || !duration || mapping.planCode !== CLOUDOPS_PILOT_PLAN_CODE) {
+    return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "SKU chưa khớp plan cấp phát" };
+  }
+  if (mapping.datacenter !== CLOUDOPS_PILOT_DATACENTER) {
+    return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Region cấp phát không khớp mapping" };
+  }
+  if (!osImage || !isCloudOpsPilotOs(osImage) || !allowedOs.includes(osImage)) {
+    return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Đơn thiếu hệ điều hành hợp lệ" };
+  }
+  const account = await prisma.cloudProviderAccount.findUnique({
+    where: { id: CLOUDOPS_PROVIDER_ACCOUNT_ID },
+    select: { active: true, subsidiary: true },
   });
+  if (!account?.active || account.subsidiary !== "WE") {
+    return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Tài khoản nhà cung cấp chưa sẵn sàng" };
+  }
+
+  if (!existing) {
+    try {
+      await prisma.cloudProvisionAttempt.create({
+        data: {
+          orderItemId,
+          idempotencyKey: `cloudops-provision:${orderItemId}`,
+          status: "QUEUED",
+        },
+      });
+    } catch {
+      // Another worker already created the attempt.
+    }
+  }
+  const claimed = await prisma.cloudProvisionAttempt.updateMany({
+    where: {
+      orderItemId,
+      checkoutStartedAt: null,
+      OR: [
+        { status: { in: ["QUEUED", "FAILED"] } },
+        { status: "RUNNING", updatedAt: { lt: new Date(Date.now() - RUNNING_STALE_MS) } },
+      ],
+    },
+    data: { status: "RUNNING", errorNote: null },
+  });
+  if (claimed.count !== 1) {
+    const current = await prisma.cloudProvisionAttempt.findUnique({ where: { orderItemId } });
+    if (current?.status === "UNKNOWN" || current?.status === "WAITING_MACHINE" || current?.checkoutStartedAt) {
+      return reconcileCloudProvision(orderItemId);
+    }
+    return {
+      orderItemId,
+      status: current?.status ?? "RUNNING",
+      serviceName: current?.serviceName ?? null,
+      ipv4: null,
+      note: current?.errorNote ?? "Đang cấp phát",
+    };
+  }
+  const attempt = await prisma.cloudProvisionAttempt.findUniqueOrThrow({ where: { orderItemId } });
 
   const credentials = await resolveOvhCredentials();
   if (!credentials) {
@@ -464,6 +608,7 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
   }
 
   let checkoutStarted = false;
+  let mutationStarted = false;
   try {
     const methods = await ovhProvisionCall(credentials, "GET", "/me/payment/method");
     if (!Array.isArray(methods) || methods.length === 0) {
@@ -480,15 +625,9 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
       };
     }
 
-    const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: item.variant.sku } });
-    const duration = durationForMonths(mapping?.durationMonths ?? 0);
-    const osImage = cloudOpsOsFromOrderTitle(item.title);
-    if (!mapping || !duration || !osImage) {
-      throw new Error("Đơn thiếu plan, thời hạn hoặc hệ điều hành");
-    }
-
     let cartId = attempt.cartId ?? "";
     if (!cartId) {
+      mutationStarted = true;
       const cart = asRecord(
         await ovhProvisionCall(credentials, "POST", "/order/cart", {
           ovhSubsidiary: "WE",
@@ -500,6 +639,7 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
       await markAttempt(attempt.id, { status: "RUNNING", cartId });
     }
 
+    mutationStarted = true;
     await ovhProvisionCall(credentials, "POST", `/order/cart/${cartId}/assign`, {});
     const offers = await ovhProvisionCall(credentials, "GET", `/order/cart/${cartId}/vps`);
     const offer = pickOffer(offers, mapping.planCode, duration);
@@ -507,6 +647,7 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
 
     let itemId = attempt.providerItemId ?? "";
     if (!itemId) {
+      mutationStarted = true;
       const created = asRecord(
         await ovhProvisionCall(credentials, "POST", `/order/cart/${cartId}/vps`, {
           planCode: offer.planCode,
@@ -525,6 +666,7 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
       "GET",
       `/order/cart/${cartId}/item/${itemId}/requiredConfiguration`,
     );
+    mutationStarted = true;
     await ovhProvisionCall(credentials, "POST", `/order/cart/${cartId}/item/${itemId}/configuration`, {
       label: "vps_datacenter",
       value: configValue(required, "vps_datacenter", CLOUDOPS_PILOT_DATACENTER),
@@ -556,18 +698,18 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
     return reconcileCloudProvision(orderItemId);
   } catch (error) {
     const http = error instanceof OvhHttpError ? error : null;
-    const timedOut = http?.status === 0;
-    if (checkoutStarted || timedOut && checkoutStarted) {
+    const timedOut = http?.status === 0 || (error instanceof Error && error.name === "TimeoutError");
+    if (checkoutStarted || (timedOut && mutationStarted)) {
       await markAttempt(attempt.id, {
         status: "UNKNOWN",
-        errorNote: note("Chưa xác định kết quả đặt máy"),
+        errorNote: note(checkoutStarted ? "Chưa xác định kết quả đặt máy" : "Chưa xác định kết quả gọi OVHcloud"),
       });
       return {
         orderItemId,
         status: "UNKNOWN",
         serviceName: null,
         ipv4: null,
-        note: "Chưa xác định kết quả đặt máy",
+        note: checkoutStarted ? "Chưa xác định kết quả đặt máy" : "Chưa xác định kết quả gọi OVHcloud",
       };
     }
     const message =
@@ -578,15 +720,15 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
           : "Không cấp phát được";
     if (timedOut) {
       await markAttempt(attempt.id, {
-        status: "UNKNOWN",
-        errorNote: note("Chưa xác định kết quả gọi OVHcloud trước khi đặt máy"),
+        status: "FAILED",
+        errorNote: note("Gọi đọc OVHcloud bị timeout trước khi tạo tài nguyên"),
       });
       return {
         orderItemId,
-        status: "UNKNOWN",
+        status: "FAILED",
         serviceName: null,
         ipv4: null,
-        note: "Chưa xác định kết quả gọi OVHcloud trước khi đặt máy",
+        note: "Gọi đọc OVHcloud bị timeout trước khi tạo tài nguyên",
       };
     }
     await markAttempt(attempt.id, { status: "FAILED", errorNote: note(message) });
@@ -601,15 +743,61 @@ export async function reconcileOpenCloudProvisions() {
   });
   for (const row of rows) {
     if (row.status === "RUNNING" && Date.now() - row.updatedAt.getTime() < RUNNING_STALE_MS) continue;
-    if (row.status === "RUNNING" && !row.checkoutStartedAt) {
+    if (row.status === "RUNNING" && !row.checkoutStartedAt && !row.cartId) {
       await markAttempt(row.id, { status: "FAILED", errorNote: note("Lần cấp phát bị gián đoạn trước khi đặt máy") });
       continue;
     }
     if (row.status === "RUNNING") {
-      await markAttempt(row.id, { status: "UNKNOWN", errorNote: note("Cần đối soát sau khi bị gián đoạn") });
+      await markAttempt(row.id, {
+        status: row.checkoutStartedAt ? "UNKNOWN" : "FAILED",
+        errorNote: note(
+          row.checkoutStartedAt
+            ? "Cần đối soát sau khi bị gián đoạn"
+            : "Lần cấp phát bị gián đoạn trước khi đặt máy",
+        ),
+      });
+      if (!row.checkoutStartedAt) continue;
     }
     await reconcileCloudProvision(row.orderItemId);
   }
+}
+
+export async function queuePaidCloudProvisionIntents() {
+  const jobs = await prisma.fulfillmentJob.findMany({
+    where: {
+      status: "WAITING_HUMAN",
+      order: { status: { in: ["PAID", "FULFILLING", "COMPLETED"] } },
+      orderItem: {
+        quantity: 1,
+        variant: { sku: { startsWith: "KYN-CS-VPS2-" } },
+        cloudRenewal: { is: null },
+        cloudService: { is: null },
+        cloudProvisionAttempt: { is: null },
+      },
+    },
+    include: {
+      order: { select: { status: true, paidAt: true, payments: { select: { status: true } } } },
+      orderItem: { select: { id: true } },
+    },
+    take: 20,
+  });
+  let queued = 0;
+  for (const job of jobs) {
+    if (cloudOpsPaymentBlockReason(job.order)) continue;
+    try {
+      await prisma.cloudProvisionAttempt.create({
+        data: {
+          orderItemId: job.orderItem.id,
+          idempotencyKey: `cloudops-provision:${job.orderItem.id}`,
+          status: "QUEUED",
+        },
+      });
+      queued += 1;
+    } catch {
+      // Unique order item already has an intent.
+    }
+  }
+  return queued;
 }
 
 export async function listPendingCloudProvisionJobs() {

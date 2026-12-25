@@ -7,6 +7,7 @@ import { requireStaffSession } from "@/server/auth/require-staff";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { cloudOpsPaymentBlockReason } from "@/server/cloudops/payment-gate";
 import {
   cloudOpsManualAuditMeta,
   cloudOpsManualDisplayHint,
@@ -29,7 +30,10 @@ export async function POST(req: Request) {
     const body = schema.parse(await req.json());
     const job = await prisma.fulfillmentJob.findUnique({
       where: { id: body.jobId },
-      include: { orderItem: { include: { variant: true } } },
+      include: {
+        order: { include: { payments: { select: { status: true } } } },
+        orderItem: { include: { variant: true } },
+      },
     });
     if (!job) throw new AppError("Không tìm thấy việc giao", 404, "JOB_NOT_FOUND");
 
@@ -43,6 +47,10 @@ export async function POST(req: Request) {
       throw new AppError("Đơn gia hạn được hoàn tất sau khi máy được gia hạn", 409, "CLOUDOPS_RENEWAL");
     }
     if (isCloudOpsPilotSku(job.orderItem.variant.sku)) {
+      const paymentBlock = cloudOpsPaymentBlockReason(job.order);
+      if (paymentBlock) {
+        throw new AppError(paymentBlock, 409, "PAYMENT_REQUIRED");
+      }
       try {
         const record = parseCloudOpsManualInput(body.plainPayload, {
           sku: job.orderItem.variant.sku,

@@ -169,10 +169,22 @@ export async function loadCloudOpsOrders(query: CloudOpsAdminQuery) {
         }
       : {}),
     ...(query.status === "pending"
-      ? { fulfillmentJobs: { some: { status: "WAITING_HUMAN" } } }
-      : query.status
-        ? { order: { status: query.status as Prisma.EnumOrderStatusFilter["equals"] } }
-        : {}),
+      ? {
+          cloudRenewal: { is: null },
+          fulfillmentJobs: { some: { status: "WAITING_HUMAN" } },
+          OR: [{ cloudProvisionAttempt: { is: null } }, { cloudProvisionAttempt: { status: "QUEUED" } }],
+        }
+      : query.status === "running"
+        ? { cloudProvisionAttempt: { status: { in: ["RUNNING", "WAITING_MACHINE"] } } }
+        : query.status === "unknown"
+          ? { cloudProvisionAttempt: { status: "UNKNOWN" } }
+          : query.status === "failed"
+            ? { cloudProvisionAttempt: { status: "FAILED" } }
+            : query.status === "ready"
+              ? { cloudProvisionAttempt: { status: "SUCCEEDED" } }
+              : query.status
+                ? { order: { status: query.status as Prisma.EnumOrderStatusFilter["equals"] } }
+                : {}),
   };
 
   const [total, rows] = await Promise.all([

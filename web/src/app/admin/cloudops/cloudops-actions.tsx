@@ -110,6 +110,53 @@ export function CloudOpsRenewalActionButton({
   );
 }
 
+export function CloudOpsProvisionReconcileButton({ jobId }: { jobId: string }) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function reconcile() {
+    const confirmed = window.confirm(
+      "Đối soát lần cấp phát này với OVHcloud? Hệ thống chỉ đọc trạng thái, không đặt máy lại.",
+    );
+    if (!confirmed) return;
+    setLoading(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/admin/cloudops/provision/reconcile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId, confirm: true }),
+      });
+      const body = (await response.json()) as { error?: string; status?: string; note?: string | null };
+      if (!response.ok) {
+        setMessage(body.error || "Không đối soát được.");
+        return;
+      }
+      setMessage(body.note || body.status || "Đã đối soát.");
+      router.refresh();
+    } catch {
+      setMessage("Không đối soát được.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="space-y-1">
+      <button
+        type="button"
+        disabled={loading}
+        onClick={() => void reconcile()}
+        className={`rounded-xl border border-border bg-white px-3 py-2 text-navy disabled:opacity-50 ${CTA_COMPACT_CLASS}`}
+      >
+        {loading ? "Đang đối soát…" : "Đối soát cấp phát"}
+      </button>
+      {message ? <p className="text-sm text-muted">{message}</p> : null}
+    </div>
+  );
+}
+
 export function CloudOpsAlertAckButton({ alertId }: { alertId: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);

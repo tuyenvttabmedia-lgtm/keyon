@@ -8,7 +8,7 @@ import {
   type CloudOpsJobData,
 } from "./index";
 import { syncCloudOpsResources } from "@/server/cloudops/sync";
-import { reconcileOpenCloudProvisions } from "@/server/cloudops/provision";
+import { queuePaidCloudProvisionIntents, reconcileOpenCloudProvisions } from "@/server/cloudops/provision";
 import { runPaidCloudAutoProvisions } from "@/server/cloudops/auto-provision";
 import {
   runPaidCloudRenewals,
@@ -56,6 +56,7 @@ export function startWorkers() {
     QUEUE_NAMES.cloudops,
     async () => {
       await reconcileOpenCloudProvisions();
+      await queuePaidCloudProvisionIntents();
       await runPaidCloudAutoProvisions();
       await syncCloudOpsResources();
       await runPaidCloudRenewals();

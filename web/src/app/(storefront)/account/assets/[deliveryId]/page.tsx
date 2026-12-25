@@ -22,6 +22,8 @@ import { CARD_PORTAL, HOVER_LINK_ACCENT } from "@/storefront/effects";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
+import { cloudCustomerMayRevealAccess } from "@/server/cloudops/provision-view";
+import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +45,7 @@ export default async function AssetDetailPage({
           include: {
             order: true,
             variant: { include: { product: { include: { brand: true } } } },
+            cloudService: { include: { resources: { take: 1 } } },
           },
         },
       },
@@ -67,13 +70,24 @@ export default async function AssetDetailPage({
   });
   const emailVerified = Boolean(owner?.emailVerifiedAt) || staff;
 
+  const pilot = isCloudOpsPilotSku(delivery.orderItem.variant.sku);
+  const mayReveal = cloudCustomerMayRevealAccess({
+    pilot,
+    hasDelivery: true,
+    resourceReady: Boolean(delivery.orderItem.cloudService?.resources[0]),
+  });
   let revealed: string | null = null;
-  if (emailVerified) {
+  if (emailVerified && mayReveal) {
     try {
       revealed = presentCustomerDelivery(decryptPayload(delivery.payloadEnc));
     } catch {
       revealed = "(không giải mã được)";
     }
+  }
+  if (pilot && revealed) {
+    await audit("cloudops.credential_view", "Delivery", delivery.id, session.id, {
+      orderItemId: delivery.orderItemId,
+    });
   }
 
   const receive = receiveFromDeliverable(delivery.deliverableType);

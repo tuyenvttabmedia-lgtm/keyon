@@ -5,6 +5,10 @@ import { staffHasCapability } from "@/lib/staff-access";
 import { AdminPageHeader } from "@/app/admin/ui/AdminPageHeader";
 import { loadCloudOpsOrderDetail } from "@/server/cloudops/admin-query";
 import { CloudOpsProvisionButton } from "../../provision-button";
+import { CloudOpsProvisionReconcileButton } from "../../cloudops-actions";
+import { cloudOpsLiveProvisionEnabled } from "@/server/cloudops/gates";
+import { cloudOpsPaymentBlockReason } from "@/server/cloudops/payment-gate";
+import { listCloudOperations } from "@/server/cloudops/operations";
 import { formatWhen, moneyVnd } from "../../cloudops-chrome";
 import { BODY_CLASS, CARD_META_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 
@@ -17,6 +21,14 @@ export default async function CloudOpsOrderDetailPage({ params }: { params: Prom
   const item = await loadCloudOpsOrderDetail(id);
   if (!item || !item.variant.sku.startsWith("KYN-CS-")) notFound();
   const job = item.fulfillmentJobs[0];
+  const paymentBlock = cloudOpsPaymentBlockReason({
+    status: item.order.status,
+    paidAt: item.order.paidAt,
+    payments: item.order.payments,
+  });
+  const operations = await listCloudOperations({ orderItemId: item.id }, 12);
+  const attempt = item.cloudProvisionAttempt?.status;
+  const needsReconcile = attempt === "UNKNOWN" || attempt === "WAITING_MACHINE" || attempt === "RUNNING";
 
   return (
     <div className="space-y-4">
@@ -88,13 +100,36 @@ export default async function CloudOpsOrderDetailPage({ params }: { params: Prom
           </Link>
         </p>
       ) : null}
+      {paymentBlock ? <p className={BODY_CLASS}>{paymentBlock}. Không cấp phát.</p> : null}
+      {!cloudOpsLiveProvisionEnabled() && !item.cloudRenewal ? (
+        <p className={BODY_CLASS}>Cấp phát live đang tắt. Không gửi lệnh đặt máy.</p>
+      ) : null}
+      {canOperate && job && !item.cloudRenewal && !paymentBlock && needsReconcile ? (
+        <CloudOpsProvisionReconcileButton jobId={job.id} />
+      ) : null}
       {canOperate &&
       job?.status === "WAITING_HUMAN" &&
       !item.cloudRenewal &&
-      (item.order.status === "PAID" || item.order.status === "FULFILLING") &&
+      !paymentBlock &&
+      cloudOpsLiveProvisionEnabled() &&
+      !needsReconcile &&
       item.cloudProvisionAttempt?.status !== "SUCCEEDED" ? (
         <CloudOpsProvisionButton jobId={job.id} />
       ) : null}
+      <section className="space-y-2">
+        <h2 className={SECTION_LEAD_CLASS}>Lịch sử thao tác</h2>
+        {operations.length === 0 ? <p className={BODY_CLASS}>Chưa có thao tác cấp phát.</p> : null}
+        {operations.map((row) => (
+          <p key={row.id} className={CARD_META_CLASS}>
+            <Link href={`/admin/cloudops/operations/${row.id}`} className={LINK_ACCENT_CLASS}>
+              {row.type}
+            </Link>
+            {" · "}
+            {row.status}
+            {row.safeErrorMessage ? ` · ${row.safeErrorMessage}` : ""}
+          </p>
+        ))}
+      </section>
       {job?.status === "WAITING_HUMAN" && item.cloudProvisionAttempt?.status === "SUCCEEDED" ? (
         <p className={BODY_CLASS}>
           Máy đã được cấp phát. Ghi thông tin giao hàng trên{" "}

@@ -59,6 +59,7 @@ export type OrderDetailLine = {
   quantity: number;
   licensePlain: string | null;
   secretLabel?: string;
+  statusNote?: string;
 };
 
 export type OrderDetailViewProps = {
@@ -232,6 +233,9 @@ export function OrderDetailView({
                     </div>
                   </div>
 
+                  {line.statusNote ? (
+                    <p className={`mt-4 ${SECTION_LEAD_CLASS}`}>{line.statusNote}</p>
+                  ) : null}
                   {line.licensePlain ? (
                     <div className="mt-4 space-y-3">
                       <LicenseKeyReveal
@@ -256,7 +260,7 @@ export function OrderDetailView({
                         </Link>
                       </div>
                     </div>
-                  ) : (
+                  ) : line.statusNote ? null : (
                     <p
                       className={`mt-4 rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3 ${SECTION_LEAD_CLASS} !text-amber-900`}
                     >

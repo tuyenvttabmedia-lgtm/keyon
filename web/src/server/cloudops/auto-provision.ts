@@ -3,7 +3,12 @@ import { prisma } from "@/lib/db";
 import { CLOUDOPS_PILOT_SKUS, isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { childLogger } from "@/lib/logger";
 import { cloudOpsAutoProvisionEnabled, cloudOpsLiveProvisionEnabled } from "@/server/cloudops/gates";
-import { provisionPaidCloudOrder, reconcileOpenCloudProvisions } from "@/server/cloudops/provision";
+import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
+import {
+  provisionPaidCloudOrder,
+  queuePaidCloudProvisionIntents,
+  reconcileOpenCloudProvisions,
+} from "@/server/cloudops/provision";
 import { enqueueCloudOpsSweep } from "@/server/queue";
 
 const log = childLogger("cloudops-auto");
@@ -35,7 +40,14 @@ export async function runPaidCloudAutoProvisions() {
       },
     },
     include: {
-      order: { select: { id: true, status: true } },
+      order: {
+        select: {
+          id: true,
+          status: true,
+          paidAt: true,
+          payments: { select: { status: true } },
+        },
+      },
       orderItem: {
         include: {
           variant: { select: { sku: true } },
@@ -55,6 +67,7 @@ export async function runPaidCloudAutoProvisions() {
     if (!isCloudOpsPilotSku(item.variant.sku) || item.quantity !== 1) continue;
     if (item.cloudRenewal) continue;
     if (item.cloudService?.resources[0]) continue;
+    if (!cloudOpsPaymentVerified(job.order)) continue;
     if (!canAutoStart(item.cloudProvisionAttempt)) continue;
 
     if (!item.cloudProvisionAttempt) {
@@ -97,6 +110,7 @@ export function startCloudOpsAutoProvisionSweeper() {
   const tick = () => {
     void enqueueCloudOpsSweep().catch((err) => log.warn({ err }, "cloudops queue enqueue failed"));
     void reconcileOpenCloudProvisions()
+      .then(() => queuePaidCloudProvisionIntents())
       .then(() => runPaidCloudAutoProvisions())
       .then((result) => {
         if (!result.enabled || result.started === 0) return;

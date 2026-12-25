@@ -21,7 +21,9 @@ import {
   presentCustomerDelivery,
 } from "@/lib/cloudops-manual-delivery";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
-import { listCustomerCloudServices } from "@/server/cloudops/access";
+import { listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
+import { cloudCustomerMayRevealAccess, cloudCustomerProvisionLabel } from "@/server/cloudops/provision-view";
+import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { CloudRenewPanel } from "./renew-panel";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
@@ -56,9 +58,10 @@ export default async function AssetsPage() {
     email: session.email,
   });
 
-  const [cmsRaw, cloudServices, deliveries] = await Promise.all([
+  const [cmsRaw, cloudServices, pendingCloudOrders, deliveries] = await Promise.all([
     readJsonFile("account.json", defaultCmsAccount),
     listCustomerCloudServices({ id: session.id, email: session.email }),
+    listCustomerPendingCloudOrders({ id: session.id, email: session.email }),
     prisma.delivery.findMany({
       where: {
         orderItem: {
@@ -111,8 +114,21 @@ export default async function AssetsPage() {
         rawPayload = null;
       }
     }
-    const payloadPlain = rawPayload ? presentCustomerDelivery(rawPayload) : null;
     const cloud = cloudByItem.get(d.orderItemId);
+    const vpsSku = isCloudOpsPilotSku(d.orderItem.variant.sku);
+    const payloadPlain =
+      rawPayload &&
+      cloudCustomerMayRevealAccess({
+        pilot: vpsSku,
+        hasDelivery: true,
+        resourceReady: Boolean(cloud?.resources[0]),
+      })
+        ? presentCustomerDelivery(rawPayload)
+        : vpsSku
+          ? null
+          : rawPayload
+            ? presentCustomerDelivery(rawPayload)
+            : null;
     const vps = isCloudOpsPilotSku(d.orderItem.variant.sku) || Boolean(rawPayload && isCloudOpsManualPayload(rawPayload));
     const vpsExpiry = cloud
       ? cloud.expiresAt.toLocaleDateString("vi-VN")
@@ -157,6 +173,30 @@ export default async function AssetsPage() {
 
   return (
     <div className="space-y-4">
+      {pendingCloudOrders.length > 0 ? (
+        <section className="space-y-2">
+          <p className={SECTION_LEAD_CLASS}>Đơn VPS đang xử lý</p>
+          {pendingCloudOrders.map((item) => (
+            <p key={item.id} className={SECTION_LEAD_CLASS}>
+              <a href={`/account/orders/${item.order.id}`} className={LINK_ACCENT_CLASS}>
+                {item.order.code}
+              </a>
+              {" · "}
+              {cloudCustomerProvisionLabel({
+                orderStatus: item.order.status,
+                paid: cloudOpsPaymentVerified({
+                  status: item.order.status,
+                  paidAt: item.order.paidAt,
+                }),
+                jobStatus: item.fulfillmentJobs[0]?.status,
+                attemptStatus: item.cloudProvisionAttempt?.status,
+                hasService: Boolean(item.cloudService),
+                hasDelivery: false,
+              })}
+            </p>
+          ))}
+        </section>
+      ) : null}
       {cloudServices.length > 0 ? (
         <p className={SECTION_LEAD_CLASS}>
           Bật, tắt hoặc khởi động lại máy tại{" "}

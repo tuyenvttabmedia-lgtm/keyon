@@ -64,6 +64,7 @@ async function main() {
         email: user.email,
         userId: user.id,
         status: "FULFILLING",
+        paidAt: new Date(),
         totalVnd: 454_000,
         items: {
           create: {
@@ -82,6 +83,16 @@ async function main() {
         orderItemId: order.items[0].id,
         strategy: "MANUAL",
         status: "WAITING_HUMAN",
+      },
+    });
+    await prisma.payment.create({
+      data: {
+        orderId: order.id,
+        provider: "stub",
+        paymentReference: `pay-p5-${suffix}-${stamp}`,
+        amountVnd: 454_000,
+        status: "SUCCEEDED",
+        succeededAt: new Date(),
       },
     });
     return { order, item: order.items[0], job };

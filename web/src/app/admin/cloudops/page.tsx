@@ -23,7 +23,8 @@ import { CloudOpsSyncButton } from "./sync-button";
 import { CloudOpsProvisionButton } from "./provision-button";
 import { CloudOpsCatalogButton } from "./catalog-button";
 import { CloudOpsBackfillButton } from "./backfill-button";
-import { CloudOpsAlertAckButton, CloudOpsReconcileButton, CloudOpsRenewalActionButton } from "./cloudops-actions";
+import { CloudOpsAlertAckButton, CloudOpsProvisionReconcileButton, CloudOpsReconcileButton, CloudOpsRenewalActionButton } from "./cloudops-actions";
+import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { CloudOpsBackupFeeForm, CloudOpsCostRefreshButton, CloudOpsMappingForm } from "./pricing-forms";
 import {
   CloudOpsEmpty,
@@ -146,7 +147,11 @@ async function Orders({
       <CloudOpsFilterForm
         query={query}
         statusOptions={[
-          ["pending", "Chờ giao máy"],
+          ["pending", "Chờ cấp phát"],
+          ["running", "Đang cấp phát"],
+          ["unknown", "Cần đối soát"],
+          ["failed", "Cấp phát thất bại"],
+          ["ready", "Đã READY"],
           ["PENDING_PAYMENT", "Chờ thanh toán"],
           ["PAID", "Đã thanh toán"],
           ["FULFILLING", "Đang giao"],
@@ -203,31 +208,41 @@ async function Orders({
         ? data.rows
             .filter((row) => {
               const job = row.fulfillmentJobs[0];
-              const paid = row.order.status === "PAID" || row.order.status === "FULFILLING";
+              const paid = cloudOpsPaymentVerified({
+                status: row.order.status,
+                paidAt: row.order.paidAt,
+                payments: row.order.payments,
+              });
               const attempt = row.cloudProvisionAttempt?.status;
-              return (
-                paid &&
-                job?.status === "WAITING_HUMAN" &&
-                !row.cloudRenewal &&
-                attempt !== "SUCCEEDED"
-              );
+              return paid && job?.status === "WAITING_HUMAN" && !row.cloudRenewal && attempt !== "SUCCEEDED";
             })
-            .map((row) => (
+            .map((row) => {
+              const attempt = row.cloudProvisionAttempt?.status;
+              const needsReconcile = attempt === "UNKNOWN" || attempt === "WAITING_MACHINE" || attempt === "RUNNING";
+              const liveBlocked = !cloudOpsLiveProvisionEnabled();
+              return (
               <div key={`action-${row.id}`} className="rounded-xl border border-border bg-card px-4 py-3">
                 <p className={BODY_CLASS}>
                   {row.order.code} · {row.title}
                 </p>
                 <p className={CARD_META_CLASS}>
                   {row.cloudProvisionAttempt?.errorNote ??
-                    (row.cloudProvisionAttempt?.status === "UNKNOWN"
+                    (needsReconcile
                       ? "Cấp phát chưa xác định. Đối soát trước khi gửi lại."
-                      : "Đơn đã thanh toán và đang chờ cấp phát.")}
+                      : liveBlocked
+                        ? "Cấp phát live đang tắt."
+                        : "Đơn đã thanh toán và đang chờ cấp phát.")}
                 </p>
                 <div className="mt-2">
-                  <CloudOpsProvisionButton jobId={row.fulfillmentJobs[0].id} />
+                  {needsReconcile ? (
+                    <CloudOpsProvisionReconcileButton jobId={row.fulfillmentJobs[0].id} />
+                  ) : liveBlocked ? null : (
+                    <CloudOpsProvisionButton jobId={row.fulfillmentJobs[0].id} />
+                  )}
                 </div>
               </div>
-            ))
+              );
+            })
         : null}
       <CloudOpsPager query={query} total={data.total} />
     </section>

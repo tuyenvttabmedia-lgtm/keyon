@@ -20,6 +20,23 @@ Kiểm tra tập trung: `scripts/cloudops-batch4-exit.ts` PASS trên mock local.
 
 BLOCKED_EXTERNAL: gia hạn OVHcloud live, grace period khác 0 giờ nếu Owner chưa chốt, máy pilot thật.
 
+## Batch 05 — Provisioning & Fulfillment
+
+Đã hoàn thành trên local, baseline trước đó `4e0a9ff`.
+
+- Cấp phát chỉ chạy khi đơn đã thanh toán, có `paidAt`, và payment `SUCCEEDED` nếu đơn có payment.
+- Worker ghi intent `QUEUED` cho đơn đã thanh toán. Intent không gọi OVHcloud.
+- Một OrderItem chỉ có một lần cấp phát và một CloudService. Claim trước khi gọi provider. Checkout timeout chuyển `UNKNOWN` và không đặt lại.
+- READY chỉ khi máy `running` và IPv4 khớp. Không gắn một máy provider vào hai dịch vụ.
+- Credential chỉ hiện khi đã có bàn giao và tài nguyên đã ghi. Xem credential có audit, không ghi mật khẩu.
+- Manual và automatic dùng chung cổng thanh toán, live gate và lịch sử thao tác. `CLOUDOPS_AUTO_PROVISION` và `CLOUDOPS_LIVE_PROVISION` vẫn tắt mặc định.
+- Admin có lọc chờ cấp phát, đang cấp phát, đối soát, thất bại, READY. Đối soát không đặt máy lại.
+- Khách thấy trạng thái chờ cấp phát, đang xử lý, đang xác minh, READY hoặc thất bại. Không báo thành công trước khi xác minh.
+
+Kiểm tra tập trung: `scripts/cloudops-batch5-exit.ts` PASS trên mock local. `npx tsc --noEmit` PASS. Production chưa deploy, chưa migrate.
+
+BLOCKED_EXTERNAL: cấp phát OVHcloud live, payment method OVHcloud, máy pilot thật.
+
 Baseline: `docs/cloudops/reports/CLOUDOPS_FEATURE_BY_FEATURE_AUDIT.md`.
 
 ## Đã làm

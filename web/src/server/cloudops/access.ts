@@ -62,6 +62,29 @@ export async function getCustomerCloudService(actor: CustomerActor, id: string) 
   return service;
 }
 
+export async function listCustomerPendingCloudOrders(actor: CustomerActor) {
+  const orderWhere = await customerOrderWhere(actor);
+  return prisma.orderItem.findMany({
+    where: {
+      variant: { sku: { startsWith: "KYN-CS-VPS2-" } },
+      cloudRenewal: { is: null },
+      deliveries: { none: {} },
+      order: {
+        ...orderWhere,
+        status: { in: ["PAID", "FULFILLING", "PENDING_PAYMENT"] },
+      },
+    },
+    include: {
+      order: { select: { id: true, code: true, status: true, paidAt: true } },
+      fulfillmentJobs: { orderBy: { createdAt: "desc" }, take: 1 },
+      cloudProvisionAttempt: { select: { status: true } },
+      cloudService: { select: { id: true } },
+    },
+    orderBy: { order: { createdAt: "desc" } },
+    take: 20,
+  });
+}
+
 export async function listAdminCloudServices() {
   return prisma.cloudService.findMany({
     include: {
