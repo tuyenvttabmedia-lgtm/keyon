@@ -1,472 +1,676 @@
 import Link from "next/link";
 import { readSession } from "@/lib/auth";
 import { staffHasCapability } from "@/lib/staff-access";
-import { prisma } from "@/lib/db";
-import { listPendingCloudProvisionJobs } from "@/server/cloudops/provision";
-import { listAdminCloudServices } from "@/server/cloudops/access";
-import { cloudOpsProviderStateLabel, readCloudOpsConnection } from "@/server/cloudops/sync";
+import { AdminPageHeader } from "@/app/admin/ui/AdminPageHeader";
+import { AdminStatCard } from "@/app/admin/ui/AdminStatCard";
 import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
-import { readLatestCloudFx } from "@/server/cloudops/fx";
+import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { cloudOpsAutoProvisionEnabled, cloudOpsLiveProvisionEnabled } from "@/server/cloudops/gates";
+import {
+  cloudOpsAdminHref,
+  loadCloudOpsAlerts,
+  loadCloudOpsOperations,
+  loadCloudOpsOrders,
+  loadCloudOpsOverview,
+  loadCloudOpsPricing,
+  loadCloudOpsProvider,
+  loadCloudOpsRenewals,
+  loadCloudOpsResources,
+  loadCloudOpsServices,
+  parseCloudOpsAdminQuery,
+} from "@/server/cloudops/admin-query";
 import { CloudOpsSyncButton } from "./sync-button";
 import { CloudOpsProvisionButton } from "./provision-button";
 import { CloudOpsCatalogButton } from "./catalog-button";
 import { CloudOpsBackfillButton } from "./backfill-button";
+import { CloudOpsAlertAckButton, CloudOpsReconcileButton } from "./cloudops-actions";
 import {
-  ADMIN_PAGE_TITLE_CLASS,
+  CloudOpsEmpty,
+  CloudOpsError,
+  CloudOpsFilterForm,
+  CloudOpsPager,
+  CloudOpsSectionNav,
+  formatWhen,
+  moneyVnd,
+} from "./cloudops-chrome";
+import {
   BODY_CLASS,
   CARD_META_CLASS,
   LINK_ACCENT_CLASS,
   SECTION_LEAD_CLASS,
-  STAT_VALUE_CLASS,
   TABLE_CELL_CLASS,
 } from "@/storefront/typography";
 
 export const dynamic = "force-dynamic";
 
-const SECTIONS = [
-  ["overview", "Tổng quan"],
-  ["orders", "Đơn và giao máy"],
-  ["services", "Dịch vụ"],
-  ["resources", "Tài nguyên"],
-  ["operations", "Thao tác"],
-  ["provider", "Nhà cung cấp"],
-  ["pricing", "Catalog và giá"],
-  ["renewals", "Gia hạn"],
-  ["alerts", "Cảnh báo"],
-] as const;
-
-function money(value: number) {
-  return `${value.toLocaleString("vi-VN")} đ`;
-}
-
 export default async function AdminCloudOpsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ section?: string; q?: string }>;
+  searchParams: Promise<{ section?: string; q?: string; status?: string; type?: string; page?: string }>;
 }) {
   const session = await readSession();
-  const params = await searchParams;
-  const section = SECTIONS.some(([id]) => id === params.section) ? params.section! : "overview";
-  const query = (params.q ?? "").trim().toLowerCase();
+  const query = parseCloudOpsAdminQuery(await searchParams);
   const canOperate = session ? staffHasCapability(session.role, "fulfillment") : false;
   const canSeeCost = session?.role === "ADMIN" || session?.role === "FULFILLMENT";
 
-  const [services, pending, connection, operations, alerts, mappings, catalog, fx, renewals, audits] =
-    await Promise.all([
-      listAdminCloudServices(),
-      listPendingCloudProvisionJobs(),
-      readCloudOpsConnection(),
-      prisma.cloudOperation.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
-      prisma.cloudOpsAlert.findMany({
-        where: { status: { in: ["OPEN", "ACKNOWLEDGED"] } },
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      }),
-      prisma.cloudPlanMapping.findMany({ orderBy: { sku: "asc" } }),
-      prisma.cloudCatalogPlan.findMany({ orderBy: { duration: "asc" } }),
-      readLatestCloudFx(),
-      prisma.cloudRenewal.findMany({
-        include: { cloudService: { select: { customerEmail: true, expiresAt: true } } },
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      }),
-      prisma.auditLog.findMany({
-        where: { action: { startsWith: "cloudops." } },
-        orderBy: { createdAt: "desc" },
-        take: 40,
-      }),
-    ]);
-
-  const unknownOps = operations.filter((row) => row.status === "UNKNOWN");
-  const failedOps = operations.filter((row) => row.status === "FAILED");
-  const expiring = services.filter(
-    (row) => row.status === "ACTIVE" && row.expiresAt.getTime() - Date.now() <= 7 * 24 * 60 * 60 * 1000,
-  );
-  const expired = services.filter((row) => row.status === "EXPIRED" || row.expiresAt.getTime() < Date.now());
-
-  const filteredServices = services.filter((row) => {
-    if (!query) return true;
-    const resource = row.resources[0];
-    return [row.order.code, row.customerEmail, row.sku, resource?.providerResourceId, resource?.ipv4]
-      .filter(Boolean)
-      .some((value) => String(value).toLowerCase().includes(query));
-  });
-
-  return (
-    <div className="space-y-4">
-      <div>
-        <h1 className={ADMIN_PAGE_TITLE_CLASS}>CloudOps</h1>
-        <p className={SECTION_LEAD_CLASS}>
-          Bàn vận hành VPS. Cấp phát live và cấp phát tự động chỉ chạy khi đã được bật riêng. Mật khẩu không hiện ở đây.
-        </p>
+  try {
+    return (
+      <div className="space-y-4">
+        <AdminPageHeader
+          title="CloudOps"
+          lead="Bàn vận hành VPS. Cấp phát live và cấp phát tự động chỉ chạy khi đã được bật riêng. Mật khẩu không hiện ở đây."
+          crumbs={[{ label: "CloudOps" }]}
+        />
+        <CloudOpsSectionNav section={query.section} />
+        {query.section === "overview" ? <Overview canSeeCost={canSeeCost} /> : null}
+        {query.section === "orders" ? <Orders query={query} canOperate={canOperate} /> : null}
+        {query.section === "services" ? <Services query={query} canSeeCost={canSeeCost} /> : null}
+        {query.section === "resources" ? <Resources query={query} /> : null}
+        {query.section === "operations" ? <Operations query={query} canOperate={canOperate} /> : null}
+        {query.section === "provider" ? <Provider canOperate={canOperate} /> : null}
+        {query.section === "pricing" ? <Pricing canSeeCost={canSeeCost} /> : null}
+        {query.section === "renewals" ? <Renewals query={query} /> : null}
+        {query.section === "alerts" ? <Alerts query={query} canOperate={canOperate} /> : null}
       </div>
-
-      <nav className="flex flex-wrap gap-2">
-        {SECTIONS.map(([id, label]) => (
-          <Link
-            key={id}
-            href={`/admin/cloudops?section=${id}`}
-            className={`rounded-xl border px-3 py-2 ${CARD_META_CLASS} ${
-              section === id ? "border-navy text-navy" : "border-border"
-            }`}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-
-      {section === "overview" ? (
-        <section className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi href="/admin/cloudops?section=services" label="Máy đang ghi nhận" value={String(services.length)} />
-            <Kpi href="/admin/cloudops?section=orders" label="Đơn chờ xử lý" value={String(pending.length)} />
-            <Kpi href="/admin/cloudops?section=operations" label="Thao tác chưa xác định" value={String(unknownOps.length)} />
-            <Kpi href="/admin/cloudops?section=renewals" label="Sắp hết hạn" value={String(expiring.length)} />
-          </div>
-          <p className={BODY_CLASS}>
-            Kết nối OVHcloud: {connection.reachable ? `đọc được, ${connection.providerMachineCount} máy` : "chưa đọc được"}.
-            Cấp phát live: {cloudOpsLiveProvisionEnabled() ? "đang bật" : "đang tắt"}.
-            Cấp phát tự động: {cloudOpsAutoProvisionEnabled() ? "đang bật" : "đang tắt"}.
-          </p>
-          <WorkQueue pending={pending.length} unknown={unknownOps.length} failed={failedOps.length} expired={expired.length} />
-        </section>
-      ) : null}
-
-      {section === "orders" ? (
-        <section className="space-y-3">
-          <h2 className={SECTION_LEAD_CLASS}>Đơn chờ cấp phát hoặc giao máy</h2>
-          {pending.length === 0 ? (
-            <Empty text="Không có đơn VPS chờ xử lý." />
-          ) : (
-            pending.map((job) => (
-              <div key={job.id} className="rounded-xl border border-border bg-card px-4 py-3">
-                <p className={BODY_CLASS}>
-                  <Link href={`/admin/orders/${job.order.id}`} className={LINK_ACCENT_CLASS}>
-                    {job.order.code}
-                  </Link>
-                  {" · "}
-                  {job.order.email}
-                  {" · "}
-                  {job.order.status}
-                </p>
-                <p className={CARD_META_CLASS}>
-                  Timeline: đơn {job.order.status} → việc giao {job.status} → cấp phát{" "}
-                  {job.orderItem.cloudProvisionAttempt?.status ?? "chưa có"} → máy{" "}
-                  {job.orderItem.cloudService?.resources[0]?.providerResourceId ?? "chưa xác minh"}
-                </p>
-                {job.orderItem.cloudProvisionAttempt?.errorNote ? (
-                  <p className={CARD_META_CLASS}>{job.orderItem.cloudProvisionAttempt.errorNote}</p>
-                ) : null}
-                {canOperate ? (
-                  <div className="mt-2">
-                    <CloudOpsProvisionButton jobId={job.id} />
-                  </div>
-                ) : null}
-              </div>
-            ))
-          )}
-        </section>
-      ) : null}
-
-      {section === "services" ? (
-        <section className="space-y-3">
-          <SearchForm section="services" query={params.q ?? ""} />
-          <ServiceTable rows={filteredServices} canSeeCost={canSeeCost} />
-        </section>
-      ) : null}
-
-      {section === "resources" ? (
-        <section className="space-y-3">
-          {filteredServices.length === 0 ? (
-            <Empty text="Chưa có tài nguyên VPS." />
-          ) : (
-            <div className="overflow-x-auto rounded-xl border border-border bg-card">
-              <table className="min-w-full text-left">
-                <thead>
-                  <tr className={CARD_META_CLASS}>
-                    <th className="px-3 py-2 font-medium">Máy provider</th>
-                    <th className="px-3 py-2 font-medium">Khách</th>
-                    <th className="px-3 py-2 font-medium">IP</th>
-                    <th className="px-3 py-2 font-medium">Trạng thái provider</th>
-                    <th className="px-3 py-2 font-medium">Trạng thái tài nguyên</th>
-                    <th className="px-3 py-2 font-medium">Vòng đời dịch vụ</th>
-                    <th className="px-3 py-2 font-medium">Đồng bộ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredServices.map((row) => {
-                    const resource = row.resources[0];
-                    return (
-                      <tr key={row.id} className="border-t border-border">
-                        <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{resource?.providerResourceId ?? "—"}</td>
-                        <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.customerEmail}</td>
-                        <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{resource?.ipv4 ?? "—"}</td>
-                        <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                          {cloudOpsProviderStateLabel(resource?.providerState) ?? "Chưa đọc"}
-                        </td>
-                        <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{resource?.status ?? "—"}</td>
-                        <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                          {cloudServiceLifecycleLabel({
-                            status: row.status,
-                            expiresAt: row.expiresAt,
-                            renewalStatus: row.renewals[0]?.status,
-                          })}
-                        </td>
-                        <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                          {resource?.lastSyncedAt ? resource.lastSyncedAt.toLocaleString("vi-VN") : "—"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      {section === "operations" ? (
-        <section className="space-y-3">
-          {operations.length === 0 ? (
-            <Empty text="Chưa có thao tác CloudOps." />
-          ) : (
-            operations.map((row) => (
-              <div key={row.id} className="rounded-xl border border-border bg-card px-4 py-3">
-                <p className={BODY_CLASS}>
-                  {row.type} · {row.status} · {row.actorSource}
-                </p>
-                <p className={CARD_META_CLASS}>
-                  {row.createdAt.toLocaleString("vi-VN")}
-                  {row.providerResourceId ? ` · ${row.providerResourceId}` : ""}
-                  {row.safeErrorMessage ? ` · ${row.safeErrorMessage}` : ""}
-                  {row.status === "UNKNOWN" ? " · Cần đối soát trước khi gửi lại" : ""}
-                </p>
-              </div>
-            ))
-          )}
-        </section>
-      ) : null}
-
-      {section === "provider" ? (
-        <section className="space-y-3">
-          <p className={BODY_CLASS}>
-            {connection.configured ? "Đã cấu hình khóa OVHcloud." : "Chưa cấu hình khóa OVHcloud."}{" "}
-            {connection.reachable
-              ? `Tài khoản đọc được, ${connection.providerMachineCount} máy.`
-              : "Chưa đọc được tài khoản."}
-          </p>
-          <p className={CARD_META_CLASS}>
-            Phương thức thanh toán OVHcloud và Partner Program vẫn là điều kiện bên ngoài. Thêm phương thức thanh toán không tự bật cấp phát.
-          </p>
-          {canOperate ? (
-            <div className="flex flex-wrap gap-3">
-              <CloudOpsSyncButton />
-              <CloudOpsCatalogButton />
-              <CloudOpsBackfillButton />
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
-      {section === "pricing" ? (
-        <section className="space-y-3">
-          <p className={BODY_CLASS}>
-            Giá bán giữ nguyên. Giá vốn dùng snapshot tỷ giá
-            {fx.snapshot ? ` ${fx.snapshot.rateVnd.toLocaleString("vi-VN")} (${fx.snapshot.source})` : " chưa có"}.
-            {fx.stale ? " Tỷ giá đã cũ." : ""} Phí Backup Standard chưa xác minh nên margin chưa đầy đủ.
-          </p>
-          {!canSeeCost ? <p className={CARD_META_CLASS}>Giá vốn chỉ hiện với vai trò vận hành.</p> : null}
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="min-w-full text-left">
-              <thead>
-                <tr className={CARD_META_CLASS}>
-                  <th className="px-3 py-2 font-medium">SKU</th>
-                  <th className="px-3 py-2 font-medium">Plan</th>
-                  <th className="px-3 py-2 font-medium">Region</th>
-                  <th className="px-3 py-2 font-medium">Kỳ hạn</th>
-                  <th className="px-3 py-2 font-medium">Catalog provider</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mappings.map((row) => {
-                  const duration = row.durationMonths === 12 ? "P1Y" : row.durationMonths === 6 ? "P6M" : "P1M";
-                  const plan = catalog.find((item) => item.planCode === row.planCode && item.duration === duration);
-                  return (
-                    <tr key={row.id} className="border-t border-border">
-                      <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.sku}</td>
-                      <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.planCode}</td>
-                      <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.datacenter}</td>
-                      <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.durationMonths} tháng</td>
-                      <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                        {plan?.priceText ?? "Chưa đồng bộ catalog"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-
-      {section === "renewals" ? (
-        <section className="space-y-3">
-          {renewals.length === 0 && expiring.length === 0 ? (
-            <Empty text="Chưa có lần gia hạn hoặc máy sắp hết hạn." />
-          ) : (
-            <>
-              {expiring.map((row) => (
-                <p key={row.id} className={BODY_CLASS}>
-                  {row.customerEmail} hết hạn {row.expiresAt.toLocaleDateString("vi-VN")}. Việc tiếp theo: khách gia hạn trên KEYON.
-                </p>
-              ))}
-              {renewals.map((row) => (
-                <p key={row.id} className={BODY_CLASS}>
-                  {row.cloudService.customerEmail} · {row.status} · hạn trước{" "}
-                  {row.previousExpiresAt.toLocaleDateString("vi-VN")}
-                </p>
-              ))}
-            </>
-          )}
-        </section>
-      ) : null}
-
-      {section === "alerts" ? (
-        <section className="space-y-3">
-          {alerts.length === 0 ? <Empty text="Không có cảnh báo CloudOps đang mở." /> : null}
-          {alerts.map((row) => (
-            <div key={row.id} className="rounded-xl border border-border bg-card px-4 py-3">
-              <p className={BODY_CLASS}>
-                {row.level} · {row.code} · {row.status}
-              </p>
-              <p className={CARD_META_CLASS}>
-                {row.message} · {row.correlationId}
-              </p>
-            </div>
-          ))}
-          <h2 className={SECTION_LEAD_CLASS}>Nhật ký CloudOps</h2>
-          {audits.length === 0 ? <Empty text="Chưa có nhật ký CloudOps." /> : null}
-          {audits.map((row) => (
-            <p key={row.id} className={CARD_META_CLASS}>
-              {row.createdAt.toLocaleString("vi-VN")} · {row.action} · {row.entityType}
-            </p>
-          ))}
-        </section>
-      ) : null}
-    </div>
-  );
+    );
+  } catch {
+    return (
+      <div className="space-y-4">
+        <AdminPageHeader title="CloudOps" crumbs={[{ label: "CloudOps" }]} />
+        <CloudOpsError text="Chưa đọc được dữ liệu CloudOps. Thử tải lại trang." />
+      </div>
+    );
+  }
 }
 
-function Kpi({ href, label, value }: { href: string; label: string; value: string }) {
+async function Overview({ canSeeCost }: { canSeeCost: boolean }) {
+  const data = await loadCloudOpsOverview();
   return (
-    <Link href={href} className="rounded-xl border border-border bg-card px-4 py-3">
-      <p className={CARD_META_CLASS}>{label}</p>
-      <p className={STAT_VALUE_CLASS}>{value}</p>
-    </Link>
+    <section className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <AdminStatCard label="Tổng dịch vụ" value={data.serviceCount} href={cloudOpsAdminHref("services")} />
+        <AdminStatCard label="Đơn chờ xử lý" value={data.pendingJobs} href={cloudOpsAdminHref("orders", { status: "pending" })} warn={data.pendingJobs > 0} />
+        <AdminStatCard label="Máy đang chạy" value={data.runningMachines} href={cloudOpsAdminHref("resources")} />
+        <AdminStatCard label="Máy gặp lỗi" value={data.failedMachines} href={cloudOpsAdminHref("resources")} warn={data.failedMachines > 0} />
+        <AdminStatCard label="Thao tác đang chạy" value={data.runningOps} href={cloudOpsAdminHref("operations", { status: "RUNNING" })} />
+        <AdminStatCard label="Thao tác chưa xác định" value={data.unknownOps} href={cloudOpsAdminHref("operations", { status: "UNKNOWN" })} warn={data.unknownOps > 0} />
+        <AdminStatCard label="Sắp hết hạn" value={data.expiring} href={cloudOpsAdminHref("renewals")} warn={data.expiring > 0} />
+        <AdminStatCard
+          label="Doanh thu đã ghi"
+          value={data.hasMoney ? moneyVnd(data.saleVnd) : "Chưa có"}
+          href={cloudOpsAdminHref("services")}
+          hint={data.hasMoney ? "Tổng giá bán của dịch vụ đã tạo" : "Chưa có dịch vụ để tính"}
+        />
+      </div>
+      {canSeeCost ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <AdminStatCard
+            label="Giá vốn đã ghi"
+            value={data.hasMoney ? moneyVnd(data.costVnd) : "Chưa có"}
+            href={cloudOpsAdminHref("pricing")}
+          />
+          <AdminStatCard
+            label="Lợi nhuận tạm tính"
+            value={data.hasMoney ? moneyVnd(data.profitVnd) : "Chưa có"}
+            href={cloudOpsAdminHref("pricing")}
+            hint="Chưa gồm phí Backup Standard"
+          />
+        </div>
+      ) : (
+        <p className={CARD_META_CLASS}>Giá vốn và lợi nhuận chỉ hiện với vai trò vận hành.</p>
+      )}
+      <p className={BODY_CLASS}>
+        Cấp phát live: {cloudOpsLiveProvisionEnabled() ? "đang bật" : "đang tắt"}. Cấp phát tự động:{" "}
+        {cloudOpsAutoProvisionEnabled() ? "đang bật" : "đang tắt"}. Thời gian gia hạn thêm sau hạn: {data.graceHours} giờ.
+      </p>
+      <p className={CARD_META_CLASS}>
+        Đồng bộ gần nhất: {formatWhen(data.account?.lastSyncAt)}.
+        {data.syncStale ? " Đồng bộ đang cũ hoặc lần đọc gần nhất không thành công." : ""}
+        {data.fx.stale ? " Tỷ giá dùng cho giá vốn đã cũ." : ""}
+      </p>
+    </section>
   );
 }
 
-function Empty({ text }: { text: string }) {
-  return <p className={`rounded-xl border border-border bg-card px-4 py-6 ${BODY_CLASS}`}>{text}</p>;
-}
-
-function SearchForm({ section, query }: { section: string; query: string }) {
-  return (
-    <form className="flex flex-wrap gap-2" action="/admin/cloudops">
-      <input type="hidden" name="section" value={section} />
-      <input
-        name="q"
-        defaultValue={query}
-        placeholder="Tìm đơn, khách, máy hoặc IP"
-        className={`rounded-xl border border-border px-3 py-2 ${BODY_CLASS}`}
-      />
-      <button type="submit" className={`rounded-xl border border-border px-3 py-2 ${BODY_CLASS}`}>
-        Tìm
-      </button>
-    </form>
-  );
-}
-
-function WorkQueue({
-  pending,
-  unknown,
-  failed,
-  expired,
+async function Orders({
+  query,
+  canOperate,
 }: {
-  pending: number;
-  unknown: number;
-  failed: number;
-  expired: number;
+  query: ReturnType<typeof parseCloudOpsAdminQuery>;
+  canOperate: boolean;
 }) {
+  const data = await loadCloudOpsOrders(query);
   return (
-    <div className="space-y-2">
-      <h2 className={SECTION_LEAD_CLASS}>Việc cần làm</h2>
-      <p className={BODY_CLASS}>
-        <Link href="/admin/cloudops?section=orders" className={LINK_ACCENT_CLASS}>
-          {pending} đơn chờ xử lý
-        </Link>
-      </p>
-      <p className={BODY_CLASS}>
-        <Link href="/admin/cloudops?section=operations" className={LINK_ACCENT_CLASS}>
-          {unknown} thao tác chưa xác định, {failed} thao tác lỗi
-        </Link>
-      </p>
-      <p className={BODY_CLASS}>
-        <Link href="/admin/cloudops?section=renewals" className={LINK_ACCENT_CLASS}>
-          {expired} máy hết hạn
-        </Link>
-      </p>
-    </div>
+    <section className="space-y-3">
+      <CloudOpsFilterForm
+        query={query}
+        statusOptions={[
+          ["pending", "Chờ giao máy"],
+          ["PENDING_PAYMENT", "Chờ thanh toán"],
+          ["PAID", "Đã thanh toán"],
+          ["FULFILLING", "Đang giao"],
+          ["COMPLETED", "Hoàn tất"],
+        ]}
+      />
+      {data.rows.length === 0 ? (
+        <CloudOpsEmpty text="Không có đơn CloudOps khớp bộ lọc." />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="min-w-full text-left">
+            <thead>
+              <tr className={CARD_META_CLASS}>
+                <th className="px-3 py-2 font-medium">Đơn</th>
+                <th className="px-3 py-2 font-medium">Khách</th>
+                <th className="px-3 py-2 font-medium">SKU</th>
+                <th className="px-3 py-2 font-medium">Thanh toán</th>
+                <th className="px-3 py-2 font-medium">Giao máy</th>
+                <th className="px-3 py-2 font-medium">Cấp phát</th>
+                <th className="px-3 py-2 font-medium">Máy</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((row) => {
+                const job = row.fulfillmentJobs[0];
+                return (
+                  <tr key={row.id} className="border-t border-border">
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      <Link href={`/admin/cloudops/orders/${row.id}`} className={LINK_ACCENT_CLASS}>
+                        {row.order.code}
+                      </Link>
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.order.email}</td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.variant.sku}</td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {row.order.status}
+                      {row.order.payments[0] ? ` · ${row.order.payments[0].status}` : ""}
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{job?.status ?? "—"}</td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {row.cloudRenewal ? `Gia hạn ${row.cloudRenewal.status}` : (row.cloudProvisionAttempt?.status ?? "Chưa có")}
+                    </td>
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {row.cloudService?.resources[0]?.providerResourceId ?? "Chưa có"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canOperate
+        ? data.rows
+            .filter((row) => {
+              const job = row.fulfillmentJobs[0];
+              const paid = row.order.status === "PAID" || row.order.status === "FULFILLING";
+              const attempt = row.cloudProvisionAttempt?.status;
+              return (
+                paid &&
+                job?.status === "WAITING_HUMAN" &&
+                !row.cloudRenewal &&
+                attempt !== "SUCCEEDED"
+              );
+            })
+            .map((row) => (
+              <div key={`action-${row.id}`} className="rounded-xl border border-border bg-card px-4 py-3">
+                <p className={BODY_CLASS}>
+                  {row.order.code} · {row.title}
+                </p>
+                <p className={CARD_META_CLASS}>
+                  {row.cloudProvisionAttempt?.errorNote ??
+                    (row.cloudProvisionAttempt?.status === "UNKNOWN"
+                      ? "Cấp phát chưa xác định. Đối soát trước khi gửi lại."
+                      : "Đơn đã thanh toán và đang chờ cấp phát.")}
+                </p>
+                <div className="mt-2">
+                  <CloudOpsProvisionButton jobId={row.fulfillmentJobs[0].id} />
+                </div>
+              </div>
+            ))
+        : null}
+      <CloudOpsPager query={query} total={data.total} />
+    </section>
   );
 }
 
-function ServiceTable({
-  rows,
+async function Services({
+  query,
   canSeeCost,
 }: {
-  rows: Awaited<ReturnType<typeof listAdminCloudServices>>;
+  query: ReturnType<typeof parseCloudOpsAdminQuery>;
   canSeeCost: boolean;
 }) {
-  if (rows.length === 0) return <Empty text="Chưa có máy VPS đã giao." />;
+  const data = await loadCloudOpsServices(query);
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="min-w-full text-left">
-        <thead>
-          <tr className={CARD_META_CLASS}>
-            <th className="px-3 py-2 font-medium">Đơn</th>
-            <th className="px-3 py-2 font-medium">Khách</th>
-            <th className="px-3 py-2 font-medium">SKU</th>
-            <th className="px-3 py-2 font-medium">Vòng đời</th>
-            <th className="px-3 py-2 font-medium">Hạn dùng</th>
-            <th className="px-3 py-2 font-medium">Giá bán</th>
-            {canSeeCost ? <th className="px-3 py-2 font-medium">Giá vốn</th> : null}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id} className="border-t border-border">
-              <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                <Link href={`/admin/orders/${row.order.id}`} className={LINK_ACCENT_CLASS}>
-                  {row.order.code}
-                </Link>
-              </td>
-              <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.customerEmail}</td>
-              <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.sku}</td>
-              <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
-                {cloudServiceLifecycleLabel({
-                  status: row.status,
-                  expiresAt: row.expiresAt,
-                  renewalStatus: row.renewals[0]?.status,
-                })}
-              </td>
-              <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.expiresAt.toLocaleDateString("vi-VN")}</td>
-              <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{money(row.salePriceVnd)}</td>
-              {canSeeCost ? <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{money(row.costVnd)}</td> : null}
+    <section className="space-y-3">
+      <CloudOpsFilterForm
+        query={query}
+        statusOptions={[
+          ["ACTIVE", "Đang dùng"],
+          ["EXPIRED", "Hết hạn"],
+          ["CANCELLED", "Đã hủy"],
+          ["expiring", "Sắp hết hạn"],
+        ]}
+      />
+      {data.rows.length === 0 ? (
+        <CloudOpsEmpty text="Chưa có dịch vụ VPS khớp bộ lọc." />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="min-w-full text-left">
+            <thead>
+              <tr className={CARD_META_CLASS}>
+                <th className="px-3 py-2 font-medium">Dịch vụ</th>
+                <th className="px-3 py-2 font-medium">Khách</th>
+                <th className="px-3 py-2 font-medium">SKU</th>
+                <th className="px-3 py-2 font-medium">Vòng đời</th>
+                <th className="px-3 py-2 font-medium">Bắt đầu</th>
+                <th className="px-3 py-2 font-medium">Hết hạn</th>
+                <th className="px-3 py-2 font-medium">Máy</th>
+                <th className="px-3 py-2 font-medium">Giá bán</th>
+                {canSeeCost ? <th className="px-3 py-2 font-medium">Giá vốn</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((row) => (
+                <tr key={row.id} className="border-t border-border">
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                    <Link href={`/admin/cloudops/services/${row.id}`} className={LINK_ACCENT_CLASS}>
+                      {row.order.code}
+                    </Link>
+                  </td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.customerEmail}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.sku}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                    {cloudServiceLifecycleLabel({
+                      status: row.status,
+                      expiresAt: row.expiresAt,
+                      renewalStatus: row.renewals[0]?.status,
+                    })}
+                  </td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.startsAt.toLocaleDateString("vi-VN")}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.expiresAt.toLocaleDateString("vi-VN")}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.resources[0]?.providerResourceId ?? "—"}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{moneyVnd(row.salePriceVnd)}</td>
+                  {canSeeCost ? <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{moneyVnd(row.costVnd)}</td> : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <CloudOpsPager query={query} total={data.total} />
+    </section>
+  );
+}
+
+async function Resources({ query }: { query: ReturnType<typeof parseCloudOpsAdminQuery> }) {
+  const data = await loadCloudOpsResources(query);
+  return (
+    <section className="space-y-3">
+      <CloudOpsFilterForm
+        query={query}
+        statusOptions={[
+          ["RECORDED", "Đã ghi"],
+          ["SYNCED", "Đã đồng bộ"],
+          ["MISSING", "Không thấy trên nhà cung cấp"],
+          ["UNKNOWN", "Chưa xác định"],
+        ]}
+      />
+      {data.rows.length === 0 ? (
+        <CloudOpsEmpty text="Chưa có tài nguyên VPS khớp bộ lọc." />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="min-w-full text-left">
+            <thead>
+              <tr className={CARD_META_CLASS}>
+                <th className="px-3 py-2 font-medium">Máy</th>
+                <th className="px-3 py-2 font-medium">Hostname</th>
+                <th className="px-3 py-2 font-medium">IP</th>
+                <th className="px-3 py-2 font-medium">Region</th>
+                <th className="px-3 py-2 font-medium">Hệ điều hành</th>
+                <th className="px-3 py-2 font-medium">Trạng thái máy</th>
+                <th className="px-3 py-2 font-medium">Đồng bộ</th>
+                <th className="px-3 py-2 font-medium">Dịch vụ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((row) => (
+                <tr key={row.id} className="border-t border-border">
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                    <Link href={`/admin/cloudops/resources/${row.id}`} className={LINK_ACCENT_CLASS}>
+                      {row.providerResourceId}
+                    </Link>
+                  </td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.hostname ?? "—"}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.ipv4}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.region}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.osImage}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                    {cloudOpsProviderStateLabel(row.providerState) ?? row.status}
+                  </td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{formatWhen(row.lastSyncedAt)}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                    <Link href={`/admin/cloudops/services/${row.cloudService.id}`} className={LINK_ACCENT_CLASS}>
+                      {row.cloudService.customerEmail}
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <CloudOpsPager query={query} total={data.total} />
+    </section>
+  );
+}
+
+async function Operations({
+  query,
+  canOperate,
+}: {
+  query: ReturnType<typeof parseCloudOpsAdminQuery>;
+  canOperate: boolean;
+}) {
+  const data = await loadCloudOpsOperations(query);
+  return (
+    <section className="space-y-3">
+      <CloudOpsFilterForm
+        query={query}
+        statusOptions={[
+          ["PENDING", "Chờ"],
+          ["RUNNING", "Đang chạy"],
+          ["SUCCEEDED", "Thành công"],
+          ["FAILED", "Lỗi"],
+          ["UNKNOWN", "Chưa xác định"],
+        ]}
+        typeOptions={[
+          ["PROVISION", "Cấp phát"],
+          ["START", "Bật"],
+          ["STOP", "Tắt"],
+          ["REBOOT", "Khởi động lại"],
+          ["CONSOLE", "Console"],
+          ["SNAPSHOT_CREATE", "Tạo ảnh chụp"],
+          ["SNAPSHOT_REVERT", "Khôi phục ảnh chụp"],
+          ["BACKUP_RESTORE", "Khôi phục sao lưu"],
+          ["RENEW", "Gia hạn"],
+          ["EXPIRE_STOP", "Dừng khi hết hạn"],
+          ["SYNC", "Đồng bộ"],
+        ]}
+      />
+      {data.rows.length === 0 ? (
+        <CloudOpsEmpty text="Chưa có thao tác CloudOps khớp bộ lọc." />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="min-w-full text-left">
+            <thead>
+              <tr className={CARD_META_CLASS}>
+                <th className="px-3 py-2 font-medium">Thao tác</th>
+                <th className="px-3 py-2 font-medium">Trạng thái</th>
+                <th className="px-3 py-2 font-medium">Người thực hiện</th>
+                <th className="px-3 py-2 font-medium">Máy</th>
+                <th className="px-3 py-2 font-medium">Bắt đầu</th>
+                <th className="px-3 py-2 font-medium">Kết thúc</th>
+                <th className="px-3 py-2 font-medium">Kết quả</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((row) => (
+                <tr key={row.id} className="border-t border-border">
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                    <Link href={`/admin/cloudops/operations/${row.id}`} className={LINK_ACCENT_CLASS}>
+                      {row.type}
+                    </Link>
+                  </td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.status}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.actor?.email ?? row.actorSource}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.providerResourceId ?? "—"}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{formatWhen(row.startedAt ?? row.createdAt)}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{formatWhen(row.finishedAt)}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                    {row.safeErrorMessage ?? row.reconciliationNote ?? "—"}
+                    {canOperate && row.status === "UNKNOWN" ? (
+                      <div className="mt-2">
+                        <CloudOpsReconcileButton operationId={row.id} />
+                      </div>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <CloudOpsPager query={query} total={data.total} />
+    </section>
+  );
+}
+
+async function Provider({ canOperate }: { canOperate: boolean }) {
+  const data = await loadCloudOpsProvider();
+  return (
+    <section className="space-y-3">
+      <p className={SECTION_LEAD_CLASS}>
+        Khóa nhà cung cấp được lưu mã hóa. Màn hình này không hiện secret. Thêm phương thức thanh toán không tự bật cấp phát.
+      </p>
+      {data.accounts.length === 0 ? <CloudOpsEmpty text="Chưa có tài khoản nhà cung cấp." /> : null}
+      {data.accounts.map((account) => (
+        <div key={account.id} className="rounded-xl border border-border bg-card px-4 py-3">
+          <p className={BODY_CLASS}>
+            {account.label} · {account.provider} · {account.subsidiary}
+          </p>
+          <p className={CARD_META_CLASS}>Điểm API: {account.apiEndpoint}</p>
+          <p className={CARD_META_CLASS}>
+            Khóa: {account.credential ? `đã lưu, cập nhật ${formatWhen(account.credential.updatedAt)}` : "chưa lưu"}
+          </p>
+          <p className={CARD_META_CLASS}>
+            Đồng bộ máy: {formatWhen(account.lastSyncAt)} · {account.lastSyncOk === false ? "lỗi" : account.lastSyncOk ? "ổn" : "chưa đọc"}
+            {account.lastSyncNote ? ` · ${account.lastSyncNote}` : ""}
+          </p>
+          <p className={CARD_META_CLASS}>
+            Đồng bộ catalog: {formatWhen(account.lastCatalogSyncAt)}
+            {account.lastCatalogSyncNote ? ` · ${account.lastCatalogSyncNote}` : ""}
+          </p>
+        </div>
+      ))}
+      {canOperate ? (
+        <div className="flex flex-wrap gap-3">
+          <CloudOpsSyncButton />
+          <CloudOpsCatalogButton />
+          <CloudOpsBackfillButton />
+        </div>
+      ) : null}
+      <h2 className={SECTION_LEAD_CLASS}>Lịch sử đồng bộ</h2>
+      {data.syncOps.length === 0 ? <CloudOpsEmpty text="Chưa có lần đồng bộ được ghi lại." /> : null}
+      {data.syncOps.map((row) => (
+        <p key={row.id} className={CARD_META_CLASS}>
+          <Link href={`/admin/cloudops/operations/${row.id}`} className={LINK_ACCENT_CLASS}>
+            {row.type}
+          </Link>
+          {" · "}
+          {row.status} · {formatWhen(row.createdAt)}
+          {row.safeErrorMessage ? ` · ${row.safeErrorMessage}` : ""}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+async function Pricing({ canSeeCost }: { canSeeCost: boolean }) {
+  const data = await loadCloudOpsPricing();
+  return (
+    <section className="space-y-3">
+      <p className={BODY_CLASS}>
+        Giá bán KEYON giữ nguyên. Tỷ giá giá vốn:{" "}
+        {data.fx.snapshot
+          ? `${data.fx.snapshot.rateVnd.toLocaleString("vi-VN")} · ${data.fx.snapshot.source} · ${formatWhen(data.fx.snapshot.capturedAt)}`
+          : "chưa có snapshot"}
+        . {data.fx.stale ? "Tỷ giá đã cũ." : ""} Phí Backup Standard chưa xác minh nên margin chưa đầy đủ.
+      </p>
+      {!canSeeCost ? <p className={CARD_META_CLASS}>Chi phí nhà cung cấp chỉ hiện với vai trò vận hành.</p> : null}
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="min-w-full text-left">
+          <thead>
+            <tr className={CARD_META_CLASS}>
+              <th className="px-3 py-2 font-medium">SKU</th>
+              <th className="px-3 py-2 font-medium">Plan</th>
+              <th className="px-3 py-2 font-medium">Region</th>
+              <th className="px-3 py-2 font-medium">Kỳ hạn</th>
+              <th className="px-3 py-2 font-medium">Giá bán</th>
+              <th className="px-3 py-2 font-medium">Catalog provider</th>
+              {canSeeCost ? <th className="px-3 py-2 font-medium">Giá vốn đã ghi</th> : null}
+              {canSeeCost ? <th className="px-3 py-2 font-medium">Margin tạm tính</th> : null}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {data.mappings.map((row) => {
+              const duration = row.durationMonths === 12 ? "P1Y" : row.durationMonths === 6 ? "P6M" : "P1M";
+              const plan = data.catalog.find((item) => item.planCode === row.planCode && item.duration === duration);
+              const variant = data.variants.find((item) => item.sku === row.sku);
+              const margin =
+                variant && variant.costVnd > 0 ? variant.priceVnd - variant.costVnd : null;
+              return (
+                <tr key={row.id} className="border-t border-border">
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.sku}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.planCode}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.datacenter}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{row.durationMonths} tháng</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{variant ? moneyVnd(variant.priceVnd) : "—"}</td>
+                  <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{plan?.priceText ?? "Chưa đồng bộ catalog"}</td>
+                  {canSeeCost ? (
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>{variant ? moneyVnd(variant.costVnd) : "—"}</td>
+                  ) : null}
+                  {canSeeCost ? (
+                    <td className={`px-3 py-2 ${TABLE_CELL_CLASS}`}>
+                      {margin == null ? "Chưa đủ chi phí" : `${moneyVnd(margin)} · chưa gồm backup`}
+                    </td>
+                  ) : null}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <h2 className={SECTION_LEAD_CLASS}>Lịch sử giá vốn</h2>
+      {data.snapshots.length === 0 ? <CloudOpsEmpty text="Chưa có snapshot giá vốn." /> : null}
+      {data.snapshots.map((row) => (
+        <p key={row.id} className={CARD_META_CLASS}>
+          {formatWhen(row.createdAt)} · {row.sku} · bán {moneyVnd(row.salePriceVnd)}
+          {canSeeCost && row.estimatedCostVnd != null ? ` · vốn ${moneyVnd(row.estimatedCostVnd)}` : ""}
+          {` · backup ${row.backupFeeStatus}`}
+          {row.marginComplete ? "" : " · margin chưa đầy đủ"}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+async function Renewals({ query }: { query: ReturnType<typeof parseCloudOpsAdminQuery> }) {
+  const data = await loadCloudOpsRenewals(query);
+  return (
+    <section className="space-y-3">
+      <p className={BODY_CLASS}>
+        Thời gian gia hạn thêm sau hạn đang là {data.graceHours} giờ. Máy không bị xóa khi hết hạn. Gia hạn nhà cung cấp chỉ chạy sau khi thanh toán hợp lệ.
+      </p>
+      <CloudOpsFilterForm
+        query={query}
+        statusOptions={[
+          ["PENDING_PAYMENT", "Chờ thanh toán"],
+          ["PAID", "Đã thanh toán"],
+          ["RENEWING", "Đang gia hạn"],
+          ["SUCCEEDED", "Đã gia hạn"],
+          ["FAILED", "Lỗi"],
+          ["UNKNOWN", "Chưa xác định"],
+        ]}
+      />
+      <h2 className={SECTION_LEAD_CLASS}>Sắp hết hạn hoặc đã tới hạn</h2>
+      {data.expiring.length === 0 ? <CloudOpsEmpty text="Không có dịch vụ sắp hết hạn." /> : null}
+      {data.expiring.map((row) => (
+        <p key={row.id} className={BODY_CLASS}>
+          <Link href={`/admin/cloudops/services/${row.id}`} className={LINK_ACCENT_CLASS}>
+            {row.order.code}
+          </Link>
+          {" · "}
+          {row.customerEmail} · hạn {row.expiresAt.toLocaleDateString("vi-VN")}
+          {row.renewals[0] ? ` · gia hạn ${row.renewals[0].status}` : " · chưa có đơn gia hạn"}
+        </p>
+      ))}
+      <h2 className={SECTION_LEAD_CLASS}>Lần gia hạn</h2>
+      {data.rows.length === 0 ? <CloudOpsEmpty text="Chưa có lần gia hạn khớp bộ lọc." /> : null}
+      {data.rows.map((row) => (
+        <div key={row.id} className="rounded-xl border border-border bg-card px-4 py-3">
+          <p className={BODY_CLASS}>
+            <Link href={`/admin/cloudops/services/${row.cloudService.id}`} className={LINK_ACCENT_CLASS}>
+              {row.orderItem.order.code}
+            </Link>
+            {" · "}
+            {row.cloudService.customerEmail} · {row.status}
+          </p>
+          <p className={CARD_META_CLASS}>
+            Thanh toán đơn: {row.orderItem.order.status}
+            {row.orderItem.order.payments[0] ? ` · ${row.orderItem.order.payments[0].status}` : ""}
+            {" · "}hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
+            {row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""}
+            {row.status === "PAID" || row.status === "SUCCEEDED"
+              ? " · có thể khôi phục dịch vụ sau khi hạn nhà cung cấp được xác nhận"
+              : ""}
+            {row.errorNote ? ` · ${row.errorNote}` : ""}
+          </p>
+        </div>
+      ))}
+      <CloudOpsPager query={query} total={data.total} />
+    </section>
+  );
+}
+
+async function Alerts({
+  query,
+  canOperate,
+}: {
+  query: ReturnType<typeof parseCloudOpsAdminQuery>;
+  canOperate: boolean;
+}) {
+  const data = await loadCloudOpsAlerts(query);
+  return (
+    <section className="space-y-3">
+      <CloudOpsFilterForm
+        query={query}
+        statusOptions={[
+          ["", "Đang mở"],
+          ["RESOLVED", "Đã đóng"],
+        ]}
+      />
+      {data.alerts.length === 0 ? <CloudOpsEmpty text="Không có cảnh báo CloudOps khớp bộ lọc." /> : null}
+      {data.alerts.map((row) => (
+        <div key={row.id} className="rounded-xl border border-border bg-card px-4 py-3">
+          <p className={BODY_CLASS}>
+            {row.level} · {row.code} · {row.status}
+          </p>
+          <p className={CARD_META_CLASS}>
+            {row.message} · {formatWhen(row.createdAt)}
+            {row.operationId ? (
+              <>
+                {" · "}
+                <Link href={`/admin/cloudops/operations/${row.operationId}`} className={LINK_ACCENT_CLASS}>
+                  Xem thao tác
+                </Link>
+              </>
+            ) : null}
+          </p>
+          {canOperate && row.status === "OPEN" ? (
+            <div className="mt-2">
+              <CloudOpsAlertAckButton alertId={row.id} />
+            </div>
+          ) : null}
+        </div>
+      ))}
+      <h2 className={SECTION_LEAD_CLASS}>Nhật ký CloudOps</h2>
+      {data.audits.length === 0 ? <CloudOpsEmpty text="Chưa có nhật ký CloudOps." /> : null}
+      {data.audits.map((row) => (
+        <p key={row.id} className={CARD_META_CLASS}>
+          {formatWhen(row.createdAt)} · {row.action} · {row.actor?.email ?? "hệ thống"} · {row.entityType}
+        </p>
+      ))}
+    </section>
   );
 }
