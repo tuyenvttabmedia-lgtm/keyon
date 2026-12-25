@@ -102,6 +102,10 @@ export type CheckoutSuccessViewProps = {
   secretLabel?: string;
   fulfillment: CheckoutSuccessFulfillment;
   recommended: ShopProduct[];
+  cloud?: {
+    statusLabel: string;
+    ready: boolean;
+  } | null;
 };
 
 export function CheckoutSuccessView({
@@ -118,11 +122,24 @@ export function CheckoutSuccessView({
   secretLabel,
   fulfillment,
   recommended,
+  cloud = null,
 }: CheckoutSuccessViewProps) {
   const money = checkoutMoney(item, order.totalVnd);
-  const lead = successLead(order.code, fulfillment.phase, paid);
-  const status = successStatus(fulfillment.phase, paid);
-  const licenseReady = paid && fulfillment.phase === "ready";
+  const lead = cloud
+    ? paid
+      ? `Đơn hàng #${order.code} đã ghi nhận thanh toán. ${cloud.statusLabel}.`
+      : `Đơn hàng #${order.code} đang chờ thanh toán.`
+    : successLead(order.code, fulfillment.phase, paid);
+  const status = cloud
+    ? {
+        badge: paid ? cloud.statusLabel : "Chờ thanh toán",
+        detail: paid
+          ? "Thanh toán thành công chưa có nghĩa là máy đã sẵn sàng. KEYON cập nhật trạng thái cấp phát trên đơn hàng."
+          : "Hoàn tất thanh toán để KEYON bắt đầu cấp phát máy.",
+        tone: cloud.ready ? ("ready" as const) : paid ? ("wait" as const) : ("hold" as const),
+      }
+    : successStatus(fulfillment.phase, paid);
+  const licenseReady = cloud ? paid && cloud.ready : paid && fulfillment.phase === "ready";
   const licenseTitle = item ? licenseTitleParts(item) : null;
   const discountPct =
     money.listTotal && money.discount > 0
@@ -179,7 +196,7 @@ export function CheckoutSuccessView({
               <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                 {licenseReady ? (
                   <a href={fulfillment.licenseHref} className={BTN_PRIMARY}>
-                    Xem license & kích hoạt →
+                    {cloud ? "Xem thông tin truy cập →" : "Xem license & kích hoạt →"}
                   </a>
                 ) : (
                   <Link href={orderDetailHref} className={BTN_PRIMARY}>
@@ -207,7 +224,7 @@ export function CheckoutSuccessView({
 
             {/* License */}
             <section id="license-cua-ban" className={CARD}>
-              <h2 className={SUBSECTION_TITLE_CLASS}>License của bạn</h2>
+              <h2 className={SUBSECTION_TITLE_CLASS}>{cloud ? "Máy VPS" : "License của bạn"}</h2>
               {item && licenseTitle ? (
                 <div className="mt-4 flex gap-3">
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-surface">
@@ -246,7 +263,7 @@ export function CheckoutSuccessView({
                   {status.tone === "ready" ? "✓ " : ""}
                   {status.badge}
                 </p>
-                <p className="mt-1 text-sm leading-relaxed">{status.detail}</p>
+                <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>{status.detail}</p>
                 {!licenseReady ? (
                   <Link href={orderDetailHref} className={`mt-3 inline-flex ${LINK_ACCENT_CLASS}`}>
                     Theo dõi đơn hàng →
@@ -269,7 +286,7 @@ export function CheckoutSuccessView({
                   />
                 ) : licenseAccess === "login" && licenseReady ? (
                   <p className={`rounded-xl border border-border bg-surface px-3.5 py-3 ${BODY_MUTED_CLASS}`}>
-                    Đăng nhập bằng email trên đơn để xem license.{" "}
+                    {cloud ? "Đăng nhập bằng email trên đơn để xem thông tin truy cập." : "Đăng nhập bằng email trên đơn để xem license."}{" "}
                     <a href={fulfillment.licenseHref} className={LINK_ACCENT_CLASS}>
                       Đăng nhập
                     </a>
@@ -415,12 +432,14 @@ export function CheckoutSuccessView({
               </section>
             ) : (
               <section className={CARD}>
-                <p className={CARD_TITLE_CLASS}>License của tôi</p>
+                <p className={CARD_TITLE_CLASS}>{cloud ? "Dịch vụ cloud của tôi" : "License của tôi"}</p>
                 <p className={`mt-1 ${CARD_META_CLASS}`}>
-                  Xem lại, gửi lại và quản lý giấy phép đã nhận.
+                  {cloud
+                    ? "Theo dõi trạng thái máy và thông tin truy cập sau khi máy sẵn sàng."
+                    : "Xem lại, gửi lại và quản lý giấy phép đã nhận."}
                 </p>
                 <Link href="/account/assets" className={`mt-4 ${BTN_PRIMARY} w-full`}>
-                  Quản lý license →
+                  {cloud ? "Mở tài khoản →" : "Quản lý license →"}
                 </Link>
               </section>
             )}
@@ -465,7 +484,15 @@ export function CheckoutSuccessView({
 
       <div className="mt-6 border-t border-border bg-white">
         <ul className="home-container grid grid-cols-2 gap-5 py-6 md:grid-cols-4 md:gap-6">
-          {SUCCESS_TRUST.map((t, i) => {
+          {(cloud
+            ? [
+                { id: "t1", label: "Thanh toán rõ ràng", sub: "VietQR / chuyển khoản" },
+                { id: "t2", label: "Cấp phát sau thanh toán", sub: "Máy sẵn sàng được tách khỏi thanh toán" },
+                { id: "t3", label: "Thông tin truy cập", sub: "Chỉ hiện khi máy đã sẵn sàng" },
+                { id: "t4", label: "Hỗ trợ tiếng Việt", sub: "Trong giờ làm việc" },
+              ]
+            : SUCCESS_TRUST
+          ).map((t, i) => {
             const Icon = SUCCESS_TRUST_ICONS[i] ?? IconShieldCheck;
             return (
               <li

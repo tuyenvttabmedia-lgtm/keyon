@@ -12,22 +12,23 @@ export function cloudCustomerProvisionLabel(input: {
     if (!input.paid) return "Đơn gia hạn đang chờ thanh toán";
     return "Đơn gia hạn đang được xử lý";
   }
-  if (!input.paid) return "Đơn đang chờ thanh toán";
-  if (input.hasDelivery && input.hasService) return "VPS đã sẵn sàng";
+  if (!input.paid) return "Chờ thanh toán";
+  if (input.hasDelivery && input.hasService) return "Đã sẵn sàng";
   if (input.attemptStatus === "FAILED") {
-    return "Cấp phát chưa thành công. KEYON đang xử lý tiếp, thông tin truy cập chưa được giao.";
+    return "Cần xử lý. Cấp phát chưa thành công, thông tin truy cập chưa được giao.";
   }
   if (input.attemptStatus === "UNKNOWN") {
-    return "KEYON đang đối soát kết quả cấp phát. Thông tin truy cập chưa được giao.";
+    return "Cần xử lý. KEYON đang đối soát kết quả cấp phát, thông tin truy cập chưa được giao.";
   }
-  if (input.attemptStatus === "WAITING_MACHINE") return "Đang xác minh tài nguyên";
-  if (input.attemptStatus === "RUNNING" || input.attemptStatus === "QUEUED" || input.jobStatus === "WAITING_HUMAN") {
-    return input.attemptStatus === "RUNNING" ? "Đang xử lý" : "Đơn đang chờ cấp phát";
+  if (input.attemptStatus === "WAITING_MACHINE") return "Đang xác minh";
+  if (input.attemptStatus === "RUNNING") return "Đang cấp phát";
+  if (input.attemptStatus === "QUEUED" || input.jobStatus === "WAITING_HUMAN") {
+    return "Thanh toán thành công. Đơn đang chờ cấp phát";
   }
   if (input.attemptStatus === "SUCCEEDED" || input.hasService) {
-    return "Máy đã sẵn sàng. Thông tin truy cập sẽ hiện sau khi KEYON bàn giao.";
+    return "Đã sẵn sàng. Thông tin truy cập sẽ hiện sau khi KEYON bàn giao.";
   }
-  return "Đơn đang chờ cấp phát";
+  return "Thanh toán thành công. Đơn đang chờ cấp phát";
 }
 
 export function cloudCustomerMayRevealAccess(input: {

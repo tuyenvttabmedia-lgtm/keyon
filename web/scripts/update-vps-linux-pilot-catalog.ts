@@ -63,7 +63,7 @@ const DESCRIPTION = `
 <ul>
 <li>Khách tự quản trị máy sau khi nhận thông tin truy cập.</li>
 <li>Tại Mumbai, lưu lượng tốc độ cao là 1 TB mỗi tháng. Vượt mức này, băng thông còn 10 Mbps.</li>
-<li>KEYON khởi tạo máy sau khi thanh toán được xác nhận, rồi gửi thông tin truy cập.</li>
+<li>KEYON khởi tạo máy sau khi thanh toán được xác nhận. Thông tin truy cập chỉ giao khi máy đã sẵn sàng.</li>
 </ul>
 <p>Xem <a href="/products">sản phẩm</a>, <a href="/solutions">giải pháp</a> hoặc <a href="/contact/quote">gửi yêu cầu tư vấn cấu hình</a>.</p>
 `.trim();
@@ -76,7 +76,7 @@ const USAGE_GUIDE = `
 <h2>KEYON khởi tạo máy</h2>
 <p>KEYON tiếp nhận đơn sau khi thanh toán được xác nhận.</p>
 <h2>Nhận thông tin VPS</h2>
-<p>Thông tin truy cập được gửi khi máy đã được tạo.</p>
+<p>Thông tin truy cập được giao khi máy đã được xác minh sẵn sàng.</p>
 <h2>Đăng nhập và bắt đầu sử dụng</h2>
 <p>Khách tự quản trị hệ điều hành, ứng dụng và cấu hình trên máy.</p>
 `.trim();

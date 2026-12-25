@@ -237,7 +237,7 @@ export function cloudFallbackGuideHtml(name: string, managed: boolean): string {
 <h3>KEYON xử lý đơn</h3>
 <p>KEYON tiếp nhận và khởi tạo máy sau khi thanh toán được xác nhận.</p>
 <h3>Nhận thông tin truy cập</h3>
-<p>Thông tin truy cập được gửi theo hình thức nhận của gói đã mua.</p>
+<p>Thông tin truy cập chỉ hiện sau khi máy đã được xác minh sẵn sàng.</p>
 <h3>Tự quản trị máy chủ</h3>
 <p>Khách tự quản trị hệ điều hành, phần mềm và cấu hình trên máy. Gói không gồm quản trị hệ thống.</p>
 `.trim();

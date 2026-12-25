@@ -36,6 +36,8 @@ export function cloudOperationLabel(type: CloudOperationType | string) {
     RENEW: "Gia hạn",
     EXPIRE_STOP: "Dừng khi hết hạn",
     REINSTALL: "Cài lại",
+    READY_CHECK: "Xác minh máy sẵn sàng",
+    SYNC: "Đồng bộ",
   };
   return labels[type] ?? type;
 }
@@ -45,8 +47,8 @@ export function cloudOperationStatusLabel(status: string) {
     PENDING: "Đang chờ",
     RUNNING: "Đang chạy",
     SUCCEEDED: "Thành công",
-    FAILED: "Lỗi",
-    UNKNOWN: "Chưa xác định",
+    FAILED: "Thất bại",
+    UNKNOWN: "Cần đối soát",
     CANCELLED: "Đã hủy",
   };
   return labels[status] ?? status;

@@ -13,6 +13,7 @@ import {
   isCloudOpsPilotOs,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
+import { assertCloudOpsCheckout } from "@/server/cloudops/sellable";
 import { resolveSupplierApi } from "@/server/supplier/config";
 import { resolvePayment } from "@/server/payment/config";
 import { generateSepayPaymentCode } from "@/server/payment/providers/sepay-types";
@@ -55,8 +56,13 @@ export async function createCheckoutOrder(input: {
   if (!variant || !variant.active) throw new AppError("Variant not available", 404);
   const quantityError = quantityRuleViolation(variant.sku, qty);
   if (quantityError) throw new AppError(quantityError, 400, "QUANTITY_RULE");
-  const pilot = isCloudOpsPilotSku(variant.sku);
-  const osImage = input.osImage?.trim() ?? "";
+  const cloudOffer = await assertCloudOpsCheckout({
+    sku: variant.sku,
+    quantity: qty,
+    osImage: input.osImage,
+  });
+  const pilot = Boolean(cloudOffer) || isCloudOpsPilotSku(variant.sku);
+  const osImage = cloudOffer?.osImage ?? input.osImage?.trim() ?? "";
   if (pilot && !isCloudOpsPilotOs(osImage)) {
     throw new AppError("Chọn hệ điều hành cho VPS.", 400, "OS_REQUIRED");
   }

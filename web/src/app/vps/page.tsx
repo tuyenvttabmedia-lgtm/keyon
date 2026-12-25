@@ -39,8 +39,8 @@ export default async function VpsPortalHomePage() {
       </div>
       {services.length === 0 ? (
         <div className={`rounded-2xl border border-dashed border-border bg-white px-6 py-16 text-center ${ELEVATION_NONE}`}>
-          <p className={EMPTY_TITLE_CLASS}>Chưa có máy VPS</p>
-          <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Máy hiện ở đây sau khi đơn VPS được giao.</p>
+          <p className={EMPTY_TITLE_CLASS}>Chưa có dịch vụ cloud</p>
+          <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>Dịch vụ hiện ở đây sau khi đơn đã được cấp phát và ghi nhận.</p>
           <a href={`${storefront}/products/cloud-server`} className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
             Xem gói VPS Linux
           </a>
@@ -55,7 +55,7 @@ export default async function VpsPortalHomePage() {
                   <p className={CARD_TITLE_CLASS}>{cloudFamilyLabel(service.family)}</p>
                   <p className={`mt-1 ${BODY_CLASS}`}>{resource?.hostname || resource?.providerResourceId || service.planCode}</p>
                   <p className={CARD_META_CLASS}>
-                    {service.sku} · {service.datacenter}
+                    {service.sku} · {service.datacenter} · bắt đầu {service.startsAt.toLocaleDateString("vi-VN")} · hạn {service.expiresAt.toLocaleDateString("vi-VN")}
                   </p>
                   <p className={CARD_META_CLASS}>
                     {cloudFamilyLifecycleLabel({
@@ -87,7 +87,9 @@ export default async function VpsPortalHomePage() {
                   {" · "}
                   {service.order.status === "COMPLETED" || service.order.status === "PAID" || service.order.status === "FULFILLING"
                     ? "Đã thanh toán"
-                    : service.order.status}
+                    : service.order.status === "PENDING_PAYMENT"
+                      ? "Chờ thanh toán"
+                      : "Đang theo dõi thanh toán"}
                   {" · "}
                   Chu kỳ {cloudOpsBillingCycleLabel(service.renewals[0]?.sku ?? service.sku)}
                   {" · "}

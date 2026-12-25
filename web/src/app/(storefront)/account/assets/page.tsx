@@ -25,6 +25,14 @@ import { listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/ser
 import { cloudCustomerMayRevealAccess, cloudCustomerProvisionLabel } from "@/server/cloudops/provision-view";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { CloudRenewPanel } from "./renew-panel";
+import { CloudServicesPanel } from "./cloud-services-panel";
+import { cloudFamilyLabel, cloudFamilyLifecycleLabel } from "@/server/cloudops/family";
+import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
+import {
+  cloudOrderPaymentLabel,
+  cloudRenewalStatusLabel,
+  cloudResourceStatusLabel,
+} from "@/lib/cloudops-labels";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
 import { cloudRenewalEligible, cloudServiceInGrace, cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
@@ -197,15 +205,52 @@ export default async function AssetsPage() {
           ))}
         </section>
       ) : null}
-      {cloudServices.length > 0 ? (
-        <p className={SECTION_LEAD_CLASS}>
-          Bật, tắt hoặc khởi động lại máy tại{" "}
-          <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-            portal VPS
-          </a>
-          .
-        </p>
-      ) : null}
+      <CloudServicesPanel
+        services={cloudServices.map((service) => {
+          const resource =
+            service.resources.find((row) => row.kind === "VPS" || row.kind === "DEDICATED_SERVER" || row.kind === "PROJECT") ??
+            service.resources[0];
+          const latest = service.renewals[0];
+          const soon = service.expiresAt.getTime() - Date.now() <= 7 * 24 * 60 * 60 * 1000;
+          return {
+            id: service.id,
+            familyLabel: cloudFamilyLabel(service.family),
+            title: resource?.hostname || resource?.ipv4 || service.osImage || service.planCode,
+            resourceLabel: cloudResourceStatusLabel(resource?.status),
+            lifecycleLabel:
+              service.family === "VPS"
+                ? cloudServiceLifecycleLabel({
+                    status: service.status,
+                    expiresAt: service.expiresAt,
+                    renewalStatus: latest?.status,
+                    resourceState: resource?.providerState,
+                  })
+                : cloudFamilyLifecycleLabel({
+                    family: service.family,
+                    status: service.status,
+                    lifecyclePhase: service.lifecyclePhase,
+                    expiresAt: service.expiresAt,
+                  }) ?? "Đã ghi nhận",
+            startedLabel: service.startsAt.toLocaleDateString("vi-VN"),
+            expiresLabel: service.expiresAt.toLocaleDateString("vi-VN"),
+            cycleLabel: cloudOpsBillingCycleLabel(latest?.sku ?? service.sku),
+            renewalLabel: cloudRenewalStatusLabel(latest?.status),
+            paymentLabel: latest
+              ? cloudOrderPaymentLabel(latest.orderItem.order.status, latest.orderItem.order.paidAt)
+              : cloudOrderPaymentLabel(service.order.status, service.order.paidAt),
+            expiryNotice: soon ? "Dịch vụ sắp hết hạn hoặc đã tới hạn. Gia hạn trên KEYON trước khi máy bị dừng." : null,
+            operations: service.operations.map(
+              (row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)}`,
+            ),
+            renewals: service.renewals.map(
+              (row) =>
+                `${row.orderItem.order.code} · ${cloudRenewalStatusLabel(row.status)} · hạn trước ${row.previousExpiresAt.toLocaleDateString("vi-VN")}${
+                  row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""
+                }`,
+            ),
+          };
+        })}
+      />
       {cloudServices.length > 0 ? (
         <CloudRenewPanel
           services={cloudServices.map((service) => {
@@ -229,10 +274,8 @@ export default async function AssetsPage() {
                   ? "Đơn gia hạn chưa thanh toán"
                   : latest.orderItem.order.paidAt
                     ? "Đơn gia hạn đã thanh toán"
-                    : latest.orderItem.order.status
-                : service.order.status === "COMPLETED" || service.order.status === "PAID" || service.order.status === "FULFILLING"
-                  ? "Đơn máy đã thanh toán"
-                  : service.order.status,
+                    : cloudOrderPaymentLabel(latest.orderItem.order.status, latest.orderItem.order.paidAt)
+                : cloudOrderPaymentLabel(service.order.status, service.order.paidAt),
               graceLabel: inGrace
                 ? `Đang trong thời hạn gia hạn thêm ${graceHours} giờ sau hạn dùng.`
                 : graceHours > 0
@@ -245,7 +288,7 @@ export default async function AssetsPage() {
                   : null,
               history: service.renewals.map((row) => ({
                 id: row.id,
-                label: `${row.orderItem.order.code} · ${row.status} · hạn trước ${row.previousExpiresAt.toLocaleDateString("vi-VN")}${
+                label: `${row.orderItem.order.code} · ${cloudRenewalStatusLabel(row.status)} · hạn trước ${row.previousExpiresAt.toLocaleDateString("vi-VN")}${
                   row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""
                 }`,
               })),

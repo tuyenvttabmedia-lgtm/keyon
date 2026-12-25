@@ -26,6 +26,8 @@ import { mapProductsToShopCards } from "@/storefront/lib/related-products";
 import { maskEmail } from "@/lib/mask-email";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
+import { cloudCustomerMayRevealAccess, cloudCustomerProvisionLabel } from "@/server/cloudops/provision-view";
+import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +46,8 @@ export default async function CheckoutSuccessPage({
             variant: { include: { product: { include: { brand: true } } } },
             deliveries: { orderBy: { createdAt: "desc" }, take: 1 },
             fulfillmentJobs: { orderBy: { createdAt: "desc" }, take: 1 },
+            cloudProvisionAttempt: { select: { status: true } },
+            cloudService: { select: { id: true, resources: { select: { id: true }, take: 1 } } },
           },
         },
         payments: { orderBy: { createdAt: "desc" }, take: 1 },
@@ -79,7 +83,14 @@ export default async function CheckoutSuccessPage({
       { id: order.id, userId: order.userId, email: order.email },
     );
     canSeePii = allowed;
-    if (allowed && deliveryRow) {
+    const pilotReveal = Boolean(line && isCloudOpsPilotSku(line.variant.sku));
+    const resourceReady = Boolean(line?.cloudService?.resources[0]);
+    const mayReveal = cloudCustomerMayRevealAccess({
+      pilot: pilotReveal,
+      hasDelivery: Boolean(deliveryRow),
+      resourceReady,
+    });
+    if (allowed && deliveryRow && mayReveal) {
       try {
         licensePlain = presentCustomerDelivery(decryptPayload(deliveryRow.payloadEnc));
         licenseAccess = "ok";
@@ -168,6 +179,21 @@ export default async function CheckoutSuccessPage({
         line && isCloudOpsPilotSku(line.variant.sku) ? "Thông tin truy cập" : undefined
       }
       recommended={recommended}
+      cloud={
+        line && isCloudOpsPilotSku(line.variant.sku)
+          ? {
+              statusLabel: cloudCustomerProvisionLabel({
+                orderStatus: order.status,
+                paid: cloudOpsPaymentVerified({ status: order.status, paidAt: order.paidAt }) || paid,
+                jobStatus: line.fulfillmentJobs[0]?.status,
+                attemptStatus: line.cloudProvisionAttempt?.status,
+                hasService: Boolean(line.cloudService),
+                hasDelivery: Boolean(deliveryRow) && Boolean(line.cloudService?.resources[0]),
+              }),
+              ready: Boolean(deliveryRow) && Boolean(line.cloudService?.resources[0]) && licenseAccess === "ok",
+            }
+          : null
+      }
       fulfillment={{
         phase,
         modelLabel: licenseModelLabel(line?.variant.licenseModel ?? null),

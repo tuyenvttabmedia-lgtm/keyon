@@ -42,6 +42,8 @@ import {
   cloudTermLabel,
   usesCloudPdpTemplate,
 } from "@/storefront/lib/cloud-pdp";
+import { cloudOpsSkuSellable, readCloudOpsPilotOffer } from "@/server/cloudops/sellable";
+import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import {
   computeSocialRating,
@@ -237,13 +239,23 @@ export default async function ProductPage({
     : parseFaqRows(product.faqs);
   const cmsUsageGuideHtml = product.usageGuideHtml?.trim() ?? "";
 
+  const cloudCategory = usesCloudPdpTemplate(categoryId);
+  const cloudSellable = new Map<string, boolean>();
+  if (cloudCategory) {
+    await Promise.all(
+      variantsRaw.map(async (variant) => {
+        cloudSellable.set(variant.id, await cloudOpsSkuSellable(variant.sku));
+      }),
+    );
+  }
+
   const variants: PdpVariantOption[] = variantsRaw.map((v) => {
     const receive = customerReceiveForProduct(v.deliverableType, product.name);
     const compareAtPriceVnd =
       v.compareAtPriceVnd && v.compareAtPriceVnd > v.priceVnd
         ? v.compareAtPriceVnd
         : undefined;
-    const canBuy = variantAllowsCheckout(v);
+    const canBuy = variantAllowsCheckout(v) && (!cloudCategory || cloudSellable.get(v.id) === true);
     return {
       id: v.id,
       sku: v.sku,
@@ -563,7 +575,7 @@ export default async function ProductPage({
           (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
             ? item.categoryKey
             : inferCategory(item.brand.name, item.name);
-        return cat === "cloud";
+        return cat === "cloud" && item.categoryKey === "cloud";
       })
       .sort((a, b) => a.name.localeCompare(b.name, "vi"));
     related = mapProductsToShopCards(cloudRelated).slice(0, 4);
@@ -970,7 +982,7 @@ export default async function ProductPage({
           (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
             ? item.categoryKey
             : inferCategory(item.brand.name, item.name);
-        return cat === "cloud" && item.variants[0];
+        return cat === "cloud" && item.categoryKey === "cloud" && item.variants[0];
       })
       .map((item) => {
         const cheapest = item.variants[0]!;
@@ -988,6 +1000,8 @@ export default async function ProductPage({
         };
       });
     data.cloudCompare = buildCloudEditionCompare(product.slug, editions);
+    const offerSku = variantsRaw.find((variant) => variant.id === activeVariant.id)?.sku;
+    data.cloudOffer = isCloudOpsPilotSku(offerSku) ? await readCloudOpsPilotOffer(offerSku) : null;
   }
 
   // E4 / OD9: availability from dedicated resolver — not canBuy alone.

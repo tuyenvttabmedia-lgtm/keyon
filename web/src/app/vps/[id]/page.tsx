@@ -9,6 +9,7 @@ import { listCloudOperations } from "@/server/cloudops/operations";
 import { cloudRenewalEligible, cloudServiceInGrace, cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
 import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
 import { cloudOpsGraceHours } from "@/server/cloudops/gates";
+import { cloudOrderPaymentLabel, cloudRenewalStatusLabel, cloudResourceStatusLabel } from "@/lib/cloudops-labels";
 import { readCloudBackupFee } from "@/server/cloudops/pricing";
 import {
   cloudOperationLabel,
@@ -59,6 +60,8 @@ export default async function VpsPortalDetailPage({
         status={service.status}
         lifecyclePhase={service.lifecyclePhase}
         expiresAt={service.expiresAt}
+        startsAt={service.startsAt}
+        skuCycle={service.sku}
         projectRef={service.projectRef}
         tenantRef={service.tenantRef}
         resources={service.resources}
@@ -118,7 +121,7 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Trạng thái tài nguyên</dt>
-            <dd className={FIELD_VALUE_CLASS}>{resource?.status ?? "Chưa gắn máy"}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{cloudResourceStatusLabel(resource?.status)}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Hostname</dt>
@@ -159,7 +162,7 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Trạng thái gia hạn</dt>
-            <dd className={FIELD_VALUE_CLASS}>{latestRenewal?.status ?? "Chưa có lần gia hạn"}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{cloudRenewalStatusLabel(latestRenewal?.status)}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Thanh toán</dt>
@@ -167,10 +170,8 @@ export default async function VpsPortalDetailPage({
               {latestRenewal
                 ? latestRenewal.orderItem.order.payments[0]?.status === "SUCCEEDED" || latestRenewal.orderItem.order.paidAt
                   ? `Đơn ${latestRenewal.orderItem.order.code} đã thanh toán`
-                  : `Đơn ${latestRenewal.orderItem.order.code} ${latestRenewal.orderItem.order.status}`
-                : service.order.status === "COMPLETED" || service.order.status === "PAID" || service.order.status === "FULFILLING"
-                  ? "Đơn máy đã thanh toán"
-                  : service.order.status}
+                  : `Đơn ${latestRenewal.orderItem.order.code} ${cloudOrderPaymentLabel(latestRenewal.orderItem.order.status, latestRenewal.orderItem.order.paidAt)}`
+                : cloudOrderPaymentLabel(service.order.status)}
             </dd>
           </div>
           {graceHours > 0 ? (
@@ -218,7 +219,7 @@ export default async function VpsPortalDetailPage({
           <ul className="mt-3 space-y-2">
             {service.renewals.map((row) => (
               <li key={row.id} className={CARD_META_CLASS}>
-                {row.orderItem.order.code} · {row.status} · hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
+                {row.orderItem.order.code} · {cloudRenewalStatusLabel(row.status)} · hạn trước {row.previousExpiresAt.toLocaleDateString("vi-VN")}
                 {row.renewedUntil ? ` · hạn mới ${row.renewedUntil.toLocaleDateString("vi-VN")}` : ""}
               </li>
             ))}

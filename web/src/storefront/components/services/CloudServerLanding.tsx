@@ -361,7 +361,7 @@ export function CloudServerLanding() {
           <header className="max-w-2xl">
             <h2 className={SECTION_TITLE_CLASS}>Hạ tầng phổ biến</h2>
             <p className={`mt-2.5 ${SECTION_LEAD_CLASS}`}>
-              Bốn phạm vi triển khai. KEYON xác nhận lại cấu hình trước khi dựng.
+              Bốn phạm vi triển khai theo yêu cầu. Gói VPS Linux tự đặt mua nằm ở danh mục VPS và máy chủ. Dedicated Server và Public Cloud chưa mở bán tự phục vụ.
             </p>
           </header>
           <ul className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">

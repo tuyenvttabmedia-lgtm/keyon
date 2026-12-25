@@ -55,6 +55,8 @@ export type CheckoutItemInfo = {
   deliveryLabel: string;
   fulfillmentInstant: boolean;
   licenseTerm: string | null;
+  cloudOrder?: boolean;
+  configNote?: string | null;
 };
 
 export type CheckoutViewProps = {
@@ -257,7 +259,7 @@ export function CheckoutSummaryAside({
       <section className={CARD}>
         <h2 className={SUBSECTION_TITLE_CLASS}>Thanh toán an tâm</h2>
         <ul className={`mt-3 space-y-1.5 ${CARD_META_CLASS}`}>
-          <li>✓ Bản quyền chính hãng</li>
+          <li>✓ {item?.cloudOrder ? "Cấu hình theo đơn đã tạo" : "Bản quyền chính hãng"}</li>
           <li>✓ Thanh toán an toàn</li>
           <li>✓ Hỗ trợ tiếng Việt</li>
         </ul>
@@ -288,11 +290,19 @@ const CHECKOUT_TRUST = [
   { id: "t4", label: "Hỗ trợ tiếng Việt", sub: "Trong giờ làm việc" },
 ] as const;
 
-export function CheckoutTrustBar() {
+export function CheckoutTrustBar({ cloudOrder = false }: { cloudOrder?: boolean }) {
+  const items = cloudOrder
+    ? [
+        { id: "t1", label: "Cấu hình theo đơn", sub: "Hệ điều hành và khu vực đã chọn" },
+        { id: "t2", label: "Cấp phát sau thanh toán", sub: "Máy sẵn sàng được xác minh riêng" },
+        { id: "t3", label: "Thanh toán an toàn", sub: "VietQR" },
+        { id: "t4", label: "Hỗ trợ tiếng Việt", sub: "Trong giờ làm việc" },
+      ]
+    : CHECKOUT_TRUST;
   return (
     <div className="mt-4 border-t border-border bg-white">
       <ul className="home-container grid grid-cols-2 gap-5 py-6 md:grid-cols-4 md:gap-6">
-        {CHECKOUT_TRUST.map((t, i) => {
+        {items.map((t, i) => {
           const Icon = TRUST_ICONS[i] ?? IconShieldCheck;
           return (
             <li
@@ -400,7 +410,12 @@ export function CheckoutView({
                   </div>
                 </div>
                 <p className={`mt-3 ${CARD_META_CLASS}`}>{planCaption(item)}</p>
-                <p className={`mt-0.5 ${CARD_META_CLASS}`}>Giao license sau khi thanh toán</p>
+                {item.configNote ? <p className={`mt-0.5 ${CARD_META_CLASS}`}>{item.configNote}</p> : null}
+                <p className={`mt-0.5 ${CARD_META_CLASS}`}>
+                  {item.cloudOrder
+                    ? "Máy được khởi tạo sau khi thanh toán được xác nhận. Thông tin truy cập giao khi máy sẵn sàng."
+                    : "Giao license sau khi thanh toán"}
+                </p>
                 <p className={`mt-2 ${CARD_META_CLASS}`}>
                   Mã đơn: <span className={MONO_VALUE_CLASS}>{order.code}</span>
                 </p>
@@ -408,16 +423,18 @@ export function CheckoutView({
             ) : null}
 
             <section className={CARD}>
-              <h2 className={SUBSECTION_TITLE_CLASS}>Email nhận license</h2>
+              <h2 className={SUBSECTION_TITLE_CLASS}>{item?.cloudOrder ? "Email nhận máy" : "Email nhận license"}</h2>
               <input
                 type="email"
                 readOnly
                 value={order.email}
                 className={`mt-3 w-full rounded-xl border border-border bg-surface/60 px-3.5 py-2.5 ${INPUT_TEXT_CLASS} outline-none ${TRANSITION_UI} focus:border-accent`}
-                aria-label="Email nhận license"
+                aria-label={item?.cloudOrder ? "Email nhận máy" : "Email nhận license"}
               />
               <p className={`mt-2 ${CARD_META_CLASS}`}>
-                Thông tin kích hoạt sẽ được gửi đến email này sau khi thanh toán.
+                {item?.cloudOrder
+                  ? "Thông báo đơn và thông tin truy cập sẽ gửi đến email này sau khi máy sẵn sàng."
+                  : "Thông tin kích hoạt sẽ được gửi đến email này sau khi thanh toán."}
               </p>
             </section>
 
@@ -525,7 +542,7 @@ export function CheckoutView({
         </div>
       </div>
 
-      <CheckoutTrustBar />
+      <CheckoutTrustBar cloudOrder={Boolean(item?.cloudOrder)} />
     </div>
   );
 }

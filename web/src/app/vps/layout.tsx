@@ -17,11 +17,11 @@ export default function VpsPortalLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-white">
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <Link href="/" className={NAV_ITEM_CLASS}>
             Cloud KEYON
           </Link>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <a href={`${storefront}/account/assets`} className={LINK_ACCENT_CLASS}>
               Tài khoản KEYON
             </a>

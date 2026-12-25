@@ -1,5 +1,16 @@
 # CloudOps — Nhật ký triển khai core features
 
+## Batch 08 — Product UX Polish & Customer Experience Completion
+
+Đã hoàn thành trên local, baseline `28d4a6b`. Chi tiết: `docs/cloudops/reports/BATCH_08_PRODUCT_UX.md`.
+
+- Checkout VPS kiểm tra mapping, family, khu vực, hệ điều hành và giá máy chủ.
+- Trang xác nhận đơn tách thanh toán thành công khỏi cấp phát và không hiện thông tin truy cập trước khi máy sẵn sàng.
+- Tài khoản và portal hiện trạng thái dịch vụ bằng tiếng Việt. Dedicated và Public Cloud không mở bán.
+- Kiểm tra tập trung `scripts/cloudops-batch8-exit.ts` PASS. `npx tsc --noEmit` PASS.
+- Production chưa deploy, chưa migrate.
+
+
 Ngày: 2026-12-25. Phạm vi: code và database local. Không deploy production. Không migrate production. Không bật cấp phát live.
 
 ## Batch 04 — Cloud Service Lifecycle & Renewal

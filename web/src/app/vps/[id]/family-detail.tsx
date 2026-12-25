@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { cloudFamilyLabel, cloudFamilyLifecycleLabel, cloudResourceKindLabel } from "@/server/cloudops/family";
 import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
+import { cloudOpsBillingCycleLabel } from "@/lib/cloudops-renewal";
+import { cloudResourceStatusLabel, cloudUsageReconcileLabel } from "@/lib/cloudops-labels";
+import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
 import {
   BODY_CLASS,
   CARD_META_CLASS,
@@ -57,6 +60,8 @@ export function CloudFamilyDetail({
   status,
   lifecyclePhase,
   expiresAt,
+  startsAt,
+  skuCycle,
   projectRef,
   tenantRef,
   resources,
@@ -72,6 +77,8 @@ export function CloudFamilyDetail({
   status: string;
   lifecyclePhase: string | null;
   expiresAt: Date;
+  startsAt: Date;
+  skuCycle: string;
   projectRef: string | null;
   tenantRef: string | null;
   resources: FamilyResource[];
@@ -103,7 +110,19 @@ export function CloudFamilyDetail({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
-            <dd className={FIELD_VALUE_CLASS}>{datacenter}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{cloudOpsDatacenterLabel(datacenter) || datacenter}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Ngày bắt đầu</dt>
+            <dd className={FIELD_VALUE_CLASS}>{startsAt.toLocaleDateString("vi-VN")}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Hạn dùng</dt>
+            <dd className={FIELD_VALUE_CLASS}>{expiresAt.toLocaleDateString("vi-VN")}</dd>
+          </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Chu kỳ</dt>
+            <dd className={FIELD_VALUE_CLASS}>{cloudOpsBillingCycleLabel(skuCycle)}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Trạng thái</dt>
@@ -175,6 +194,7 @@ export function CloudFamilyDetail({
                         {row.hostname || row.providerResourceId}
                         {row.ipv4 ? ` · ${row.ipv4}` : ""}
                         {` · ${row.region}`}
+                        {` · ${cloudResourceStatusLabel(row.status)}`}
                         {row.providerState ? ` · ${row.providerState}` : ""}
                       </li>
                     ))}
@@ -194,7 +214,7 @@ export function CloudFamilyDetail({
               {usageRecords.map((row) => (
                 <li key={row.id} className={CARD_META_CLASS}>
                   {row.meter} · {row.quantity.toString()} {row.unit} · {row.periodStart.toLocaleDateString("vi-VN")}–
-                  {row.periodEnd.toLocaleDateString("vi-VN")} · {row.reconcileStatus}
+                  {row.periodEnd.toLocaleDateString("vi-VN")} · {cloudUsageReconcileLabel(row.reconcileStatus)}
                   {row.unitCostCents == null ? " · chưa có đơn giá xác minh" : ""}
                 </li>
               ))}

@@ -11,6 +11,7 @@ import { childLogger } from "@/lib/logger";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { cloudOpsPaymentBlockReason } from "@/server/cloudops/payment-gate";
 import { mappingOsImages } from "@/server/cloudops/pricing";
+import { notifyCloudCustomer } from "@/server/cloudops/customer-notice";
 import {
   CLOUDOPS_PROVIDER_ACCOUNT_ID,
   OvhHttpError,
@@ -286,23 +287,33 @@ async function notifyProvisionReady(orderItemId: string, serviceName: string) {
     providerResourceId: serviceName,
     reconciliationNote: "Máy READY trước khi giao thông tin truy cập",
   });
-  await enqueueEmail({
-    type: "generic",
-    to: item.order.email,
-    subject: `[KEYON] Máy VPS đã sẵn sàng — ${item.order.code}`,
-    text: `Máy VPS của đơn ${item.order.code} đã được xác minh. Thông tin truy cập sẽ hiện trong Tài khoản KEYON sau khi bàn giao.`,
-    html: `<p>Máy VPS của đơn <strong>${item.order.code}</strong> đã được xác minh.</p><p>Thông tin truy cập sẽ hiện trong Tài khoản KEYON sau khi bàn giao.</p>`,
-  }).catch((err) => log.warn({ err }, "provision ready email enqueue failed"));
-  if (item.order.userId) {
-    await prisma.userNotification.create({
-      data: {
-        userId: item.order.userId,
-        title: `Máy VPS đã sẵn sàng — ${item.order.code}`,
-        body: "Máy đã được xác minh. Thông tin truy cập sẽ hiện sau khi KEYON bàn giao.",
-        href: `/account/orders/${item.order.id}`,
-      },
-    });
-  }
+  await notifyCloudCustomer({
+    userId: item.order.userId,
+    email: item.order.email,
+    title: `Máy VPS đã sẵn sàng — ${item.order.code}`,
+    body: `Máy VPS của đơn ${item.order.code} đã được xác minh. Thông tin truy cập sẽ hiện trong Tài khoản KEYON sau khi bàn giao.`,
+    href: `/account/orders/${item.order.id}`,
+  });
+}
+
+async function notifyProvisionAttention(orderItemId: string, status: "FAILED" | "UNKNOWN") {
+  const item = await prisma.orderItem.findUnique({
+    where: { id: orderItemId },
+    include: { order: { select: { id: true, code: true, email: true, userId: true } } },
+  });
+  if (!item) return;
+  const unknown = status === "UNKNOWN";
+  await notifyCloudCustomer({
+    userId: item.order.userId,
+    email: item.order.email,
+    title: unknown
+      ? `Đơn VPS cần đối soát — ${item.order.code}`
+      : `Cấp phát VPS cần xử lý — ${item.order.code}`,
+    body: unknown
+      ? `KEYON đang đối soát kết quả cấp phát cho đơn ${item.order.code}. Thông tin truy cập chưa được giao.`
+      : `Cấp phát máy cho đơn ${item.order.code} chưa thành công. KEYON đang xử lý tiếp. Thông tin truy cập chưa được giao.`,
+    href: `/account/orders/${item.order.id}`,
+  });
 }
 
 export async function reconcileCloudProvision(orderItemId: string): Promise<CloudOpsProvisionResult> {
@@ -448,6 +459,9 @@ export async function provisionPaidCloudOrder(orderItemId: string): Promise<Clou
         safeErrorMessage: result.note,
         retryEligible: status === "FAILED",
       });
+    }
+    if (status === "FAILED" || status === "UNKNOWN") {
+      await notifyProvisionAttention(orderItemId, status);
     }
   }
   return result;

@@ -94,6 +94,11 @@ export type PdpProductData = {
   backupCompare?: SecurityEditionCompare | null;
   /** VPS and server products for the cloud category comparison table. */
   cloudCompare?: SecurityEditionCompare | null;
+  /** Verified VPS offer for the selected catalog. Omitted when the SKU is not sellable. */
+  cloudOffer?: {
+    datacenterLabel: string;
+    osImages: string[];
+  } | null;
 };
 
 export type SecurityEditionCompare = {

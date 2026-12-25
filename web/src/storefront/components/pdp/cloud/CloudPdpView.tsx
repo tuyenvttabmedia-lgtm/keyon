@@ -188,7 +188,11 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const [variantId, setVariantId] = useState(data.initialVariantId);
   const [qty, setQty] = useState(1);
-  const [osImage, setOsImage] = useState<string>(CLOUDOPS_PILOT_DEFAULT_OS);
+  const osChoices = data.cloudOffer?.osImages?.length ? data.cloudOffer.osImages : [...CLOUDOPS_PILOT_OS];
+  const [osImage, setOsImage] = useState<string>(
+    osChoices.includes(CLOUDOPS_PILOT_DEFAULT_OS) ? CLOUDOPS_PILOT_DEFAULT_OS : osChoices[0] ?? CLOUDOPS_PILOT_DEFAULT_OS,
+  );
+  const [regionLabel] = useState(data.cloudOffer?.datacenterLabel ?? "");
   const [email, setEmail] = useState(data.defaultEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -293,7 +297,9 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
     cpu ? { label: cpuLabel, value: cpu } : null,
     ram ? { label: "RAM", value: ram } : null,
     storage ? { label: "Storage", value: storage } : null,
-    os ? { label: "Hệ điều hành", value: os } : null,
+    data.cloudOffer?.datacenterLabel ? { label: "Khu vực", value: data.cloudOffer.datacenterLabel } : null,
+    os ? { label: "Hệ điều hành", value: pilot ? osImage : os } : pilot ? { label: "Hệ điều hành", value: osImage } : null,
+    pilot ? { label: "Public IP", value: "IPv4 được cấp khi máy sẵn sàng" } : null,
   ].filter((row): row is { label: string; value: string } => Boolean(row));
   const adminFact = specValue(variant, /quản trị/i);
   const heroFacts = [
@@ -316,7 +322,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
           { n: "01", title: "Chọn gói", body: "Chọn gói theo CPU, RAM, storage và thời hạn cần dùng." },
           { n: "02", title: "Thanh toán", body: "Thanh toán đơn trên KEYON." },
           { n: "03", title: "KEYON xử lý", body: "KEYON khởi tạo máy sau khi thanh toán được xác nhận." },
-          { n: "04", title: "Nhận máy", body: "Thông tin truy cập nằm trong email. Khách tự quản trị máy." },
+          { n: "04", title: "Nhận máy", body: "Thông tin truy cập hiện sau khi máy đã sẵn sàng. Khách tự quản trị máy." },
         ]
   );
 
@@ -577,6 +583,19 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
 
                 {cta.primaryKind === "BUY" ? (
                   <div className="mt-3 grid gap-2">
+                    {pilot && regionLabel ? (
+                      <fieldset className="min-w-0">
+                        <legend className={FORM_LABEL_CLASS}>Khu vực</legend>
+                        <button
+                          type="button"
+                          aria-pressed="true"
+                          className={`mt-1.5 rounded-xl border border-accent bg-accent-soft px-3 py-2 text-left ${CARD_TITLE_CLASS}`}
+                        >
+                          {regionLabel}
+                        </button>
+                        <p className={`mt-1 ${CARD_META_CLASS}`}>Máy được đặt tại datacenter đang mở bán cho gói này.</p>
+                      </fieldset>
+                    ) : null}
                     {pilot ? (
                       <div>
                         <label className={FORM_LABEL_CLASS} htmlFor="cloud-os">
@@ -588,7 +607,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                           onChange={(event) => setOsImage(event.target.value)}
                           className={`mt-1 h-10 w-full rounded-lg border border-border bg-white px-3 ${INPUT_TEXT_CLASS}`}
                         >
-                          {CLOUDOPS_PILOT_OS.map((item) => (
+                          {osChoices.map((item) => (
                             <option key={item} value={item}>
                               {item}
                             </option>
@@ -648,7 +667,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                       {formatVnd(lineTotal)}
                       {orderQty === 1 && cycle ? <span className={`ml-1 ${CARD_META_CLASS}`}>{cycle}</span> : null}
                     </p>
-                    <p className={CARD_META_CLASS}>Đã bao gồm VAT</p>
+                    <p className={CARD_META_CLASS}>Giá đã bao gồm VAT. Mỗi đơn một máy.</p>
                   </div>
                   <div className="sm:min-w-[220px]">
                     {cta.primaryKind === "BUY" ? (
@@ -688,12 +707,19 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                     </Link>
                   </p>
                 ) : (
-                  <p className={`mt-2 ${CARD_META_CLASS}`}>
-                    {provisioningFact}.{" "}
-                    <Link href={CLOUD_SERVICE_HREF} className={LINK_ACCENT_CLASS}>
-                      {CLOUD_SERVICE_LABEL}
-                    </Link>
-                  </p>
+                  <>
+                    <p className={`mt-2 ${CARD_META_CLASS}`}>
+                      {pilot
+                        ? "KEYON khởi tạo máy sau khi thanh toán được xác nhận và chỉ giao thông tin truy cập khi máy đã sẵn sàng."
+                        : `${provisioningFact}.`}{" "}
+                      <Link href={CLOUD_SERVICE_HREF} className={LINK_ACCENT_CLASS}>
+                        {CLOUD_SERVICE_LABEL}
+                      </Link>
+                    </p>
+                    {!variant.canBuy && pilot ? (
+                      <p className={`mt-2 ${FORM_ERROR_CLASS}`}>Gói VPS này hiện chưa mở bán.</p>
+                    ) : null}
+                  </>
                 )}
               </div>
             </aside>

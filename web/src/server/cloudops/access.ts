@@ -15,8 +15,13 @@ export async function listCustomerCloudServices(actor: CustomerActor) {
         include: { dedicatedSpec: true },
       },
       usageRecords: { orderBy: { periodStart: "desc" }, take: 40 },
-      order: { select: { code: true, status: true } },
+      order: { select: { code: true, status: true, paidAt: true } },
       orderItem: { select: { variant: { select: { planSpecs: true } } } },
+      operations: {
+        take: 4,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, type: true, status: true },
+      },
       renewals: {
         take: 8,
         orderBy: { createdAt: "desc" },
