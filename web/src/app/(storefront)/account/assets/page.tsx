@@ -18,10 +18,11 @@ import { customerOrderWhere } from "@/server/org/customer-order-access";
 import {
   cloudOpsCustomerExpiryLabel,
   isCloudOpsManualPayload,
+  presentCloudCustomerDelivery,
   presentCustomerDelivery,
 } from "@/lib/cloudops-manual-delivery";
 import { cloudOpsRenewSkusFor } from "@/lib/cloudops-pilot";
-import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { cloudOpsSkuExpiryDate, isCloudOpsCustomerSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { customerHasCloudPortalAccess, listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
   cloudCustomerMayRevealAccess,
@@ -129,25 +130,29 @@ export default async function AssetsPage() {
       }
     }
     const cloud = cloudByItem.get(d.orderItemId);
-    const vpsSku = isCloudOpsOrderSku(d.orderItem.variant.sku);
+    const liveSku = isCloudOpsOrderSku(d.orderItem.variant.sku);
+    const vps = isCloudOpsCustomerSku(d.orderItem.variant.sku) || Boolean(rawPayload && isCloudOpsManualPayload(rawPayload));
     const payloadPlain =
       rawPayload &&
       cloudCustomerMayRevealAccess({
-        pilot: vpsSku,
+        pilot: liveSku,
         hasDelivery: true,
         resourceReady: cloudCustomerResourceVerified(cloud?.resources[0]),
       })
-        ? presentCustomerDelivery(rawPayload)
-        : vpsSku
+        ? vps
+          ? presentCloudCustomerDelivery(rawPayload)
+          : presentCustomerDelivery(rawPayload)
+        : vps && liveSku
           ? null
           : rawPayload
             ? presentCustomerDelivery(rawPayload)
             : null;
-    const vps = isCloudOpsOrderSku(d.orderItem.variant.sku) || Boolean(rawPayload && isCloudOpsManualPayload(rawPayload));
+    const legacyExpiry = !cloud && vps ? cloudOpsSkuExpiryDate(d.orderItem.variant.sku, d.orderItem.order.paidAt ?? d.createdAt) : null;
     const vpsExpiry = cloud
       ? cloud.expiresAt.toLocaleDateString("vi-VN")
-      : cloudOpsCustomerExpiryLabel(rawPayload);
+      : cloudOpsCustomerExpiryLabel(rawPayload) ?? (legacyExpiry ? legacyExpiry.toLocaleDateString("vi-VN") : null);
     if (cloud && cloud.expiresAt.getTime() < Date.now()) status = "expired";
+    else if (legacyExpiry && legacyExpiry.getTime() < Date.now()) status = "expired";
     else if (vpsExpiry && !cloud) {
       const [day, month, year] = vpsExpiry.split("/");
       const end = Date.parse(`${year}-${month}-${day}T23:59:59Z`);
@@ -167,6 +172,8 @@ export default async function AssetsPage() {
       payloadPlain,
       receiveLabel: vps ? "Thông tin truy cập" : receive.label,
       secretLabel: vps ? "Thông tin truy cập" : undefined,
+      quantityLabel: vps ? "VPS" : undefined,
+      activatedLabel: vps ? "Nhận thông tin" : undefined,
       lockedText: vps
         ? "Thông tin truy cập đã giao — xác thực email để xem."
         : undefined,

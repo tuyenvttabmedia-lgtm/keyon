@@ -240,6 +240,23 @@ export function presentCustomerDelivery(plain: string): string {
   return formatCloudOpsCustomerPayload(plain) ?? plain;
 }
 
+/** Customer-facing VPS access text. Legacy deliveries store username and password only. */
+export function presentCloudCustomerDelivery(plain: string): string {
+  const manual = formatCloudOpsCustomerPayload(plain);
+  if (manual) return manual;
+  try {
+    const obj = JSON.parse(plain) as { username?: unknown; password?: unknown; user?: unknown };
+    const username = typeof obj.username === "string" ? obj.username : typeof obj.user === "string" ? obj.user : "";
+    const password = typeof obj.password === "string" ? obj.password : "";
+    if (username || password) {
+      return [`Tài khoản: ${username}`, `Mật khẩu: ${password}`].filter((line) => !line.endsWith(": ")).join("\n");
+    }
+  } catch {
+    // Plain account text stays as delivered.
+  }
+  return plain;
+}
+
 export function suggestedCloudOpsExpiry(sku: string, from = new Date()): string {
   const months = sku.endsWith("-1Y") ? 12 : sku.endsWith("-6M") ? 6 : 1;
   const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, from.getUTCDate()));

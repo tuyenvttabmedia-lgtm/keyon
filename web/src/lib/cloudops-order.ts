@@ -107,6 +107,32 @@ export function isCloudOpsOrderSku(sku: string | null | undefined): boolean {
   return Boolean(sku && (CLOUDOPS_ORDER_SKUS as readonly string[]).includes(sku));
 }
 
+/** Sold cloud SKUs, including earlier VPS, Dedicated, and Hosting plans already delivered to customers. */
+export function isCloudOpsCustomerSku(sku: string | null | undefined): boolean {
+  if (!sku) return false;
+  if (isCloudOpsOrderSku(sku)) return true;
+  return /^(KYN-CS-|KYN-VPSW-|KYN-DS-|KYN-HOST-)/.test(sku);
+}
+
+export function cloudOpsCustomerSkuPrefixes() {
+  return ["KYN-CS-", "KYN-VPSW-", "KYN-DS-", "KYN-HOST-"] as const;
+}
+
+export function cloudOpsSkuTermMonths(sku: string | null | undefined): number | null {
+  if (!sku) return null;
+  if (sku.endsWith("-1Y") || sku.endsWith("-12M")) return 12;
+  if (sku.endsWith("-6M")) return 6;
+  if (sku.endsWith("-3M")) return 3;
+  if (sku.endsWith("-1M")) return 1;
+  return null;
+}
+
+export function cloudOpsSkuExpiryDate(sku: string | null | undefined, from: Date): Date | null {
+  const months = cloudOpsSkuTermMonths(sku);
+  if (!months) return null;
+  return new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, from.getUTCDate(), 23, 59, 59));
+}
+
 export function cloudOpsOrderSkuIn() {
   return { in: [...CLOUDOPS_ORDER_SKUS] };
 }

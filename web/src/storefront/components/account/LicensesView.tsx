@@ -57,6 +57,8 @@ export type LicenseListItem = {
   payloadPlain: string | null;
   receiveLabel: string;
   secretLabel?: string;
+  quantityLabel?: string;
+  activatedLabel?: string;
   lockedText?: string;
   cloudIp?: string | null;
   cloudState?: string | null;
@@ -281,7 +283,7 @@ export function LicensesView({
                   <div className="min-w-0 space-y-1.5">
                     <p className={`line-clamp-2 ${CARD_TITLE_CLASS}`}>{it.title}</p>
                     <p className={CARD_META_CLASS}>
-                      {cms.licensesQtyLabel}: {it.quantity} License
+                      {cms.licensesQtyLabel}: {it.quantity} {it.quantityLabel ?? "License"}
                       {" · "}
                       {it.categoryLabel}
                     </p>
@@ -322,7 +324,7 @@ export function LicensesView({
                     </p>
                   ) : it.activatedAtLabel ? (
                     <p className={CARD_META_CLASS}>
-                      {cms.licensesActivatedLabel}: {it.activatedAtLabel}
+                      {it.activatedLabel ?? cms.licensesActivatedLabel}: {it.activatedAtLabel}
                     </p>
                   ) : null}
                 </div>

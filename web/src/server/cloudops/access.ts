@@ -5,7 +5,7 @@ import {
   type CustomerActor,
 } from "@/server/org/customer-order-access";
 import { PORTAL_PENDING_TAKE, PORTAL_SERVICE_TAKE } from "@/lib/portal-copy";
-import { cloudOpsOrderSkuIn } from "@/lib/cloudops-order";
+import { cloudOpsCustomerSkuPrefixes, cloudOpsOrderSkuIn } from "@/lib/cloudops-order";
 
 export async function countCustomerCloudServices(
   actor: CustomerActor,
@@ -215,6 +215,9 @@ export async function customerHasCloudPortalAccess(actor: CustomerActor) {
         {
           OR: [
             { items: { some: { variant: { sku: cloudOpsOrderSkuIn() } } } },
+            ...cloudOpsCustomerSkuPrefixes().map((prefix) => ({
+              items: { some: { variant: { sku: { startsWith: prefix } } } },
+            })),
             { items: { some: { cloudRenewal: { isNot: null } } } },
             { items: { some: { cloudService: { isNot: null } } } },
           ],

@@ -13,8 +13,8 @@ import { mergeCheckoutCms } from "@/storefront/lib/checkout-cms";
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { buildCustomerOrderTimeline, type OrderTimelineStep } from "@/storefront/lib/order-timeline";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
-import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
-import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
+import { isCloudOpsCustomerSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { presentCloudCustomerDelivery, presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 import {
   cloudCustomerMayRevealAccess,
   cloudCustomerProvisionLabel,
@@ -87,7 +87,7 @@ export default async function OrderDetailPage({
       .map((d) => d.createdAt)
       .sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
 
-  const cloudOrder = order.items.some((item) => isCloudOpsOrderSku(item.variant.sku));
+  const cloudOrder = order.items.some((item) => isCloudOpsCustomerSku(item.variant.sku));
   const cloudRenewalOrder = order.items.some((item) => Boolean(item.cloudRenewal));
   const paid = cloudOrder
     ? cloudOpsPaymentVerified({
@@ -104,10 +104,13 @@ export default async function OrderDetailPage({
     if (!isCloudOpsOrderSku(item.variant.sku) || item.deliveries.length === 0) return false;
     return cloudCustomerResourceVerified(item.cloudService?.resources[0]);
   });
+  const legacyCloudDelivered = order.items.some(
+    (item) => isCloudOpsCustomerSku(item.variant.sku) && !isCloudOpsOrderSku(item.variant.sku) && item.deliveries.length > 0,
+  );
   const completed = cloudOrder
     ? cloudRenewalOrder
       ? paid && hasDelivery
-      : paid && cloudReady
+      : paid && (cloudReady || legacyCloudDelivered)
     : order.status === "COMPLETED" || (paid && hasDelivery);
 
   const overallStatus = !paid
@@ -232,17 +235,19 @@ export default async function OrderDetailPage({
     const product = item.variant.product;
     const gallery = parseStringList(product.galleryUrls);
     const delivery = item.deliveries[0];
-    const pilot = isCloudOpsOrderSku(item.variant.sku);
+    const liveSku = isCloudOpsOrderSku(item.variant.sku);
+    const pilot = isCloudOpsCustomerSku(item.variant.sku);
     const resourceReady = cloudCustomerResourceVerified(item.cloudService?.resources[0]);
     const mayReveal = cloudCustomerMayRevealAccess({
-      pilot,
+      pilot: liveSku,
       hasDelivery: Boolean(delivery),
       resourceReady,
     });
     let licensePlain: string | null = null;
     if (delivery && canRevealLicense && mayReveal) {
       try {
-        licensePlain = presentCustomerDelivery(decryptPayload(delivery.payloadEnc));
+        const plain = decryptPayload(delivery.payloadEnc);
+        licensePlain = pilot ? presentCloudCustomerDelivery(plain) : presentCustomerDelivery(plain);
       } catch {
         licensePlain = null;
       }
@@ -264,7 +269,7 @@ export default async function OrderDetailPage({
       secretLabel: pilot ? "Thông tin truy cập" : undefined,
       warrantyBadge: pilot ? null : cms.warrantyBadge,
       cloud: pilot,
-      statusNote: pilot
+      statusNote: liveSku
         ? cloudCustomerProvisionLabel({
             orderStatus: order.status,
             paid: cloudOpsPaymentVerified({
@@ -279,7 +284,11 @@ export default async function OrderDetailPage({
             hasDelivery: item.cloudRenewal ? Boolean(delivery) : Boolean(delivery) && resourceReady,
             resourceReady,
           })
-        : undefined,
+        : pilot
+          ? delivery
+            ? "Thông tin truy cập đã giao."
+            : "Thông tin truy cập sẽ hiện sau khi KEYON giao."
+          : undefined,
     };
   });
 

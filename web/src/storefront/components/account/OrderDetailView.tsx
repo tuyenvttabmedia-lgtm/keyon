@@ -259,6 +259,7 @@ export function OrderDetailView({
                         hideLabel="Ẩn"
                         copyLabel="Sao chép"
                       />
+                      {line.cloud ? null : (
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <p
                           className={`inline-flex items-start gap-1.5 ${CARD_META_CLASS}`}
@@ -273,8 +274,9 @@ export function OrderDetailView({
                           {cms.activationGuideCta} →
                         </Link>
                       </div>
+                      )}
                     </div>
-                  ) : line.statusNote ? null : (
+                  ) : line.statusNote || line.cloud ? null : (
                     <p
                       className={`mt-4 rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3 ${SECTION_LEAD_CLASS} !text-amber-900`}
                     >

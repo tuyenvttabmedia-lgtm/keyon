@@ -20,9 +20,10 @@ import {
 } from "@/storefront/typography";
 import { CARD_PORTAL, HOVER_LINK_ACCENT } from "@/storefront/effects";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
-import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
-import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
-import { cloudCustomerMayRevealAccess } from "@/server/cloudops/provision-view";
+import { cloudOpsSkuExpiryDate, isCloudOpsCustomerSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { cloudOpsCustomerExpiryLabel, presentCloudCustomerDelivery, presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
+import { cloudCustomerMayRevealAccess, cloudCustomerResourceVerified } from "@/server/cloudops/provision-view";
+import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -43,9 +44,9 @@ export default async function AssetDetailPage({
       include: {
         orderItem: {
           include: {
-            order: true,
             variant: { include: { product: { include: { brand: true } } } },
             cloudService: { include: { resources: { take: 1 } } },
+            order: { include: { payments: { select: { status: true } } } },
           },
         },
       },
@@ -70,21 +71,23 @@ export default async function AssetDetailPage({
   });
   const emailVerified = Boolean(owner?.emailVerifiedAt) || staff;
 
-  const pilot = isCloudOpsOrderSku(delivery.orderItem.variant.sku);
+  const liveSku = isCloudOpsOrderSku(delivery.orderItem.variant.sku);
+  const vps = isCloudOpsCustomerSku(delivery.orderItem.variant.sku);
   const mayReveal = cloudCustomerMayRevealAccess({
-    pilot,
+    pilot: liveSku,
     hasDelivery: true,
-    resourceReady: Boolean(delivery.orderItem.cloudService?.resources[0]),
+    resourceReady: cloudCustomerResourceVerified(delivery.orderItem.cloudService?.resources[0]),
   });
   let revealed: string | null = null;
   if (emailVerified && mayReveal) {
     try {
-      revealed = presentCustomerDelivery(decryptPayload(delivery.payloadEnc));
+      const plain = decryptPayload(delivery.payloadEnc);
+      revealed = vps ? presentCloudCustomerDelivery(plain) : presentCustomerDelivery(plain);
     } catch {
       revealed = "(không giải mã được)";
     }
   }
-  if (pilot && revealed) {
+  if (vps && revealed) {
     await audit("cloudops.credential_view", "Delivery", delivery.id, session.id, {
       orderItemId: delivery.orderItemId,
     });
@@ -92,8 +95,23 @@ export default async function AssetDetailPage({
 
   const receive = receiveFromDeliverable(delivery.deliverableType);
   const product = delivery.orderItem.variant.product;
-  const vps = isCloudOpsOrderSku(delivery.orderItem.variant.sku);
   const secretLabel = vps ? "Thông tin truy cập" : cms.licensesKeyLabel;
+  const serviceExpiry = delivery.orderItem.cloudService?.expiresAt ?? null;
+  const payloadExpiry = revealed ? cloudOpsCustomerExpiryLabel(revealed) : null;
+  const legacyExpiry = vps && !serviceExpiry
+    ? cloudOpsSkuExpiryDate(delivery.orderItem.variant.sku, order.paidAt ?? delivery.createdAt)
+    : null;
+  const expiryLabel = serviceExpiry
+    ? serviceExpiry.toLocaleDateString("vi-VN")
+    : payloadExpiry ?? (legacyExpiry ? legacyExpiry.toLocaleDateString("vi-VN") : null);
+  const ipv4 = delivery.orderItem.cloudService?.resources[0]?.ipv4 ?? null;
+  const portalOpen =
+    vps &&
+    cloudOpsPaymentVerified({
+      status: order.status,
+      paidAt: order.paidAt,
+      payments: order.payments,
+    });
 
   return (
     <div className="space-y-5">
@@ -116,12 +134,14 @@ export default async function AssetDetailPage({
           <span className={`${CARD_TITLE_CLASS} inline`}>{vps ? "Thông tin truy cập" : receive.label}</span>
           {" · "}
           Nhận ngày {delivery.createdAt.toLocaleString("vi-VN")}
+          {vps && expiryLabel ? ` · Hạn dùng ${expiryLabel}` : ""}
         </p>
+        {vps && ipv4 ? <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>IPv4: {ipv4}</p> : null}
       </div>
 
       <div className={CARD_PORTAL}>
         <h2 className={SUBSECTION_TITLE_CLASS}>{secretLabel}</h2>
-        {delivery.displayHint ? (
+        {!vps && delivery.displayHint ? (
           <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>{delivery.displayHint}</p>
         ) : null}
         <div className="mt-4">
@@ -149,14 +169,25 @@ export default async function AssetDetailPage({
           )}
         </div>
         <p className={`mt-3 ${CARD_META_CLASS}`}>
-          Gửi lại: {delivery.resendCount}/5 · Đơn{" "}
+          {vps ? "Đơn " : `Gửi lại: ${delivery.resendCount}/5 · Đơn `}
           <Link href={`/account/orders/${order.id}`} className={LINK_ACCENT_CLASS}>
             {order.code}
           </Link>
         </p>
-        <div className="mt-4">
-          <ResendButton deliveryId={delivery.id} />
-        </div>
+        {portalOpen ? (
+          <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>
+            Quản lý máy và hạn dùng tại{" "}
+            <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
+              trang quản lý VPS
+            </a>
+            .
+          </p>
+        ) : null}
+        {vps ? null : (
+          <div className="mt-4">
+            <ResendButton deliveryId={delivery.id} />
+          </div>
+        )}
       </div>
     </div>
   );
