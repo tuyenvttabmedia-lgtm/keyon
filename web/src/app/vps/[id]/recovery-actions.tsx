@@ -12,6 +12,7 @@ import {
   LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
 import { CARD_PORTAL, HOVER_OUTLINE_FILL, OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
+import { redirectPortalLoginIfUnauthorized } from "@/lib/portal-session-client";
 
 type SnapshotView = { createdAt: string; description: string } | null;
 
@@ -58,6 +59,9 @@ export function VpsRecoveryActions({
       body: JSON.stringify(body),
     });
     const payload = (await response.json()) as { error?: string; url?: string };
+    if (redirectPortalLoginIfUnauthorized(response.status)) {
+      throw new Error("Phiên đăng nhập đã hết. Đăng nhập lại để tiếp tục.");
+    }
     if (!response.ok) {
       throw new Error(payload.error || "Chưa thực hiện được thao tác trên máy");
     }

@@ -30,6 +30,7 @@ type FamilyResource = {
   region: string;
   osImage: string;
   providerState: string | null;
+  lastSyncedAt: Date | null;
   status: string;
   dedicatedSpec: {
     serverModel: string | null;
@@ -162,6 +163,12 @@ export function CloudFamilyDetail({
             <dt className={FORM_LABEL_CLASS}>Thanh toán</dt>
             <dd className={FIELD_VALUE_CLASS}>{orderPaid ? "Đã thanh toán" : "Chờ thanh toán"}</dd>
           </div>
+          <div>
+            <dt className={FORM_LABEL_CLASS}>Đồng bộ gần nhất</dt>
+            <dd className={FIELD_VALUE_CLASS}>
+              {dedicated?.lastSyncedAt ? dedicated.lastSyncedAt.toLocaleString("vi-VN") : "Chưa đồng bộ trạng thái máy"}
+            </dd>
+          </div>
           {family === "DEDICATED" ? (
             <div>
               <dt className={FORM_LABEL_CLASS}>Tên máy</dt>
@@ -185,7 +192,7 @@ export function CloudFamilyDetail({
                 <dd className={FIELD_VALUE_CLASS}>{osImage || recorded}</dd>
               </div>
               <div>
-                <dt className={FORM_LABEL_CLASS}>Mẫu máy</dt>
+                <dt className={FORM_LABEL_CLASS}>Dòng máy</dt>
                 <dd className={FIELD_VALUE_CLASS}>{spec?.serverModel || recorded}</dd>
               </div>
               <div>

@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Bell, CircleHelp, Headset, Search } from "lucide-react";
 import { PortalNav, type PortalNavCounts } from "./portal-nav";
+import { PortalHashScroll } from "./portal-hash-scroll";
 import {
   BADGE_CLASS,
   BODY_CLASS,
@@ -22,7 +23,7 @@ function portalSearchTarget(path: string) {
     return { action: "/hosting/websites", placeholder: "Tìm website, mã gói hoặc mã đơn Hosting..." };
   }
   if (path === "/hosting" || path.startsWith("/hosting/")) {
-    return { action: "/hosting", placeholder: "Tìm hosting, gói, mã gói hoặc mã đơn..." };
+    return { action: path === "/hosting/new" ? "/buy" : path === "/hosting/websites" ? "/hosting/websites" : "/hosting", placeholder: path === "/hosting/new" ? "Tìm gói đang bán hoặc mã gói..." : "Tìm hosting, gói, mã gói hoặc mã đơn..." };
   }
   if (path === "/billing") return { action: "/billing", placeholder: "Tìm theo mã đơn, tên dịch vụ, mã gói hoặc thanh toán..." };
   if (path === "/domains") return { action: "/domains", placeholder: "Tìm tên miền, mã gói hoặc mã đơn..." };
@@ -41,6 +42,30 @@ function portalSearchTarget(path: string) {
   if (path === "/account") return { action: "/support", placeholder: "Tìm yêu cầu hỗ trợ..." };
   if (path === "/") return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã gói hoặc mã đơn..." };
   return { action: "/servers", placeholder: "Tìm kiếm VPS, IP, mã gói hoặc mã đơn..." };
+}
+
+function portalDocumentTitle(path: string) {
+  if (path === "/") return "Tổng quan";
+  if (path === "/servers") return "Máy chủ VPS";
+  if (path === "/hosting") return "Web Hosting";
+  if (path === "/hosting/new") return "Tạo Hosting mới";
+  if (path === "/hosting/websites") return "Website của tôi";
+  if (path === "/public-cloud") return "Public Cloud";
+  if (path === "/dedicated") return "Dedicated Server";
+  if (path === "/domains") return "Tên miền";
+  if (path === "/dns") return "Quản lý DNS";
+  if (path === "/ssl") return "Chứng chỉ SSL";
+  if (path === "/console") return "Console & truy cập";
+  if (path === "/snapshots") return "Ảnh chụp máy chủ";
+  if (path === "/backup") return "Sao lưu & khôi phục";
+  if (path === "/buy") return "Đặt mua dịch vụ";
+  if (path === "/billing") return "Đơn hàng & thanh toán";
+  if (path === "/renewals") return "Gia hạn dịch vụ";
+  if (path === "/support") return "Hỗ trợ kỹ thuật";
+  if (path === "/activity") return "Lịch sử hoạt động";
+  if (path === "/account") return "Tài khoản & bảo mật";
+  if (path === "/notifications") return "Thông báo";
+  return "Chi tiết dịch vụ";
 }
 
 export function PortalChrome({
@@ -62,8 +87,13 @@ export function PortalChrome({
   const search = portalSearchTarget(path);
   const initial = displayName.trim().slice(0, 1).toUpperCase() || "K";
 
+  useEffect(() => {
+    document.title = `${portalDocumentTitle(path)} · Cloud Portal KEYON`;
+  }, [path]);
+
   return (
     <div className="min-h-screen bg-navy-soft">
+      <PortalHashScroll />
       <div className="flex min-h-screen">
         <aside className="hidden w-72 shrink-0 flex-col bg-navy px-4 py-5 text-white lg:flex">
           <Link href="/" className="flex items-center gap-2 px-2">
@@ -106,6 +136,7 @@ export function PortalChrome({
                   placeholder={search.placeholder}
                   keepView={
                     path === "/servers" ||
+                    path === "/hosting" ||
                     path === "/billing" ||
                     path === "/renewals" ||
                     path === "/activity" ||
@@ -215,7 +246,7 @@ function PortalSearch({
   return (
     <form action={action} method="get" className="relative min-w-[12rem] flex-1">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-      {keepView && view && ["active", "expiring", "expired", "open", "failed", "paid", "unpaid", "unread", "read", "done"].includes(view) ? (
+      {keepView && view && ["active", "expiring", "expired", "open", "failed", "paid", "pending", "unpaid", "unread", "read", "done"].includes(view) ? (
         <input type="hidden" name="view" value={view} />
       ) : null}
       {keepSupportContext && ["dns", "ssl", "hosting", "reinstall", "vps", "dedicated", "public-cloud"].includes(topic) ? (
@@ -223,9 +254,11 @@ function PortalSearch({
       ) : null}
       {(keepSupportContext || keepOrder) && /^[a-z0-9_-]{8,64}$/i.test(order) ? <input type="hidden" name="order" value={order} /> : null}
       <input
+        key={`${action}:${query}`}
         name="q"
         defaultValue={query}
         placeholder={placeholder}
+        aria-label="Tìm kiếm trên Cloud Portal"
         className={`h-10 w-full rounded-xl border border-border bg-navy-soft pl-9 pr-3 ${INPUT_TEXT_CLASS}`}
       />
     </form>

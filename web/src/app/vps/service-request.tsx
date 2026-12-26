@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CTA_LABEL_CLASS,
@@ -10,6 +10,8 @@ import {
   INPUT_TEXT_CLASS,
 } from "@/storefront/typography";
 import { CTA_PRIMARY_EFFECT, OPACITY_DISABLED_BUSY } from "@/storefront/effects";
+import { PORTAL_HOSTING_DRAFT_KEY, readPortalHostingDraft } from "@/lib/portal-hosting-draft";
+import { redirectPortalLoginIfUnauthorized } from "@/lib/portal-session-client";
 
 export function PortalServiceRequest({
   subjectPrefix,
@@ -18,6 +20,7 @@ export function PortalServiceRequest({
   fields,
   submitLabel,
   initialOrderId = "",
+  hydrateHostingDraft = false,
 }: {
   subjectPrefix: string;
   defaultSubject: string;
@@ -25,6 +28,7 @@ export function PortalServiceRequest({
   fields: { name: string; label: string; placeholder?: string; required?: boolean; multiline?: boolean; defaultValue?: string }[];
   submitLabel: string;
   initialOrderId?: string;
+  hydrateHostingDraft?: boolean;
 }) {
   const router = useRouter();
   const initialValues = Object.fromEntries(fields.filter((field) => field.defaultValue).map((field) => [field.name, field.defaultValue ?? ""]));
@@ -34,6 +38,17 @@ export function PortalServiceRequest({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (!hydrateHostingDraft) return;
+    const draft = readPortalHostingDraft();
+    if (!draft) return;
+    setValues((current) => ({
+      ...current,
+      site: current.site || draft.siteName,
+      domain: current.domain || draft.domain,
+    }));
+  }, [hydrateHostingDraft]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -65,6 +80,7 @@ export function PortalServiceRequest({
         }),
       });
       const payload = (await response.json()) as { error?: string };
+      if (redirectPortalLoginIfUnauthorized(response.status)) return;
       if (!response.ok) {
         setError(payload.error || "Chưa gửi được yêu cầu");
         return;
@@ -72,6 +88,9 @@ export function PortalServiceRequest({
       setValues(initialValues);
       setOrderId(preferredOrderId);
       setDone(true);
+      if (hydrateHostingDraft && typeof window !== "undefined") {
+        window.sessionStorage.removeItem(PORTAL_HOSTING_DRAFT_KEY);
+      }
       router.refresh();
     } catch {
       setError("Chưa gửi được yêu cầu");

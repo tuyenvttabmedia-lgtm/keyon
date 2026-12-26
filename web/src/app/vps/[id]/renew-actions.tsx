@@ -10,6 +10,7 @@ import {
   LINK_ACCENT_CLASS,
 } from "@/storefront/typography";
 import { OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
+import { redirectPortalLoginIfUnauthorized } from "@/lib/portal-session-client";
 
 const TERM_LABEL: Record<(typeof CLOUDOPS_PILOT_SKUS)[number], string> = {
   "KYN-CS-VPS2-1M": "1 tháng",
@@ -40,6 +41,7 @@ export function VpsRenewActions({
         body: JSON.stringify({ sku }),
       });
       const body = (await response.json()) as { checkoutUrl?: string; error?: string };
+      if (redirectPortalLoginIfUnauthorized(response.status)) return;
       if (!response.ok || !body.checkoutUrl) {
         setError(body.error || "Chưa tạo được đơn gia hạn");
         return;

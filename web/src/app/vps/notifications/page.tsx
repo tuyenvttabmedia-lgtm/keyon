@@ -29,8 +29,8 @@ export default async function VpsNotificationsPage({
     <div className="space-y-5">
       <PortalPageHeader icon={Bell} title="Thông báo" lead="Thông báo đơn hàng, dịch vụ và hỗ trợ của tài khoản đang đăng nhập." />
       <div className="grid gap-3 sm:grid-cols-2">
-        <PortalKpi icon={Bell} tone="bg-sky-50 text-sky-700" label="Thông báo" value={notificationTotal} />
-        <PortalKpi icon={Bell} tone="bg-amber-50 text-amber-700" label="Chưa đọc" value={unread} />
+        <PortalKpi icon={Bell} tone="bg-sky-50 text-sky-700" label="Thông báo" value={notificationTotal} href="/notifications" />
+        <PortalKpi icon={Bell} tone="bg-amber-50 text-amber-700" label="Chưa đọc" value={unread} href="/notifications?view=unread" />
       </div>
       <div className="flex flex-wrap gap-3">
         <Link href={portalListHref("/notifications", { q: query })} className={view !== "unread" && view !== "read" ? TAB_ACTIVE_CLASS : TAB_CLASS}>

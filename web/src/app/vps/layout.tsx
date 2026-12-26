@@ -27,6 +27,7 @@ export default async function VpsPortalLayout({ children }: { children: React.Re
     countPortalHostingPurchases(actor, true),
     countPortalUnreadNotifications(session.id),
   ]);
+  const expiredVps = Math.max(0, allVps - activeVps);
   return (
     <PortalChrome
       displayName={displayName}
@@ -36,6 +37,7 @@ export default async function VpsPortalLayout({ children }: { children: React.Re
         all: allVps,
         active: activeVps,
         expiring: expiringVps,
+        expired: expiredVps,
         hosting: hostingPaid,
         notifications: unreadNotifications,
       }}

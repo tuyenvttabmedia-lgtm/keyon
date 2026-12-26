@@ -67,10 +67,10 @@ export default async function VpsActivityPage({
         lead="Nhật ký thao tác trên dịch vụ cloud và yêu cầu hỗ trợ của tài khoản."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Activity} tone="bg-sky-50 text-sky-700" label="Thao tác đã ghi" value={operationTotal} />
-        <PortalKpi icon={Clock3} tone="bg-amber-50 text-amber-700" label="Đang xử lý" value={openTotal} />
-        <PortalKpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Dịch vụ liên quan" value={serviceTotal} />
-        <PortalKpi icon={Headphones} tone="bg-violet-50 text-violet-700" label="Yêu cầu hỗ trợ" value={ticketTotal} />
+        <PortalKpi icon={Activity} tone="bg-sky-50 text-sky-700" label="Thao tác đã ghi" value={operationTotal} href="/activity" />
+        <PortalKpi icon={Clock3} tone="bg-amber-50 text-amber-700" label="Đang xử lý" value={openTotal} href="/activity?view=open" />
+        <PortalKpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Dịch vụ liên quan" value={serviceTotal} href="/servers" />
+        <PortalKpi icon={Headphones} tone="bg-violet-50 text-violet-700" label="Yêu cầu hỗ trợ" value={ticketTotal} href="/support" />
       </div>
       <div className="flex flex-wrap gap-3">
         <Link href={portalListHref("/activity", { q: query })} className={view !== "open" && view !== "failed" ? TAB_ACTIVE_CLASS : TAB_CLASS}>Tất cả</Link>

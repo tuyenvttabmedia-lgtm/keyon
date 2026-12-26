@@ -125,6 +125,7 @@ export default async function VpsHostingWebsitesPage({
           submitLabel="Gửi yêu cầu Hosting"
           orders={requestOrders}
           initialOrderId={initialOrderId}
+          hydrateHostingDraft
           fields={[
             { name: "site", label: "Tên website", placeholder: "Tên website của bạn", required: true },
             { name: "domain", label: "Tên miền", placeholder: "tenmien.vn", required: true },

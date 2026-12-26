@@ -10,6 +10,7 @@ import {
   INPUT_TEXT_CLASS,
 } from "@/storefront/typography";
 import { CTA_PRIMARY_EFFECT, OPACITY_DISABLED_BUSY } from "@/storefront/effects";
+import { redirectPortalLoginIfUnauthorized } from "@/lib/portal-session-client";
 
 export function PortalSupportForm({
   orders,
@@ -51,6 +52,7 @@ export function PortalSupportForm({
         }),
       });
       const payload = (await response.json()) as { error?: string };
+      if (redirectPortalLoginIfUnauthorized(response.status)) return;
       if (!response.ok) {
         setError(payload.error || "Chưa gửi được yêu cầu hỗ trợ");
         return;

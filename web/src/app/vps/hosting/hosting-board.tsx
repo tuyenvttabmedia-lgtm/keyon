@@ -53,6 +53,7 @@ export function HostingBoard({
   services,
   storefront,
   initialQuery,
+  initialView = "all",
   catalogOpen,
   listCapped,
   totals,
@@ -60,12 +61,13 @@ export function HostingBoard({
   services: HostingRow[];
   storefront: string;
   initialQuery: string;
+  initialView?: "all" | "paid" | "pending";
   catalogOpen: boolean;
   listCapped?: boolean;
   totals?: { all: number; paid: number; pending: number };
 }) {
   const [query, setQuery] = useState(initialQuery);
-  const [tab, setTab] = useState<"all" | "paid" | "pending">("all");
+  const [tab, setTab] = useState<"all" | "paid" | "pending">(initialView);
   const [plan, setPlan] = useState("all");
   const [status, setStatus] = useState("all");
   const [view, setView] = useState<"list" | "grid">("list");
@@ -101,6 +103,14 @@ export function HostingBoard({
           <div>
             <h1 className={SECTION_TITLE_CLASS}>Hosting</h1>
             <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Danh sách dịch vụ Hosting thuộc tài khoản của bạn.</p>
+            {initialView === "paid" || initialView === "pending" ? (
+              <p className={`mt-2 ${CARD_META_CLASS}`}>
+                {initialView === "paid" ? "Đang xem Hosting đã thanh toán." : "Đang xem Hosting chờ thanh toán."}{" "}
+                <Link href="/hosting" className={LINK_ACCENT_CLASS}>
+                  Xem tất cả Hosting
+                </Link>
+              </p>
+            ) : null}
           </div>
         </div>
         <Link
@@ -112,10 +122,10 @@ export function HostingBoard({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số Hosting" value={String(counts.all)} />
-        <Kpi icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={String(counts.paid)} />
+        <Kpi href="/hosting" icon={Server} tone="bg-sky-50 text-sky-700" label="Tổng số Hosting" value={String(counts.all)} />
+        <Kpi href="/hosting?view=paid" icon={CheckCircle2} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={String(counts.paid)} />
         <Kpi icon={Database} tone="bg-violet-50 text-violet-700" label="Tài nguyên Hosting" value="Gửi yêu cầu" href="/hosting/websites#hosting-request" />
-        <Kpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={String(counts.pending)} />
+        <Kpi href="/hosting?view=pending" icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Chờ thanh toán" value={String(counts.pending)} />
       </div>
 
       <section className={CARD_PORTAL}>

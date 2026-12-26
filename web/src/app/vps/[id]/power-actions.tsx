@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CARD_META_CLASS, CTA_COMPACT_CLASS, FORM_ERROR_CLASS, LINK_ACCENT_CLASS } from "@/storefront/typography";
 import { HOVER_OUTLINE_FILL, OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
+import { redirectPortalLoginIfUnauthorized } from "@/lib/portal-session-client";
 
 const ACTIONS = [
   { id: "start", label: "Bật máy" },
@@ -47,6 +48,7 @@ export function VpsPowerActions({
         body: JSON.stringify({ action }),
       });
       const body = (await response.json()) as { error?: string };
+      if (redirectPortalLoginIfUnauthorized(response.status)) return;
       if (!response.ok) {
         setError(body.error || "Chưa thực hiện được thao tác trên máy");
         return;

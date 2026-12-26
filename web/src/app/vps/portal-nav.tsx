@@ -28,6 +28,7 @@ export type PortalNavCounts = {
   all: number;
   active: number;
   expiring: number;
+  expired: number;
   hosting: number;
   notifications: number;
 };
@@ -74,7 +75,7 @@ export function PortalNav({
   const params = useSearchParams();
   const view = params.get("view") || "all";
   const query = (params.get("q") ?? "").trim();
-  const serversHref = (nextView?: "active" | "expiring") => {
+  const serversHref = (nextView?: "active" | "expiring" | "expired") => {
     const search = new URLSearchParams();
     if (nextView) search.set("view", nextView);
     if (query && (path === "/servers" || path.startsWith("/servers"))) search.set("q", query);
@@ -94,6 +95,7 @@ export function PortalNav({
           <Child href={serversHref()} label="Tất cả VPS" count={counts.all} active={vpsOn && view === "all" && path === "/servers"} onNavigate={onNavigate} />
           <Child href={serversHref("active")} label="VPS đang hoạt động" count={counts.active} active={path === "/servers" && view === "active"} onNavigate={onNavigate} />
           <Child href={serversHref("expiring")} label="VPS sắp hết hạn" count={counts.expiring} active={path === "/servers" && view === "expiring"} onNavigate={onNavigate} />
+          <Child href={serversHref("expired")} label="VPS hết hạn" count={counts.expired} active={path === "/servers" && view === "expired"} onNavigate={onNavigate} />
         </div>
         <NavLink href="/hosting" label="Web Hosting" icon={HardDrive} active={hostingOn} onNavigate={onNavigate} />
         <div className="space-y-1 pl-4">

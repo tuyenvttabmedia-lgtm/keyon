@@ -25,7 +25,8 @@ export default async function VpsServersPage({
     countCustomerCloudServices(actor, { family: "VPS", providerState: "running" }),
     countCustomerCloudServices(actor, { family: "VPS", providerState: "stopped" }),
   ]);
-  const initialView = view === "active" || view === "expiring" ? view : "all";
+  const initialView = view === "active" || view === "expiring" || view === "expired" ? view : "all";
+  const expiredVps = Math.max(0, vpsTotal - activeVps);
   const machines = data.machines.filter((machine) => machine.family === "VPS");
   return (
     <ServersBoard
@@ -45,7 +46,7 @@ export default async function VpsServersPage({
       initialView={initialView}
       listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       pendingCapped={portalListCapped(pending.length, PORTAL_PENDING_TAKE)}
-      totals={{ all: vpsTotal, active: activeVps, expiring: expiringVps, running: runningVps, stopped: stoppedVps }}
+      totals={{ all: vpsTotal, active: activeVps, expiring: expiringVps, expired: expiredVps, running: runningVps, stopped: stoppedVps }}
     />
   );
 }

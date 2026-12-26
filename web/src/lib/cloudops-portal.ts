@@ -41,6 +41,7 @@ export function safePortalReturnPath(value: string | null | undefined) {
       view === "open" ||
       view === "failed" ||
       view === "paid" ||
+      view === "pending" ||
       view === "unpaid" ||
       view === "unread" ||
       view === "read" ||

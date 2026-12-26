@@ -50,10 +50,10 @@ export default async function VpsRenewalsPage({
         lead="Theo dõi hạn dùng VPS và tạo đơn gia hạn trên trang máy. Máy chỉ được gia hạn sau khi thanh toán hợp lệ."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={vpsTotal} />
-        <PortalKpi icon={RefreshCw} tone="bg-emerald-50 text-emerald-700" label="Còn hạn" value={activeVps} />
-        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={expiring} />
-        <PortalKpi icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Hết hạn hoặc tạm dừng" value={expired} />
+        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={vpsTotal} href="/renewals" />
+        <PortalKpi icon={RefreshCw} tone="bg-emerald-50 text-emerald-700" label="Còn hạn" value={activeVps} href="/servers?view=active" />
+        <PortalKpi icon={CalendarClock} tone="bg-amber-50 text-amber-700" label="Sắp hết hạn" value={expiring} href="/renewals?view=expiring" />
+        <PortalKpi icon={CalendarClock} tone="bg-violet-50 text-violet-700" label="Hết hạn hoặc tạm dừng" value={expired} href="/renewals?view=expired" />
       </div>
       {unpaidRenewals.length > 0 ? (
         <section className={CARD_PORTAL}>

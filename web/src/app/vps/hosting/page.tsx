@@ -9,10 +9,11 @@ export const dynamic = "force-dynamic";
 export default async function VpsHostingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; view?: string }>;
 }) {
   const { session, storefront } = await requirePortalPage();
-  const { q } = await searchParams;
+  const { q, view } = await searchParams;
+  const initialView = view === "paid" || view === "pending" ? view : "all";
   const actor = { id: session.id, email: session.email };
   const [purchases, catalog, hostingTotal, hostingPaid, hostingPending] = await Promise.all([
     loadPortalHostingPurchases(actor),
@@ -25,6 +26,7 @@ export default async function VpsHostingPage({
     <HostingBoard
       storefront={storefront}
       initialQuery={(q ?? "").trim()}
+      initialView={initialView}
       catalogOpen={catalog.length > 0}
       listCapped={portalListCapped(purchases.length, PORTAL_PURCHASE_TAKE)}
       totals={{ all: hostingTotal, paid: hostingPaid, pending: hostingPending }}

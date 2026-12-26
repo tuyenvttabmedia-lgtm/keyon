@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CTA_COMPACT_CLASS, FORM_ERROR_CLASS } from "@/storefront/typography";
 import { HOVER_OUTLINE_FILL, OPACITY_DISABLED } from "@/storefront/effects";
+import { redirectPortalLoginIfUnauthorized } from "@/lib/portal-session-client";
 
 export function NotificationActions({ id, all }: { id?: string; all?: boolean }) {
   const router = useRouter();
@@ -20,6 +21,7 @@ export function NotificationActions({ id, all }: { id?: string; all?: boolean })
         body: JSON.stringify(all ? { all: true } : { id }),
       });
       const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (redirectPortalLoginIfUnauthorized(response.status)) return;
       if (!response.ok) {
         setError(payload?.error || "Chưa cập nhật được thông báo");
         return;

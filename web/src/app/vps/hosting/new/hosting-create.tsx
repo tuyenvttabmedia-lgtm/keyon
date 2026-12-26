@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, HardDrive, Scale, ShoppingCart } from "lucide-react";
 import type { HostingCatalogPlan, HostingCatalogProduct, HostingCatalogVariant } from "@/server/cloudops/hosting-catalog";
@@ -28,6 +28,7 @@ import {
 } from "@/storefront/typography";
 import { CARD_PORTAL, CTA_PRIMARY_EFFECT, ELEVATION_NONE, TRANSITION_COLORS } from "@/storefront/effects";
 import { portalProductHref } from "@/lib/portal-copy";
+import { readPortalHostingDraft, writePortalHostingDraft } from "@/lib/portal-hosting-draft";
 
 type PlanChoice = {
   product: HostingCatalogProduct;
@@ -70,7 +71,20 @@ export function HostingCreate({
   const [siteName, setSiteName] = useState("");
   const [domain, setDomain] = useState("");
   const [compareOpen, setCompareOpen] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
   const canContinue = Boolean(selected && variant);
+
+  useEffect(() => {
+    const draft = readPortalHostingDraft();
+    if (draft?.siteName) setSiteName(draft.siteName);
+    if (draft?.domain) setDomain(draft.domain);
+    setDraftReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    writePortalHostingDraft({ siteName, domain });
+  }, [draftReady, siteName, domain]);
   const discount = variant ? discountPercent(variant) : null;
   const savings = variant?.compareAtPriceVnd && discount ? variant.compareAtPriceVnd - variant.priceVnd : 0;
 
@@ -281,11 +295,11 @@ export function HostingCreate({
                 <p className={`mt-3 ${EMPTY_BODY_CLASS}`}>Chưa có gói Hosting để đặt hàng.</p>
               )}
               <p className={`mt-4 ${SECTION_LEAD_CLASS}`}>
-                Đặt hàng và thanh toán trên trang sản phẩm KEYON. Tên website và tên miền dự kiến chưa gắn vào đơn; sau khi thanh toán, gửi lại thông tin này trên{" "}
+                Đặt hàng và thanh toán trên trang sản phẩm KEYON. Tên website và tên miền dự kiến chưa gắn vào đơn. Sau khi thanh toán, trang{" "}
                 <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
                   Website của tôi
                 </Link>{" "}
-                để KEYON đối chiếu.
+                sẽ điền sẵn thông tin này để bạn gửi yêu cầu cho KEYON đối chiếu.
               </p>
             </section>
           ) : null}

@@ -24,8 +24,8 @@ export default async function VpsAccountPage() {
         action={{ href: `${storefront}/account/profile`, label: "Mở hồ sơ KEYON", external: true }}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <PortalKpi icon={Headphones} tone="bg-sky-50 text-sky-700" label="Yêu cầu hỗ trợ đang mở" value={openTickets} />
-        <PortalKpi icon={Bell} tone="bg-emerald-50 text-emerald-700" label="Thông báo chưa đọc" value={unread} />
+        <PortalKpi icon={Headphones} tone="bg-sky-50 text-sky-700" label="Yêu cầu hỗ trợ đang mở" value={openTickets} href="/support?view=open" />
+        <PortalKpi icon={Bell} tone="bg-emerald-50 text-emerald-700" label="Thông báo chưa đọc" value={unread} href="/notifications?view=unread" />
         <PortalKpi icon={MessageSquare} tone="bg-violet-50 text-violet-700" label="Yêu cầu đã gửi" value={ticketTotal} href="/support" />
       </div>
       <section className={CARD_PORTAL}>

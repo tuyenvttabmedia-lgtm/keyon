@@ -112,10 +112,10 @@ export default async function VpsBillingPage({
         action={{ href: `${storefront}/account/orders`, label: "Xem đơn trên KEYON", external: true }}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Receipt} tone="bg-sky-50 text-sky-700" label="Tổng đơn" value={orderTotal} />
-        <PortalKpi icon={Wallet} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={paid} />
-        <PortalKpi icon={CreditCard} tone="bg-amber-50 text-amber-700" label="Chưa thanh toán" value={unpaid} />
-        <PortalKpi icon={Wallet} tone="bg-violet-50 text-violet-700" label="Giá trị đã thanh toán" value={`${paidTotal.toLocaleString("vi-VN")} ₫`} />
+        <PortalKpi icon={Receipt} tone="bg-sky-50 text-sky-700" label="Tổng đơn" value={orderTotal} href="/billing" />
+        <PortalKpi icon={Wallet} tone="bg-emerald-50 text-emerald-700" label="Đã thanh toán" value={paid} href="/billing?view=paid" />
+        <PortalKpi icon={CreditCard} tone="bg-amber-50 text-amber-700" label="Chưa thanh toán" value={unpaid} href="/billing?view=unpaid" />
+        <PortalKpi icon={Wallet} tone="bg-violet-50 text-violet-700" label="Giá trị đã thanh toán" value={`${paidTotal.toLocaleString("vi-VN")} ₫`} href="/billing?view=paid" />
       </div>
       {requestedOrder ? (
         <p className={CARD_META_CLASS}>

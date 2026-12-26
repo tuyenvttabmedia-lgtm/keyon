@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { redirectPortalLoginIfUnauthorized } from "@/lib/portal-session-client";
 import {
   CalendarClock,
   Copy,
@@ -71,10 +72,10 @@ export function ServersBoard({
   pendingOrders?: { id: string; code: string; statusLabel: string; paid: boolean; plan?: string; sku?: string }[];
   storefront: string;
   initialQuery: string;
-  initialView?: "all" | "active" | "expiring";
+  initialView?: "all" | "active" | "expiring" | "expired";
   listCapped?: boolean;
   pendingCapped?: boolean;
-  totals?: { all: number; active: number; expiring: number; running: number; stopped: number };
+  totals?: { all: number; active: number; expiring: number; expired: number; running: number; stopped: number };
 }) {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
@@ -93,6 +94,7 @@ export function ServersBoard({
   const scoped = machines.filter((machine) => {
     if (initialView === "active" && !machine.active) return false;
     if (initialView === "expiring" && !(machine.active && machine.daysLeft <= 7)) return false;
+    if (initialView === "expired" && machine.active && machine.daysLeft >= 0) return false;
     return true;
   });
   const osOptions = useMemo(() => [...new Set(scoped.map((row) => row.osImage).filter(Boolean))], [scoped]);
@@ -174,6 +176,7 @@ export function ServersBoard({
           body: JSON.stringify({ action }),
         });
         const body = (await response.json()) as { error?: string };
+        if (redirectPortalLoginIfUnauthorized(response.status)) return;
         if (!response.ok) {
           setError(body.error || `Chưa ${label} được ${machine.name}`);
           return;
@@ -198,9 +201,13 @@ export function ServersBoard({
           <div>
             <h1 className={SECTION_TITLE_CLASS}>Máy chủ VPS</h1>
             <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Theo dõi máy chủ VPS đã ghi nhận, hạn dùng và thao tác trên từng máy.</p>
-            {initialView === "active" || initialView === "expiring" ? (
+            {initialView === "active" || initialView === "expiring" || initialView === "expired" ? (
               <p className={`mt-2 ${CARD_META_CLASS}`}>
-                {initialView === "active" ? "Đang xem VPS còn hạn." : "Đang xem VPS sắp hết hạn trong 7 ngày."}{" "}
+                {initialView === "active"
+                  ? "Đang xem VPS còn hạn."
+                  : initialView === "expiring"
+                    ? "Đang xem VPS sắp hết hạn trong 7 ngày."
+                    : "Đang xem VPS đã hết hạn hoặc không còn hạn dùng."}{" "}
                 <Link href="/servers" className={LINK_ACCENT_CLASS}>
                   Xem tất cả VPS
                 </Link>
@@ -218,20 +225,32 @@ export function ServersBoard({
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
+          href={initialView === "all" ? "/servers" : `/servers?view=${initialView}`}
           icon={Server}
           tone="bg-sky-50 text-sky-700"
-          label={initialView === "active" ? "VPS còn hạn" : initialView === "expiring" ? "VPS sắp hết hạn" : "Tổng số VPS"}
+          label={
+            initialView === "active"
+              ? "VPS còn hạn"
+              : initialView === "expiring"
+                ? "VPS sắp hết hạn"
+                : initialView === "expired"
+                  ? "VPS hết hạn"
+                  : "Tổng số VPS"
+          }
           value={
             initialView === "active"
               ? (totals?.active ?? counts.all)
               : initialView === "expiring"
                 ? (totals?.expiring ?? counts.all)
-                : (totals?.all ?? counts.all)
+                : initialView === "expired"
+                  ? (totals?.expired ?? counts.all)
+                  : (totals?.all ?? counts.all)
           }
         />
-        <Kpi icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang chạy" value={initialView === "all" ? (totals?.running ?? counts.running) : counts.running} />
-        <Kpi icon={Pause} tone="bg-amber-50 text-amber-700" label="Đã dừng" value={initialView === "all" ? (totals?.stopped ?? counts.stopped) : counts.stopped} />
+        <Kpi href="/servers" icon={Play} tone="bg-emerald-50 text-emerald-700" label="Đang chạy" value={initialView === "all" ? (totals?.running ?? counts.running) : counts.running} />
+        <Kpi href="/servers" icon={Pause} tone="bg-amber-50 text-amber-700" label="Đã dừng" value={initialView === "all" ? (totals?.stopped ?? counts.stopped) : counts.stopped} />
         <Kpi
+          href="/servers?view=expiring"
           icon={CalendarClock}
           tone="bg-violet-50 text-violet-700"
           label="Sắp hết hạn (≤ 7 ngày)"
@@ -378,7 +397,9 @@ export function ServersBoard({
                   ? "Không có VPS còn hạn"
                   : scoped.length === 0 && initialView === "expiring"
                     ? "Không có VPS sắp hết hạn"
-                    : "Không có máy khớp bộ lọc"}
+                    : scoped.length === 0 && initialView === "expired"
+                      ? "Không có VPS hết hạn"
+                      : "Không có máy khớp bộ lọc"}
             </p>
             <p className={`mt-2 ${EMPTY_BODY_CLASS}`}>
               {machines.length === 0
@@ -627,14 +648,16 @@ function Kpi({
   tone,
   label,
   value,
+  href,
 }: {
   icon: typeof Server;
   tone: string;
   label: string;
   value: number;
+  href: string;
 }) {
   return (
-    <section className={CARD_PORTAL}>
+    <Link href={href} className={`${CARD_PORTAL} block`}>
       <div className="flex items-center gap-3">
         <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}>
           <Icon className="h-5 w-5" aria-hidden />
@@ -644,6 +667,6 @@ function Kpi({
           <p className={`mt-1 ${STAT_VALUE_CLASS}`}>{value}</p>
         </div>
       </div>
-    </section>
+    </Link>
   );
 }
