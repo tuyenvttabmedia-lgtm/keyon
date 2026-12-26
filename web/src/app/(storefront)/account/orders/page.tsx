@@ -97,7 +97,7 @@ export default async function OrdersPage({ searchParams }: Props) {
         items: {
           include: {
             deliveries: true,
-            variant: { include: { product: true } },
+            variant: { include: { product: { include: { brand: true } } } },
           },
         },
         payments: { orderBy: { createdAt: "desc" }, take: 1 },
@@ -138,6 +138,8 @@ export default async function OrdersPage({ searchParams }: Props) {
       statusSub: status.statusSub,
       statusTone: status.statusTone,
       productTitle,
+      productName: primary?.variant.product.name ?? productTitle,
+      brandName: primary?.variant.product.brand.name ?? "",
       productImageUrl: gallery[0] ?? null,
       quantity: qty || 1,
       paymentMethodLabel: paymentMethodLabel(payment?.provider),

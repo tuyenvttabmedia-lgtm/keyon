@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AccountCopy } from "@/storefront/lib/account-cms";
+import { orderThumbMark } from "@/storefront/lib/order-thumb";
 import { StoreButton } from "@/storefront/components/StoreButton";
 import { PortalMenu } from "@/components/PortalMenu";
 import {
@@ -63,6 +64,8 @@ export type OrderListItem = {
   statusSub: string;
   statusTone: OrderListStatusTone;
   productTitle: string;
+  productName: string;
+  brandName: string;
   productImageUrl: string | null;
   quantity: number;
   paymentMethodLabel: string;
@@ -531,7 +534,7 @@ function OrderRow({
               />
             ) : (
               <div className="flex h-full items-center justify-center text-[10px] font-bold text-navy">
-                KEY
+                {orderThumbMark(item.brandName, item.productName)}
               </div>
             )}
           </div>

@@ -6,6 +6,7 @@ import type { AccountCopy } from "@/storefront/lib/account-cms";
 import { CopyButton } from "@/storefront/components/CopyButton";
 import { LicenseKeyReveal } from "@/storefront/components/checkout/LicenseKeyReveal";
 import { formatCheckoutVnd } from "@/storefront/components/checkout/CheckoutView";
+import { orderThumbMark } from "@/storefront/lib/order-thumb";
 import {
   IconHeadset,
   IconShieldCheck,
@@ -203,7 +204,7 @@ export function OrderDetailView({
                         />
                       ) : (
                         <div className="flex h-full items-center justify-center text-xs font-bold text-navy">
-                          {line.brandName.slice(0, 3)}
+                          {orderThumbMark(line.brandName, line.productName)}
                         </div>
                       )}
                     </div>

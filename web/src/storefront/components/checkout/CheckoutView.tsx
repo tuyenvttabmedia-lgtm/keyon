@@ -33,6 +33,7 @@ import {
   TRANSITION_UI,
 } from "@/storefront/effects";
 import { LICENSE_TERM_LABELS, type LicenseTermCode } from "@/storefront/lib/license-catalog";
+import { orderThumbMark } from "@/storefront/lib/order-thumb";
 
 export type CheckoutOrderInfo = {
   id: string;
@@ -218,7 +219,14 @@ export function CheckoutSummaryAside({
                   className="object-contain p-0.5"
                   sizes="56px"
                 />
-              ) : null}
+              ) : (
+                <div
+                  className={`flex h-full items-center justify-center ${BADGE_CLASS} text-navy`}
+                  aria-hidden
+                >
+                  {orderThumbMark(item.brandName, item.productName)}
+                </div>
+              )}
             </div>
             <div className="min-w-0">
               <p className={`truncate ${CARD_TITLE_CLASS}`}>{planHeading(item)}</p>
@@ -405,7 +413,7 @@ export function CheckoutView({
                       <div
                         className={`flex h-full items-center justify-center ${BADGE_CLASS} text-navy`}
                       >
-                        {item.brandName.slice(0, 3)}
+                        {orderThumbMark(item.brandName, item.productName)}
                       </div>
                     )}
                   </div>

@@ -44,6 +44,7 @@ import {
   type CheckoutItemInfo,
   type CheckoutOrderInfo,
 } from "./CheckoutView";
+import { orderThumbMark } from "@/storefront/lib/order-thumb";
 import { LicenseKeyReveal } from "./LicenseKeyReveal";
 import {
   successLead,
@@ -240,7 +241,7 @@ export function CheckoutSuccessView({
                       <div
                         className={`flex h-full items-center justify-center ${BADGE_CLASS} text-navy`}
                       >
-                        {item.brandName.slice(0, 3)}
+                        {orderThumbMark(item.brandName, item.productName)}
                       </div>
                     )}
                   </div>
@@ -334,7 +335,14 @@ export function CheckoutSuccessView({
                         className="object-cover"
                         sizes="56px"
                       />
-                    ) : null}
+                    ) : (
+                      <div
+                        className={`flex h-full items-center justify-center ${BADGE_CLASS} text-navy`}
+                        aria-hidden
+                      >
+                        {orderThumbMark(item.brandName, item.productName)}
+                      </div>
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className={`truncate ${CARD_TITLE_CLASS}`}>{item.productName}</p>

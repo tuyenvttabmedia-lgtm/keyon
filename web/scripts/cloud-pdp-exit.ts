@@ -27,6 +27,7 @@ import {
   parseCloudGuideSteps,
   usesCloudPdpTemplate,
 } from "../src/storefront/lib/cloud-pdp";
+import { orderThumbMark } from "../src/storefront/lib/order-thumb";
 
 const root = path.join(__dirname, "..");
 const fail = (id: string, msg: string) => {
@@ -412,4 +413,34 @@ if (
   pass("18", "existing PdpView, security, Windows, Office, creative, and backup templates remain");
 } else {
   fail("18", "existing PDP views missing");
+}
+
+if (
+  orderThumbMark("KEYON", "Web Hosting") === "WEB" &&
+  orderThumbMark("KEYON", "VPS Linux") === "VPS" &&
+  orderThumbMark("KEYON", "VPS Windows") === "VPS" &&
+  orderThumbMark("KEYON", "Dedicated Server") === "DS" &&
+  orderThumbMark("Autodesk", "Autodesk AutoCAD LT 2027") === "Aut" &&
+  orderThumbMark("KEYON", "Web Hosting") !== "KEY"
+) {
+  pass("19", "cloud order thumbnail uses the service mark instead of KEY");
+} else {
+  fail("19", "cloud order thumbnail still falls back to the brand mark");
+}
+
+const checkoutThumb = [
+  read("src/storefront/components/checkout/CheckoutView.tsx"),
+  read("src/storefront/components/checkout/CheckoutConfirmView.tsx"),
+  read("src/storefront/components/checkout/CheckoutSuccessView.tsx"),
+  read("src/storefront/components/account/OrdersView.tsx"),
+  read("src/storefront/components/account/OrderDetailView.tsx"),
+].join("\n");
+if (
+  checkoutThumb.includes("orderThumbMark(") &&
+  !checkoutThumb.includes("brandName.slice(0, 3)") &&
+  !checkoutThumb.includes(">\n                KEY\n")
+) {
+  pass("19b", "checkout and order thumbnails no longer hardcode KEY");
+} else {
+  fail("19b", "checkout or order thumbnail still shows the brand initials");
 }

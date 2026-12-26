@@ -41,6 +41,7 @@ import {
   type CheckoutItemInfo,
   type CheckoutOrderInfo,
 } from "./CheckoutView";
+import { orderThumbMark } from "@/storefront/lib/order-thumb";
 
 const CARD =
   `rounded-2xl border border-border bg-white p-5 ${ELEVATION_NONE} sm:p-6`;
@@ -220,7 +221,7 @@ export function CheckoutConfirmView({
                     <div
                       className={`flex h-full items-center justify-center ${BADGE_CLASS} text-navy`}
                     >
-                      {item.brandName.slice(0, 3)}
+                      {orderThumbMark(item.brandName, item.productName)}
                     </div>
                   )}
                 </div>

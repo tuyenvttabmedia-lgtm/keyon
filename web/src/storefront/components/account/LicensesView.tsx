@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import type { AccountCopy } from "@/storefront/lib/account-cms";
 import { LicenseKeyReveal } from "@/storefront/components/checkout/LicenseKeyReveal";
+import { orderThumbMark } from "@/storefront/lib/order-thumb";
 import { IconShieldCheck } from "@/storefront/components/icons/StoreIcons";
 import { StoreButton } from "@/storefront/components/StoreButton";
 import { PortalMenu } from "@/components/PortalMenu";
@@ -273,7 +274,7 @@ export function LicensesView({
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center text-xs font-bold text-navy">
-                        {it.brandName.slice(0, 3)}
+                        {orderThumbMark(it.brandName, it.title)}
                       </div>
                     )}
                   </div>
