@@ -11,7 +11,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   return {
-    title: `Cấu hình máy chủ | KEYON`,
+    title: slug === "web-hosting" ? `Cấu hình Hosting | KEYON` : `Cấu hình máy chủ | KEYON`,
     robots: { index: false, follow: true },
     alternates: { canonical: `/products/${slug}` },
   };

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { cloudPlanName, cloudTermLabel } from "@/storefront/lib/cloud-pdp";
+import { cloudPlanName, cloudTermLabel, hostingPlanRank } from "@/storefront/lib/cloud-pdp";
 import { LICENSE_TERMS } from "@/storefront/lib/license-catalog";
 
 export type HostingCatalogVariant = {
@@ -107,10 +107,12 @@ export async function loadHostingCatalog(): Promise<HostingCatalogProduct[]> {
       return {
         slug: product.slug,
         name: product.name,
-        plans: [...grouped.values()].map((plan) => ({
-          ...plan,
-          variants: [...plan.variants].sort((left, right) => termRank(left.term) - termRank(right.term) || left.priceVnd - right.priceVnd),
-        })),
+        plans: [...grouped.values()]
+          .map((plan) => ({
+            ...plan,
+            variants: [...plan.variants].sort((left, right) => termRank(left.term) - termRank(right.term) || left.priceVnd - right.priceVnd),
+          }))
+          .sort((left, right) => hostingPlanRank(left.name) - hostingPlanRank(right.name) || left.name.localeCompare(right.name, "vi")),
       };
     })
     .filter((product) => product.plans.length > 0);

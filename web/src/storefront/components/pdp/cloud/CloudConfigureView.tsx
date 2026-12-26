@@ -15,6 +15,7 @@ import {
   cloudStorage,
   cloudTermLabel,
   cloudTermMonths,
+  hostingCardSpecs,
 } from "@/storefront/lib/cloud-pdp";
 import { buildPdpQuoteHref, resolvePdpCta } from "@/storefront/lib/pdp-cta";
 import type { PdpVariantOption } from "@/storefront/components/pdp/types";
@@ -149,12 +150,16 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
   const visibleRegions = regionGroups.grouped.find((continent) => continent.id === regionTab)?.items ?? regionGroups.other;
   const activeOsItems = osGroups.find(([family]) => family === osTab)?.[1] ?? osGroups[0]?.[1] ?? [];
   const catalogOs = cloudOs(variant.planSpecs);
-  const specs = [
-    { label: "CPU", value: cloudCpu(variant.planSpecs) },
-    { label: "RAM", value: cloudRam(variant.planSpecs) },
-    { label: "Storage", value: cloudStorage(variant.planSpecs) },
-    { label: "Băng thông", value: cloudBandwidth(variant.planSpecs) },
-  ].filter((row) => row.value);
+  const specs = (
+    data.cloudFamily === "hosting"
+      ? hostingCardSpecs(variant.planSpecs)
+      : [
+          { label: "CPU", value: cloudCpu(variant.planSpecs) },
+          { label: "RAM", value: cloudRam(variant.planSpecs) },
+          { label: "Storage", value: cloudStorage(variant.planSpecs) },
+          { label: "Băng thông", value: cloudBandwidth(variant.planSpecs) },
+        ]
+  ).filter((row) => row.value);
 
   useEffect(() => {
     const family = data.cloudFamily === "hosting" ? "" : data.cloudFamily ?? "";
@@ -284,7 +289,14 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                 <div>
                   <p className={FORM_LABEL_CLASS}>Gói đã chọn</p>
                   <h2 className={`mt-1 ${SUBSECTION_TITLE_CLASS}`}>{planName}</h2>
-                  <p className={`mt-1 ${BODY_MUTED_CLASS}`}>{cloudPlanScope(variant.planSpecs) || variant.name}</p>
+                  <p className={`mt-1 ${BODY_MUTED_CLASS}`}>
+                    {data.cloudFamily === "hosting"
+                      ? hostingCardSpecs(variant.planSpecs)
+                          .slice(0, 4)
+                          .map((row) => row.value)
+                          .join(" · ") || variant.name
+                      : cloudPlanScope(variant.planSpecs) || variant.name}
+                  </p>
                 </div>
                 <Link href={`/products/${data.slug}#goi`} className={LINK_ACCENT_CLASS}>
                   Đổi gói

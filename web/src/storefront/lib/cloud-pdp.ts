@@ -86,6 +86,31 @@ export function cloudTermMonths(code: string | null | undefined): number {
   return 1;
 }
 
+const HOSTING_CARD_LABELS = [
+  "Website",
+  "Email",
+  "Dung lượng",
+  "Cơ sở dữ liệu",
+  "CPU",
+  "RAM",
+  "SSL",
+  "Sao lưu",
+];
+
+export const HOSTING_PLAN_ORDER = ["Starter", "Perso", "Startup", "Pro", "Performance 1"];
+
+export function hostingCardSpecs(rows: Array<{ label: string; value: string }>) {
+  return HOSTING_CARD_LABELS.flatMap((label) => {
+    const hit = rows.find((row) => row.label.trim() === label && row.value.trim());
+    return hit ? [{ label: hit.label.trim(), value: hit.value.trim() }] : [];
+  });
+}
+
+export function hostingPlanRank(name: string) {
+  const index = HOSTING_PLAN_ORDER.indexOf(name);
+  return index === -1 ? HOSTING_PLAN_ORDER.length : index;
+}
+
 export function cloudCpu(rows: Array<{ label: string; value: string }>): string {
   return cloudSpecValue(rows, /^(vcpu|cpu)\b/i);
 }

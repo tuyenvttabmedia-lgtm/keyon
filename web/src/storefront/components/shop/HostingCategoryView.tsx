@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatVnd } from "@/storefront/components/shop/shop-utils";
 import { LANDING_CRUMB_GAP } from "@/storefront/components/marketing/hero-shell";
 import type { HostingCatalogProduct } from "@/server/cloudops/hosting-catalog";
+import { hostingCardSpecs } from "@/storefront/lib/cloud-pdp";
 import { shopCategoryCopy } from "@/storefront/lib/shop-copy";
 import {
   BADGE_CLASS,
@@ -87,7 +88,7 @@ export function HostingCategoryView({ products }: { products: HostingCatalogProd
                   <h3 className={`mt-1 ${SUBSECTION_TITLE_CLASS}`}>{plan.name}</h3>
                   {plan.summary ? <p className={`mt-2 ${BODY_MUTED_CLASS}`}>{plan.summary}</p> : null}
                   <dl className="mt-3">
-                    {plan.specs.slice(0, 4).map((row) => (
+                    {hostingCardSpecs(plan.specs).map((row) => (
                       <div key={row.label} className="flex items-start justify-between gap-3 border-b border-border/70 py-1.5">
                         <dt className={FORM_LABEL_CLASS}>{row.label}</dt>
                         <dd className={`text-right ${FIELD_VALUE_CLASS}`}>{row.value}</dd>

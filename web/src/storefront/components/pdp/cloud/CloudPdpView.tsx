@@ -39,6 +39,8 @@ import {
   cloudRam,
   cloudStorage,
   cloudTermLabel,
+  hostingCardSpecs,
+  hostingPlanRank,
   isCloudNegative,
   isCloudSystemSpecLabel,
   parseCloudGuideSteps,
@@ -124,7 +126,10 @@ function planGroups(variants: PdpVariantOption[]) {
       order.push(key);
     }
   }
-  return order.map((key) => {
+  return order
+    .slice()
+    .sort((left, right) => hostingPlanRank(left) - hostingPlanRank(right))
+    .map((key) => {
     const items = map.get(key)!;
     const monthly =
       items.find((item) => item.licenseTerm === "1_MONTH") ??
@@ -432,12 +437,12 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                 </a>
               ) : null}
             </div>
-            <div className={`mt-5 grid gap-3 ${groups.length === 1 ? "max-w-xl" : "sm:grid-cols-2 xl:grid-cols-4"}`}>
+            <div className={`mt-5 grid gap-3 ${groups.length === 1 ? "max-w-xl" : hosting ? "sm:grid-cols-2 xl:grid-cols-3" : "sm:grid-cols-2 xl:grid-cols-4"}`}>
               {groups.map((group) => {
                 const shown = group.monthly;
                 const rows = (
                   hosting
-                    ? shown.planSpecs.slice(0, 4)
+                    ? hostingCardSpecs(shown.planSpecs)
                     : [
                         { label: cpuLabel, value: cloudCpu(shown.planSpecs) },
                         { label: "RAM", value: cloudRam(shown.planSpecs) },
