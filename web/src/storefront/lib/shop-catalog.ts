@@ -23,8 +23,6 @@ import {
   parseStringList,
   PRODUCT_CATEGORY_KEYS,
 } from "@/storefront/lib/product-cms";
-import { cloudOpsSkuSellable } from "@/server/cloudops/sellable";
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import {
   buildShopSearchHaystack,
   resolveShopPlatforms,
@@ -98,17 +96,11 @@ export async function loadShopCatalog(): Promise<ShopCatalogPayload> {
     const quoteOnly =
       p.variants.length > 0 &&
       p.variants.every((row) => variantShowsQuoteCta(row));
-    let cloudBuyable = true;
-    if (categoryId === "cloud") {
-      const flags = await Promise.all(p.variants.map((row) => cloudOpsSkuSellable(row.sku)));
-      cloudBuyable = flags.some(Boolean);
-      if (!cloudBuyable && !p.variants.some((row) => isCloudOpsPilotSku(row.sku))) continue;
-    }
     const ctaLabel =
-      quoteOnly
-        ? "Nhận báo giá"
-        : categoryId === "cloud" && !cloudBuyable
-          ? "Xem sản phẩm"
+      categoryId === "cloud"
+        ? "Chọn gói"
+        : quoteOnly
+          ? "Nhận báo giá"
           : p.variants.length > 1 || !variantAllowsCheckout(variant)
             ? "Xem sản phẩm"
             : "Mua ngay";

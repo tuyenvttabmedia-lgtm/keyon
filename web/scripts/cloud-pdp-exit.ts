@@ -87,16 +87,21 @@ const h1 = view.match(/<h1[\s>]/g) ?? [];
 if (h1.length === 1) pass("5", "cloud template has one H1");
 else fail("5", `H1 count ${h1.length}`);
 
-if (view.includes('fetch("/api/checkout"') && view.includes("variantId: variant.id") && view.includes("quantity: qty")) {
+const configureView = read("src/storefront/components/pdp/cloud/CloudConfigureView.tsx");
+if (
+  configureView.includes('fetch("/api/checkout"') &&
+  configureView.includes("variantId: variant.id") &&
+  configureView.includes("quantity: 1")
+) {
   pass("6", "cloud checkout still posts the current payload");
 } else {
   fail("6", "checkout payload drifted");
 }
 
 if (
-  view.includes("planLayout: true") &&
-  view.includes("cta.primaryKind === \"BUY\"") &&
-  view.includes("cta.primaryLabel") &&
+  configureView.includes("planLayout: true") &&
+  configureView.includes("cta.primaryKind === \"BUY\"") &&
+  configureView.includes("cta.primaryLabel") &&
   view.includes("cta.showSubscriptionsLink") &&
   view.includes("BUSINESS_SUBSCRIPTIONS_HREF") &&
   view.includes("Liên hệ tư vấn") &&
@@ -309,11 +314,14 @@ if (
   fail("15", "guide or detail copy");
 }
 
+const configure = read("src/storefront/components/pdp/cloud/CloudConfigureView.tsx");
+const category = read("src/app/(storefront)/categories/[slug]/page.tsx");
+const catalog = read("src/storefront/lib/shop-catalog.ts");
 if (
-  view.includes('id="cau-hinh"') &&
-  view.includes("lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]") &&
-  view.includes("lg:items-stretch") &&
-  view.includes("heroFacts") &&
+  view.includes('href="#goi"') &&
+  view.includes("/configure?plan=") &&
+  !view.includes('id="cau-hinh"') &&
+  !view.includes("lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]") &&
   view.includes("cloudPlanScope") &&
   !view.includes("OVERLINE_CLASS") &&
   !view.includes('id="workload"') &&
@@ -337,23 +345,36 @@ if (
   view.includes("faqItems.slice(0, Math.ceil(faqItems.length / 2))") &&
   view.includes("faqItems.slice(Math.ceil(faqItems.length / 2))") &&
   view.includes("limitSecurityOverview") &&
-  view.includes("PDP_PRICE_CLASS") &&
-  view.includes("buyLabel") &&
-  view.includes("Email nhận tài khoản") &&
   view.includes('id="pham-vi"') &&
   view.includes('data-pdp-template="cloud"') &&
   view.includes("/categories/${data.categoryId}") &&
   view.includes("buildCloudPlanCompare") &&
   view.includes("data.cloudCompare") &&
   view.includes("CLOUD_SERVICE_HREF") &&
-  view.includes("qty >= 5") &&
   !view.includes("data.faqs.slice(0, 10)") &&
   !/99\.9|Tier III|24\/7|2–5 phút|Phổ biến|199\.000|Tiết kiệm 5%|testimonial/i.test(view) &&
   !/Thanh toán ngay|backup storage|officeCompare|creativeCompare|\/categories\/windows/.test(view)
 ) {
-  pass("16", "cloud hero follows the infrastructure layout and stays on catalog facts");
+  pass("16", "cloud product page lists plans in the main layout");
 } else {
   fail("16", "cloud layout drifted");
+}
+
+if (
+  configure.includes("Thời hạn") &&
+  configure.includes("Khu vực đặt máy") &&
+  configure.includes("Hệ điều hành") &&
+  configure.includes("Tiếp tục thanh toán") &&
+  configure.includes('fetch("/api/checkout"') &&
+  configure.includes("PDP_PRICE_CLASS") &&
+  category.includes("CloudCategoryView") &&
+  category.includes("loadCloudFamilies") &&
+  !catalog.includes("isCloudOpsPilotSku") &&
+  buyGuide.includes("Cấu hình")
+) {
+  pass("16b", "cloud purchase continues on a configure step before checkout");
+} else {
+  fail("16b", "configure step or cloud catalog listing missing");
 }
 
 if (

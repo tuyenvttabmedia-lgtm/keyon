@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import { ShopView } from "@/storefront/components/shop/ShopView";
+import { CloudCategoryView } from "@/storefront/components/shop/CloudCategoryView";
+import { loadCloudFamilies } from "@/storefront/lib/cloud-families";
 import { CATEGORY_LABELS } from "@/storefront/components/shop/shop-utils";
 import type { ShopCategoryId } from "@/storefront/components/shop/types";
 import {
@@ -93,6 +95,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const initialQuery = (sp.q ?? "").trim();
   const label = CATEGORY_LABELS[cat];
   const listed = products.filter((p) => p.categoryId === cat);
+  const cloudFamilies = cat === "cloud" && !initialQuery ? await loadCloudFamilies() : [];
   const itemListLd =
     !initialQuery && listed.length
       ? buildItemListJsonLd({
@@ -122,16 +125,20 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListLd) }}
         />
       ) : null}
-      <Suspense fallback={null}>
-        <ShopView
-          products={products}
-          categories={categories}
-          initialCategory={cat as ShopCategoryId}
-          initialQuery={initialQuery}
-          heading={label}
-          crumbCurrent={label}
-        />
-      </Suspense>
+      {cat === "cloud" && !initialQuery ? (
+        <CloudCategoryView families={cloudFamilies} />
+      ) : (
+        <Suspense fallback={null}>
+          <ShopView
+            products={products}
+            categories={categories}
+            initialCategory={cat as ShopCategoryId}
+            initialQuery={initialQuery}
+            heading={label}
+            crumbCurrent={label}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

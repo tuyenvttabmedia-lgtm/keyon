@@ -19,6 +19,7 @@ import { paymentStatusForCustomer } from "@/storefront/lib/order-status";
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
 import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { cloudPlanName } from "@/storefront/lib/cloud-pdp";
 import {
   cloudOpsDatacenterLabelFromOrderTitle,
   cloudOpsOsFromOrderTitle,
@@ -110,7 +111,12 @@ export async function loadCheckoutContext(orderId: string): Promise<LoadedChecko
       code: order.code,
       email: emailForUi,
       totalVnd: order.totalVnd,
-      productHref: product ? `/products/${product.slug}` : "/products",
+      productHref:
+        product && line && isCloudOpsPilotSku(line.variant.sku)
+          ? `/products/${product.slug}/configure?plan=${encodeURIComponent(cloudPlanName(line.variant.name))}`
+          : product
+            ? `/products/${product.slug}`
+            : "/products",
     },
     item:
       line && product

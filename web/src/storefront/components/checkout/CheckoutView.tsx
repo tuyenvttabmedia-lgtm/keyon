@@ -75,6 +75,13 @@ const STEPS = [
   { id: 4, label: "Hoàn tất" },
 ] as const;
 
+const CLOUD_STEPS = [
+  { id: 1, label: "Cấu hình" },
+  { id: 2, label: "Thanh toán" },
+  { id: 3, label: "Xác nhận" },
+  { id: 4, label: "Hoàn tất" },
+] as const;
+
 const CARD = `rounded-2xl border border-border bg-white p-4 ${ELEVATION_NONE} sm:p-5`;
 
 const CTA_PRIMARY = `inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-navy px-5 ${CTA_LABEL_CLASS} text-white ${CTA_PRIMARY_EFFECT} disabled:cursor-not-allowed ${OPACITY_DISABLED} disabled:hover:bg-navy disabled:hover:shadow-none`;
@@ -134,10 +141,11 @@ export function checkoutMoney(
   return { listTotal, discount, pay };
 }
 
-export function CheckoutStepper({ current }: { current: number }) {
+export function CheckoutStepper({ current, cloud = false }: { current: number; cloud?: boolean }) {
+  const steps = cloud ? CLOUD_STEPS : STEPS;
   return (
     <ol className="mx-auto flex max-w-2xl items-center justify-between gap-1 sm:gap-2">
-      {STEPS.map((s, i) => {
+      {steps.map((s, i) => {
         const done = s.id < current;
         const active = s.id === current;
         return (
@@ -161,7 +169,7 @@ export function CheckoutStepper({ current }: { current: number }) {
               >
                 {done ? "✓" : String(s.id).padStart(2, "0")}
               </span>
-              {i < STEPS.length - 1 ? (
+              {i < steps.length - 1 ? (
                 <span
                   className={`h-0.5 flex-1 ${done ? "bg-accent" : "bg-border"}`}
                 />
@@ -374,7 +382,7 @@ export function CheckoutView({
   return (
     <div className="bg-surface/40 pb-10">
       <div className="home-container home-section">
-        <CheckoutStepper current={2} />
+        <CheckoutStepper current={2} cloud={Boolean(item?.cloudOrder)} />
         <p className={`mt-3 text-center ${FIELD_CAPTION_CLASS} text-accent`}>
           {cms.securityLine}
         </p>
@@ -528,7 +536,7 @@ export function CheckoutView({
 
             <p className="text-center text-sm">
               <Link href={order.productHref} className={LINK_ACCENT_CLASS}>
-                ← Quay lại sản phẩm
+                {item?.cloudOrder ? "← Quay lại cấu hình" : "← Quay lại sản phẩm"}
               </Link>
             </p>
           </div>

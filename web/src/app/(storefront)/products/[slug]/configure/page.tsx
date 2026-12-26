@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import { CloudConfigureView } from "@/storefront/components/pdp/cloud/CloudConfigureView";
+import { loadCloudConfigureData } from "@/storefront/lib/cloud-configure-load";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  return {
+    title: `Cấu hình máy chủ | KEYON`,
+    robots: { index: false, follow: true },
+    alternates: { canonical: `/products/${slug}` },
+  };
+}
+
+export default async function CloudConfigurePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ plan?: string; variant?: string }>;
+}) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const data = await loadCloudConfigureData(slug, sp.plan, sp.variant);
+  return <CloudConfigureView data={data} />;
+}

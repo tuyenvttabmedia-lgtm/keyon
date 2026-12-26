@@ -231,7 +231,9 @@ export function cloudFallbackGuideHtml(name: string, managed: boolean): string {
   }
   return `
 <h3>Chọn gói</h3>
-<p>Chọn gói ${name} theo CPU, RAM, storage và thời hạn cần dùng.</p>
+<p>Chọn gói ${name} theo CPU, RAM và storage.</p>
+<h3>Cấu hình</h3>
+<p>Chọn thời hạn, khu vực đặt máy và hệ điều hành trước khi thanh toán.</p>
 <h3>Thanh toán</h3>
 <p>Thanh toán đơn trên KEYON. Giá hiển thị là giá bán của gói và thời hạn đã chọn.</p>
 <h3>KEYON xử lý đơn</h3>
