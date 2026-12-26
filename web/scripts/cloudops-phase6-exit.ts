@@ -6,6 +6,7 @@ import { readFileSync } from "fs";
 import { prisma } from "../src/lib/db";
 import { setOvhTransportForTest } from "../src/server/cloudops/ovh-client";
 import { runPaidCloudAutoProvisions } from "../src/server/cloudops/auto-provision";
+import { CLOUDOPS_PILOT_SKUS } from "../src/lib/cloudops-pilot";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -73,7 +74,7 @@ async function main() {
   });
   if (!variant) throw new Error("thiếu SKU pilot local");
   const other = await prisma.productVariant.findFirst({
-    where: { active: true, sku: { notIn: ["KYN-CS-VPS2-1M", "KYN-CS-VPS2-6M", "KYN-CS-VPS2-1Y"] } },
+    where: { active: true, sku: { notIn: [...CLOUDOPS_PILOT_SKUS] } },
   });
   if (!other) throw new Error("thiếu SKU ngoài pilot");
 

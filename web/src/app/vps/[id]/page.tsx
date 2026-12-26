@@ -8,7 +8,7 @@ import { PortalServiceRequest } from "../service-request";
 import { CopyValue } from "../copy-value";
 import { loadPortalBuyPlans } from "@/server/cloudops/portal-buy";
 import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
-import { CLOUDOPS_PILOT_SKUS } from "@/lib/cloudops-pilot";
+import { cloudOpsRenewSkusFor, type CloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
 import { listCloudOperations } from "@/server/cloudops/operations";
@@ -127,12 +127,13 @@ export default async function VpsPortalDetailPage({
   const snapshotHistory = operations
     .filter((row) => row.type === "SNAPSHOT_CREATE" || row.type === "SNAPSHOT_REVERT" || row.type === "SNAPSHOT_DELETE")
     .map((row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)} · ${row.createdAt.toLocaleString("vi-VN")}`);
+  const renewSkus = cloudOpsRenewSkusFor(service.sku);
   const renewPlans = await loadPortalBuyPlans();
   const renewPrices = Object.fromEntries(
     renewPlans
-      .filter((plan) => (CLOUDOPS_PILOT_SKUS as readonly string[]).includes(plan.sku))
+      .filter((plan) => renewSkus.includes(plan.sku as CloudOpsPilotSku))
       .map((plan) => [plan.sku, plan.priceVnd]),
-  ) as Partial<Record<(typeof CLOUDOPS_PILOT_SKUS)[number], number>>;
+  ) as Partial<Record<CloudOpsPilotSku, number>>;
   const daysLeft = Math.ceil((service.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
   const planLabel = portalPlanLabel(service.orderItem.variant.product.name, service.orderItem.variant.name);
 
@@ -341,7 +342,12 @@ export default async function VpsPortalDetailPage({
         ) : null}
         <div id="renew" className="mt-4">
           {canRenew ? (
-            <VpsRenewActions serviceId={service.id} prices={renewPrices} supportHref={`/support?order=${service.order.id}`} />
+            <VpsRenewActions
+              serviceId={service.id}
+              renewSkus={renewSkus}
+              prices={renewPrices}
+              supportHref={`/support?order=${service.order.id}`}
+            />
           ) : (
             <p className={CARD_META_CLASS}>
               {service.status === "CANCELLED"

@@ -3,6 +3,7 @@ import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { cloudOpsRenewDuration } from "@/lib/cloudops-renewal";
+import { cloudOpsSkuSamePlan } from "@/lib/cloudops-pilot";
 import { isCloudOpsPilotOs } from "@/lib/cloudops-pilot";
 import { childLogger } from "@/lib/logger";
 import { createCheckoutOrder } from "@/server/checkout";
@@ -273,6 +274,9 @@ export async function createCloudRenewalOrder(input: {
   if (!service) throw new AppError("Không tìm thấy máy", 404, "SERVICE_NOT_FOUND");
   if (service.family !== "VPS") throw new AppError("Gia hạn VPS không áp dụng cho dòng sản phẩm này.", 409, "FAMILY_NOT_VPS");
   if (service.status === "CANCELLED") throw new AppError("Máy đã hủy, không gia hạn được.", 409, "SERVICE_CANCELLED");
+  if (!cloudOpsSkuSamePlan(service.sku, input.sku)) {
+    throw new AppError("Chọn thời hạn của đúng gói VPS đang dùng.", 400, "RENEW_PLAN");
+  }
   if (!isCloudOpsPilotOs(service.osImage)) {
     throw new AppError("Máy thiếu hệ điều hành để gia hạn.", 409, "OS_REQUIRED");
   }

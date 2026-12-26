@@ -20,7 +20,7 @@ import {
   isCloudOpsManualPayload,
   presentCustomerDelivery,
 } from "@/lib/cloudops-manual-delivery";
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { cloudOpsRenewSkusFor, isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
   cloudCustomerMayRevealAccess,
@@ -288,6 +288,7 @@ export default async function AssetsPage() {
                   ? `Thời hạn gia hạn thêm sau hạn dùng: ${graceHours} giờ.`
                   : null,
               canRenew: cloudRenewalEligible({ status: service.status, renewalStatus: latest?.status }),
+              renewSkus: cloudOpsRenewSkusFor(service.sku),
               pendingOrderId:
                 latest?.status === "PENDING_PAYMENT" && latest.orderItem.order.status === "PENDING_PAYMENT"
                   ? latest.orderItem.order.id

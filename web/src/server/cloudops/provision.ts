@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import {
   CLOUDOPS_PILOT_DATACENTER,
-  CLOUDOPS_PILOT_PLAN_CODE,
+  cloudOpsPilotSkuIn,
+  cloudOpsPlanCodeForSku,
   isCloudOpsPilotOs,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
@@ -232,7 +233,7 @@ async function recordProvisionedMachine(input: {
       userId: item.order.userId,
       customerEmail: item.order.email,
       sku: item.variant.sku,
-      planCode: CLOUDOPS_PILOT_PLAN_CODE,
+      planCode: cloudOpsPlanCodeForSku(item.variant.sku) ?? item.variant.sku,
       osImage: input.osImage,
       datacenter: input.datacenter,
       status: expiresAt.getTime() < Date.now() ? "EXPIRED" : "ACTIVE",
@@ -569,7 +570,7 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
   const duration = durationForMonths(mapping?.durationMonths ?? 0);
   const osImage = cloudOpsOsFromOrderTitle(item.title);
   const allowedOs = mappingOsImages(mapping?.osImages);
-  if (!mapping || !duration || mapping.planCode !== CLOUDOPS_PILOT_PLAN_CODE) {
+  if (!mapping || !duration || mapping.planCode !== cloudOpsPlanCodeForSku(item.variant.sku)) {
     return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "SKU chưa khớp plan cấp phát" };
   }
   const datacenter = cloudOpsDatacenterCodeFromOrderTitle(item.title);
@@ -794,7 +795,7 @@ export async function queuePaidCloudProvisionIntents() {
       order: { status: { in: ["PAID", "FULFILLING", "COMPLETED"] } },
       orderItem: {
         quantity: 1,
-        variant: { sku: { startsWith: "KYN-CS-VPS2-" } },
+        variant: { sku: cloudOpsPilotSkuIn() },
         cloudRenewal: { is: null },
         cloudService: { is: null },
         cloudProvisionAttempt: { is: null },
@@ -830,7 +831,7 @@ export async function listPendingCloudProvisionJobs() {
     where: {
       status: "WAITING_HUMAN",
       orderItem: {
-        variant: { sku: { startsWith: "KYN-CS-VPS2-" } },
+        variant: { sku: cloudOpsPilotSkuIn() },
         cloudRenewal: { is: null },
       },
     },

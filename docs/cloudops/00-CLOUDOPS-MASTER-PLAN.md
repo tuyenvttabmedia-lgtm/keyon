@@ -17,7 +17,7 @@ Tài liệu này giữ các quyết định Owner đã chốt, và ghi những c
 | CloudOps Admin | `keyon.vn/admin/cloudops` — danh sách máy đã giao |
 | Portal khách | `vps.keyon.vn` — xem máy, start, stop, reboot |
 | Tài khoản khách | Dùng chung tài khoản KEYON |
-| Pilot | 1 VPS Linux, plan `vps-2027-model2` (VPS-2 2027). Khách chọn datacenter còn hàng từ catalog `WE`. Mặc định và mapping gốc là Mumbai `YNM`. 1 workflow |
+| Pilot | Storefront bán 4 VPS Linux 2027: VPS-1 `vps-2027-model1`, VPS-2 `vps-2027-model2`, VPS-3 `vps-2027-model3`, VPS-4 `vps-2027-model4`. Khách chọn datacenter còn hàng từ catalog `WE`. Mapping gốc là Mumbai `YNM`. Cấp phát live vẫn tắt cho đến khi Owner bật. |
 | Subsidiary tài khoản | `WE` — Rest of the world (English). Không dùng catalog `ASIA`. |
 | API | `https://ca.api.ovh.com/1.0`. Xác thực Application Key, Application Secret, Consumer Key. |
 | Tiền catalog | USD. Thuế catalog `WE` là 0%. |
@@ -26,7 +26,7 @@ Tài liệu này giữ các quyết định Owner đã chốt, và ghi những c
 | Hệ điều hành | Khách chọn trên trang sản phẩm, từ danh sách Linux/BSD của catalog |
 | Khu vực | Khách chọn datacenter trên trang sản phẩm. VPS Linux chỉ nhận khu vực catalog còn hàng cho plan và hệ điều hành đã chọn. Dedicated Server và VPS Windows chọn khu vực trên yêu cầu tư vấn. |
 | Tỷ giá chốt giá bán | Giá bán USD Vietcombank ngày 2026-12-24: 26.150 VND. Giá bán giữ cố định. |
-| Giá bán pilot | Đã gồm VAT. 1 tháng 454.000; 6 tháng 2.583.000; 12 tháng 4.622.000. Công thức: giá OVHcloud × 1,05 × 1,10 × 1,50 × 26.150, làm tròn lên hàng nghìn. Không cộng 9% vì catalog `WE` thuế 0. |
+| Giá bán pilot | Đã gồm VAT. VPS-2 giữ giá đã chốt: 1 tháng 454.000; 6 tháng 2.583.000; 12 tháng 4.622.000. VPS-1, VPS-3 và VPS-4 dùng cùng công thức từ catalog `WE` ngày 2026-12-26: giá OVHcloud × 1,05 × 1,10 × 1,50 × 26.150, làm tròn lên hàng nghìn. Không cộng 9% vì catalog `WE` thuế 0. |
 | Giá vốn thống kê | Giá OVHcloud × 1,05, đổi sang VND bằng tỷ giá ngày tính. Chưa gồm VAT đầu ra KEYON. Tỷ giá ngày chỉ cập nhật giá vốn, không đổi giá bán. |
 | Xác thực hai lớp | Đã xác minh: 1 ứng dụng xác thực trên tài khoản CloudOps |
 | Phương thức thanh toán OVHcloud | Vẫn 0 tại lần đọc Phase 0. Owner yêu cầu bỏ qua kiểm tra này để viết code Phase 2 và audit luồng. Chưa đặt máy thật. |

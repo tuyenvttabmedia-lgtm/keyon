@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { readSession } from "@/lib/auth";
 import { variantAllowsCheckout, variantShowsQuoteCta } from "@/lib/variant-checkout";
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { cloudOpsPlanCodeForSku, isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { cloudOpsSkuSellable, readCloudOpsPilotOffer } from "@/server/cloudops/sellable";
 import { readDedicatedDatacenterRegions, readVpsDatacenterRegions } from "@/server/cloudops/regions";
 import {
@@ -23,6 +23,7 @@ export type CloudConfigureData = {
   name: string;
   categoryLabel: string;
   planKey: string;
+  planCode: string | null;
   variants: PdpVariantOption[];
   initialVariantId: string;
   defaultEmail: string;
@@ -128,6 +129,7 @@ export async function loadCloudConfigureData(
     name: product.name,
     categoryLabel: "VPS & Máy chủ",
     planKey: cloudPlanName(planVariants[0]!.name),
+    planCode: cloudOpsPlanCodeForSku(offerSku),
     variants,
     initialVariantId: initial.id,
     defaultEmail: session?.email ?? "",

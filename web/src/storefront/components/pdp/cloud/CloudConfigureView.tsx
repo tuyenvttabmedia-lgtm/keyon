@@ -123,7 +123,10 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
     const family = pilot ? "linux" : data.slug === "dedicated-server" ? "dedicated" : data.slug === "vps-windows" ? "windows" : "";
     if (!family) return;
     let cancelled = false;
-    const query = family === "linux" ? `family=linux&os=${encodeURIComponent(osImage)}` : `family=${family}`;
+    const query =
+      family === "linux"
+        ? `family=linux&os=${encodeURIComponent(osImage)}${data.planCode ? `&planCode=${encodeURIComponent(data.planCode)}` : ""}`
+        : `family=${family}`;
     void fetch(`/api/cloud/regions?${query}`)
       .then(async (response) => {
         if (!response.ok) return;
@@ -144,7 +147,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
     return () => {
       cancelled = true;
     };
-  }, [data.slug, osImage, pilot]);
+  }, [data.planCode, data.slug, osImage, pilot]);
 
   async function checkout() {
     if (!variant.canBuy) return;

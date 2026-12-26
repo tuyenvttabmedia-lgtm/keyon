@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import { decryptPayload } from "@/lib/crypto";
 import {
-  CLOUDOPS_PILOT_PLAN_CODE,
+  cloudOpsPilotSkuIn,
+  cloudOpsPlanCodeForSku,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
 import { cloudOpsVpsDatacenterCodeFromLabel } from "@/lib/cloudops-regions";
@@ -78,7 +79,7 @@ export async function recordCloudOpsHandoff(input: {
       userId: item.order.userId,
       customerEmail: item.order.email,
       sku: item.variant.sku,
-      planCode: CLOUDOPS_PILOT_PLAN_CODE,
+      planCode: cloudOpsPlanCodeForSku(item.variant.sku) ?? item.variant.sku,
       osImage: input.record.os,
       datacenter: datacenter,
       status,
@@ -105,7 +106,7 @@ export async function backfillCloudOpsHandoffs() {
   const deliveries = await prisma.delivery.findMany({
     where: {
       orderItem: {
-        variant: { sku: { startsWith: "KYN-CS-VPS2-" } },
+        variant: { sku: cloudOpsPilotSkuIn() },
         cloudService: null,
       },
     },

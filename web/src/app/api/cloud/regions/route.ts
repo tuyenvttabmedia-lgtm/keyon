@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { CLOUDOPS_PILOT_DEFAULT_OS, isCloudOpsPilotOs } from "@/lib/cloudops-pilot";
+import {
+  CLOUDOPS_PILOT_DEFAULT_OS,
+  CLOUDOPS_PILOT_PLAN_CODE,
+  isCloudOpsLinuxPlanCode,
+  isCloudOpsPilotOs,
+} from "@/lib/cloudops-pilot";
 import { rateLimit } from "@/lib/rate-limit";
 import { readDedicatedDatacenterRegions, readVpsDatacenterRegions } from "@/server/cloudops/regions";
 
@@ -25,6 +30,8 @@ export async function GET(req: Request) {
   if (!isCloudOpsPilotOs(os)) {
     return NextResponse.json({ error: "Hệ điều hành không hợp lệ" }, { status: 400 });
   }
-  const offer = await readVpsDatacenterRegions({ family: "linux", osImage: os });
+  const requestedPlan = (url.searchParams.get("planCode") ?? "").trim();
+  const planCode = isCloudOpsLinuxPlanCode(requestedPlan) ? requestedPlan : CLOUDOPS_PILOT_PLAN_CODE;
+  const offer = await readVpsDatacenterRegions({ family: "linux", osImage: os, planCode });
   return NextResponse.json(offer);
 }

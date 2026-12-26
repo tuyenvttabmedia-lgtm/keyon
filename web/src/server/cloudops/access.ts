@@ -5,6 +5,7 @@ import {
   type CustomerActor,
 } from "@/server/org/customer-order-access";
 import { PORTAL_PENDING_TAKE, PORTAL_SERVICE_TAKE } from "@/lib/portal-copy";
+import { cloudOpsPilotSkuIn } from "@/lib/cloudops-pilot";
 
 export async function countCustomerCloudServices(
   actor: CustomerActor,
@@ -169,7 +170,7 @@ export async function listCustomerPendingCloudOrders(actor: CustomerActor) {
   const orderWhere = await customerOrderWhere(actor);
   return prisma.orderItem.findMany({
     where: {
-      variant: { sku: { startsWith: "KYN-CS-VPS2-" } },
+      variant: { sku: cloudOpsPilotSkuIn() },
       cloudRenewal: { is: null },
       deliveries: { none: {} },
       order: {

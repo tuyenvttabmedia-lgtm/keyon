@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { CLOUDOPS_PILOT_DATACENTER, CLOUDOPS_PILOT_PLAN_CODE } from "@/lib/cloudops-pilot";
+import { CLOUDOPS_LINUX_PLAN_CODES, CLOUDOPS_PILOT_DATACENTER } from "@/lib/cloudops-pilot";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { ovhCatalogGet } from "@/server/cloudops/ovh-client";
 import { openCloudOpsAlert } from "@/server/cloudops/alerts";
@@ -45,7 +45,7 @@ export async function syncCloudOpsCatalog() {
     for (const plan of plans) {
       const row = asRecord(plan);
       const planCode = asString(row?.planCode);
-      if (planCode !== CLOUDOPS_PILOT_PLAN_CODE) continue;
+      if (!(CLOUDOPS_LINUX_PLAN_CODES as readonly string[]).includes(planCode)) continue;
       const osImages = catalogChoices(row, "os");
       const datacenter = CLOUDOPS_PILOT_DATACENTER;
       const pricings = Array.isArray(row?.pricings) ? row.pricings : [];
@@ -95,11 +95,11 @@ export async function syncCloudOpsCatalog() {
       where: { id: "cloudops-ovh-we" },
       data: {
         lastCatalogSyncAt: now,
-        lastCatalogSyncNote: saved > 0 ? `Đã ghi ${saved} dòng catalog` : "Catalog không có plan pilot",
+        lastCatalogSyncNote: saved > 0 ? `Đã ghi ${saved} dòng catalog` : "Catalog không có plan VPS đang bán",
       },
     });
     if (saved > 0) await refreshCloudCostSnapshotsFromCatalog();
-    return { ok: saved > 0, note: saved > 0 ? "Đã đồng bộ catalog" : "Catalog không có plan pilot", plans: saved };
+    return { ok: saved > 0, note: saved > 0 ? "Đã đồng bộ catalog" : "Catalog không có plan VPS đang bán", plans: saved };
   } catch {
     await prisma.cloudProviderAccount.updateMany({
       where: { id: "cloudops-ovh-we" },

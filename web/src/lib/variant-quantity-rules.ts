@@ -16,10 +16,19 @@ export const CHECKOUT_QUANTITY_CEILING = 1000;
 export const EDR_ONLINE_MAX_NODES = 199;
 
 const RULES: Record<string, QuantityRule> = {
-  // CloudOps Phase 1 pilot: one VPS per order
+  // CloudOps VPS Linux: one machine per order
+  "KYN-CS-VPS1-1M": { min: 1, max: 1 },
+  "KYN-CS-VPS1-6M": { min: 1, max: 1 },
+  "KYN-CS-VPS1-1Y": { min: 1, max: 1 },
   "KYN-CS-VPS2-1M": { min: 1, max: 1 },
   "KYN-CS-VPS2-6M": { min: 1, max: 1 },
   "KYN-CS-VPS2-1Y": { min: 1, max: 1 },
+  "KYN-CS-VPS3-1M": { min: 1, max: 1 },
+  "KYN-CS-VPS3-6M": { min: 1, max: 1 },
+  "KYN-CS-VPS3-1Y": { min: 1, max: 1 },
+  "KYN-CS-VPS4-1M": { min: 1, max: 1 },
+  "KYN-CS-VPS4-6M": { min: 1, max: 1 },
+  "KYN-CS-VPS4-1Y": { min: 1, max: 1 },
   // Kaspersky Next EDR Foundations — Base Plus, 1 year, per node
   "KNEDR-FND-BP-5-24-1Y": { min: 5, max: 24 },
   "KNEDR-FND-BP-25-49-1Y": { min: 25, max: 49 },

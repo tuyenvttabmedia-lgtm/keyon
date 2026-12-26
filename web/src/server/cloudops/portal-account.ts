@@ -10,6 +10,7 @@ import {
   PORTAL_TICKET_TAKE,
   portalTicketStatusLabel,
 } from "@/lib/portal-copy";
+import { cloudOpsPilotSkuIn } from "@/lib/cloudops-pilot";
 
 export type PortalPurchaseRow = {
   id: string;
@@ -182,7 +183,7 @@ export async function loadPortalCloudOrders(actor: CustomerActor) {
       OR: [
         { items: { some: { cloudService: { isNot: null } } } },
         { items: { some: { cloudRenewal: { isNot: null } } } },
-        { items: { some: { variant: { sku: { startsWith: "KYN-CS-VPS2-" } } } } },
+        { items: { some: { variant: { sku: cloudOpsPilotSkuIn() } } } },
       ],
     },
     orderBy: { createdAt: "desc" },
@@ -304,7 +305,7 @@ const PORTAL_BILLING_ORDER_WHERE: Prisma.OrderWhereInput = {
   OR: [
     { items: { some: { cloudService: { isNot: null } } } },
     { items: { some: { cloudRenewal: { isNot: null } } } },
-    { items: { some: { variant: { sku: { startsWith: "KYN-CS-VPS2-" } } } } },
+    { items: { some: { variant: { sku: cloudOpsPilotSkuIn() } } } },
     { items: { some: { variant: { product: HOSTING_PRODUCT_WHERE } } } },
     { items: { some: { variant: { product: DOMAIN_PRODUCT_WHERE } } } },
     { items: { some: { variant: { product: SSL_PRODUCT_WHERE } } } },

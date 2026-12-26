@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CLOUDOPS_PILOT_SKUS } from "@/lib/cloudops-pilot";
+import { cloudOpsRenewTermLabel, type CloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import {
   CTA_COMPACT_CLASS,
   FORM_ERROR_CLASS,
@@ -12,22 +12,18 @@ import {
 import { OPACITY_DISABLED, TRANSITION_UI } from "@/storefront/effects";
 import { redirectPortalLoginIfUnauthorized } from "@/lib/portal-session-client";
 
-const TERM_LABEL: Record<(typeof CLOUDOPS_PILOT_SKUS)[number], string> = {
-  "KYN-CS-VPS2-1M": "1 tháng",
-  "KYN-CS-VPS2-6M": "6 tháng",
-  "KYN-CS-VPS2-1Y": "12 tháng",
-};
-
 export function VpsRenewActions({
   serviceId,
+  renewSkus,
   prices,
   supportHref = "/support",
 }: {
   serviceId: string;
-  prices?: Partial<Record<(typeof CLOUDOPS_PILOT_SKUS)[number], number>>;
+  renewSkus: CloudOpsPilotSku[];
+  prices?: Partial<Record<CloudOpsPilotSku, number>>;
   supportHref?: string;
 }) {
-  const [sku, setSku] = useState<(typeof CLOUDOPS_PILOT_SKUS)[number]>("KYN-CS-VPS2-1M");
+  const [sku, setSku] = useState<CloudOpsPilotSku>(renewSkus[0] ?? "KYN-CS-VPS2-1M");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -54,6 +50,8 @@ export function VpsRenewActions({
     }
   }
 
+  if (renewSkus.length === 0) return null;
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
@@ -62,11 +60,11 @@ export function VpsRenewActions({
           <select
             className={`mt-1 block rounded-xl border border-border bg-white px-3 py-2 ${INPUT_TEXT_CLASS}`}
             value={sku}
-            onChange={(event) => setSku(event.target.value as (typeof CLOUDOPS_PILOT_SKUS)[number])}
+            onChange={(event) => setSku(event.target.value as CloudOpsPilotSku)}
           >
-            {CLOUDOPS_PILOT_SKUS.map((item) => (
+            {renewSkus.map((item) => (
               <option key={item} value={item}>
-                {TERM_LABEL[item]}
+                {cloudOpsRenewTermLabel(item)}
                 {typeof prices?.[item] === "number" ? ` · ${prices[item]!.toLocaleString("vi-VN")} ₫` : ""}
               </option>
             ))}
