@@ -147,6 +147,7 @@ export const PRODUCT_CATEGORY_KEYS = [
   "office",
   "adobe",
   "cloud",
+  "hosting",
   "security",
   "backup",
   "autodesk",

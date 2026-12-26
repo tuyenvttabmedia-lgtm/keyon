@@ -15,6 +15,7 @@ export const CATEGORY_LABELS: Record<ShopCategoryId, string> = {
   office: "Microsoft 365 & Office",
   adobe: "Adobe Creative",
   cloud: "VPS & Máy chủ",
+  hosting: "Hosting",
   security: "Bảo mật máy tính",
   backup: "Backup & Storage",
   autodesk: "Autodesk",
@@ -44,7 +45,8 @@ export function inferCategory(brand: string, name: string): ShopCategoryId {
   if (/kaspersky|eset|norton|mcafee|defender|security|antivirus|nod32|bitdefender|avast|avg/.test(hay))
     return "security";
   if (/acronis|backup|veeam|storage|s3|object\s?storage/.test(hay)) return "backup";
-  if (/server|vmware|azure|aws|cloud|vps|hosting/.test(hay)) return "cloud";
+  if (/hosting/.test(hay) && !/vps/.test(hay)) return "hosting";
+  if (/server|vmware|azure|aws|cloud|vps/.test(hay)) return "cloud";
   if (/office|365|word|excel|powerpoint|outlook|teams/.test(hay)) return "office";
   if (/windows|win\s?1[01]/.test(hay)) return "windows";
   return "other";
@@ -63,6 +65,8 @@ export function shopCatFromCmsIcon(
       return "adobe";
     case "cloud":
       return "cloud";
+    case "hosting":
+      return "hosting";
     case "backup":
       return "backup";
     case "security":
@@ -255,6 +259,7 @@ export function countByCategory(items: ShopProduct[]): Record<ShopCategoryId, nu
     office: 0,
     adobe: 0,
     cloud: 0,
+    hosting: 0,
     security: 0,
     backup: 0,
     autodesk: 0,

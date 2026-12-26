@@ -47,6 +47,12 @@ const THEME: Record<CategoryIconKey, Theme> = {
     arrowBg: "rgba(2,132,199,0.12)",
     arrowFg: "#0284C7",
   },
+  hosting: {
+    glow: "rgba(15,118,110,0.14)",
+    icon: "#0F766E",
+    arrowBg: "rgba(15,118,110,0.12)",
+    arrowFg: "#0F766E",
+  },
   security: {
     glow: "rgba(14,165,164,0.16)",
     icon: "#0EA5A4",
@@ -276,6 +282,21 @@ function CategoryIcon({
       return (
         <svg {...props} fill="currentColor">
           <path d="M12 3 3.5 21h3.8l1.5-3.6h6.4L16.7 21H20.5L12 3Zm.05 5.2 2.35 5.6h-4.7l2.35-5.6Z" />
+        </svg>
+      );
+    case "hosting":
+      return (
+        <svg
+          {...props}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="3.5" y="5" width="17" height="14" rx="2" />
+          <path d="M3.5 9h17" />
+          <path d="M7 7h.01M10 7h.01" />
         </svg>
       );
     case "backup":

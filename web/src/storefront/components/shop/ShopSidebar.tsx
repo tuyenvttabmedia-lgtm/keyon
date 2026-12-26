@@ -26,6 +26,7 @@ const CATEGORY_ORDER: ShopCategoryId[] = [
   "security",
   "backup",
   "cloud",
+  "hosting",
   "autodesk",
   "other",
 ];
@@ -348,6 +349,15 @@ function CatIcon({ id }: { id: ShopCategoryId | "all" }) {
     return (
       <svg {...props}>
         <path d="M7 18h9a3.5 3.5 0 0 0 .2-7 5 5 0 0 0-9.7 1.5A3 3 0 0 0 7 18Z" />
+      </svg>
+    );
+  }
+  if (id === "hosting") {
+    return (
+      <svg {...props}>
+        <rect x="3.5" y="5" width="17" height="14" rx="2" />
+        <path d="M3.5 9h17" />
+        <path d="M7 7h.01M10 7h.01" />
       </svg>
     );
   }

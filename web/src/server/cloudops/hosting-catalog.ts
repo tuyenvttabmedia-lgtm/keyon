@@ -50,8 +50,7 @@ export async function loadHostingCatalog(): Promise<HostingCatalogProduct[]> {
       active: true,
       OR: [
         { categoryKey: "hosting" },
-        { slug: { contains: "hosting", mode: "insensitive" } },
-        { name: { contains: "hosting", mode: "insensitive" } },
+        { slug: "web-hosting" },
       ],
       NOT: {
         OR: [

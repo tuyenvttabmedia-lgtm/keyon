@@ -13,6 +13,7 @@ const KEYS = [
   "office",
   "adobe",
   "cloud",
+  "hosting",
   "security",
   "backup",
   "autodesk",
@@ -38,7 +39,8 @@ function inferCategory(brand: string, name: string): Cat {
   )
     return "security";
   if (/acronis|backup|veeam|storage|s3|object\s?storage/.test(hay)) return "backup";
-  if (/server|vmware|azure|aws|cloud|vps|hosting/.test(hay)) return "cloud";
+  if (/hosting/.test(hay) && !/vps/.test(hay)) return "hosting";
+  if (/server|vmware|azure|aws|cloud|vps/.test(hay)) return "cloud";
   if (/office|365|word|excel|powerpoint|outlook|teams/.test(hay)) return "office";
   if (/windows|win\s?1[01]/.test(hay)) return "windows";
   return "other";
@@ -60,6 +62,7 @@ async function main() {
     office: 0,
     adobe: 0,
     cloud: 0,
+    hosting: 0,
     security: 0,
     backup: 0,
     autodesk: 0,

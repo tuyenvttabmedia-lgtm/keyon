@@ -330,6 +330,7 @@ export const homeFixture: HomeContent = {
           { label: "Microsoft 365 & Office", href: "/categories/office" },
           { label: "Adobe", href: "/categories/adobe" },
           { label: "Cloud & Server", href: "/categories/cloud" },
+          { label: "Hosting", href: "/categories/hosting" },
           { label: "Tất cả sản phẩm", href: "/products" },
         ],
       },

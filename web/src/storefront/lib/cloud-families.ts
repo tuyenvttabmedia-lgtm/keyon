@@ -29,11 +29,11 @@ export type CloudFamilyCard = {
   href: string;
 };
 
-const FAMILY_ORDER = ["cloud-server", "vps-windows", "dedicated-server", "web-hosting"];
+const FAMILY_ORDER = ["cloud-server", "vps-windows", "dedicated-server"];
 
 export async function loadCloudFamilies(): Promise<CloudFamilyCard[]> {
   const products = await prisma.product.findMany({
-    where: { active: true, categoryKey: "cloud" },
+    where: { active: true, categoryKey: "cloud", slug: { not: "web-hosting" } },
     include: {
       variants: { where: { active: true }, orderBy: { priceVnd: "asc" } },
     },

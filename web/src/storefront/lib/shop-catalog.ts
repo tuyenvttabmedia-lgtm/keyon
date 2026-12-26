@@ -36,6 +36,7 @@ const LEGACY_CAT: Record<string, ShopCategoryId | "all"> = {
   adobe: "adobe",
   design: "adobe",
   cloud: "cloud",
+  hosting: "hosting",
   security: "security",
   backup: "backup",
   autodesk: "autodesk",
@@ -97,7 +98,7 @@ export async function loadShopCatalog(): Promise<ShopCatalogPayload> {
       p.variants.length > 0 &&
       p.variants.every((row) => variantShowsQuoteCta(row));
     const ctaLabel =
-      categoryId === "cloud"
+      categoryId === "cloud" || categoryId === "hosting"
         ? "Chọn gói"
         : quoteOnly
           ? "Nhận báo giá"

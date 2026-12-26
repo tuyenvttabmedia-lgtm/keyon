@@ -198,6 +198,7 @@ async function loadHomeContent(): Promise<HomeContent> {
     office: 0,
     adobe: 0,
     cloud: 0,
+    hosting: 0,
     security: 0,
     backup: 0,
     autodesk: 0,
@@ -700,6 +701,7 @@ const FEATURED_BUCKETS = [
   "security",
   "backup",
   "cloud",
+  "hosting",
   "adobe",
   "autodesk",
 ] as const;
@@ -869,6 +871,7 @@ const HOME_CATEGORY_RANK: Record<string, number> = {
   security: 4,
   backup: 5,
   cloud: 6,
+  hosting: 7,
 };
 
 function homeCategoryRank(href: string) {

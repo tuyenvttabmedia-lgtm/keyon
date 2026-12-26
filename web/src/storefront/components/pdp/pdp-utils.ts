@@ -5,6 +5,7 @@ export const PDP_CATEGORY_BADGE: Record<ShopCategoryId, string> = {
   office: "VĂN PHÒNG",
   adobe: "THIẾT KẾ",
   cloud: "CLOUD & HẠ TẦNG",
+  hosting: "HOSTING",
   security: "BẢO MẬT",
   backup: "BACKUP & STORAGE",
   autodesk: "AUTODESK",

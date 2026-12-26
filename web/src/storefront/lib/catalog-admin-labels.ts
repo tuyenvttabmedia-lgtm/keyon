@@ -15,6 +15,7 @@ export const CATEGORY_ADMIN_LABELS: Record<ProductCategoryKey, string> = {
   security: "Bảo mật",
   backup: "Backup & Storage",
   cloud: "Cloud & Hạ tầng",
+  hosting: "Hosting",
   autodesk: "Autodesk",
   other: "Khác",
 };

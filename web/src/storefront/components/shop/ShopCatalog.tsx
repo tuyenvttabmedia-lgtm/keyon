@@ -59,7 +59,7 @@ export function ShopCatalog({
   }, [boundMin, boundMax, category]);
 
   useEffect(() => {
-    if (category === "cloud") setLicenses([]);
+    if (category === "cloud" || category === "hosting") setLicenses([]);
   }, [category]);
   const [sort, setSort] = useState<ShopSort>("newest");
   const [page, setPage] = useState(1);
@@ -220,7 +220,7 @@ export function ShopCatalog({
       }}
       licenseCounts={licenseCounts}
       platformCounts={platformCounts}
-      showLicenseFilter={category !== "cloud"}
+      showLicenseFilter={category !== "cloud" && category !== "hosting"}
       priceMin={priceMin}
       priceMax={priceMax}
       boundMin={boundMin}
@@ -375,6 +375,7 @@ function isCategory(v: string): v is ShopCategoryId | "all" {
     "office",
     "adobe",
     "cloud",
+    "hosting",
     "security",
     "backup",
     "autodesk",

@@ -252,7 +252,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
         <nav aria-label="Breadcrumb" className={`flex flex-wrap items-center gap-2 ${BREADCRUMB_CLASS}`}>
           <Link href="/" className="hover:text-accent">Trang chủ</Link>
           <span aria-hidden>/</span>
-          <Link href="/categories/cloud" className="hover:text-accent">{data.categoryLabel}</Link>
+          <Link href={`/categories/${data.categoryId}`} className="hover:text-accent">{data.categoryLabel}</Link>
           <span aria-hidden>/</span>
           <Link href={`/products/${data.slug}`} className="hover:text-accent">{data.name}</Link>
           <span aria-hidden>/</span>

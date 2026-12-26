@@ -54,6 +54,7 @@ const PUBLIC_CATEGORY_KEYS = [
   "adobe",
   "autodesk",
   "cloud",
+  "hosting",
 ] as const;
 
 function mockProduct(
@@ -101,7 +102,7 @@ function main() {
   assert(
     publicFromCode.join("|") === publicExpected.join("|") &&
       PRODUCT_CATEGORY_KEYS.includes("other"),
-    "seven public category keys (+ other internal)",
+    "eight public category keys (+ other internal)",
   );
   assert(
     Object.keys(APPROVED_CATEGORY_BY_SLUG).length === 16,

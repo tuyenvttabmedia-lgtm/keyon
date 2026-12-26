@@ -69,6 +69,7 @@ export type CategoryIconKey =
   | "office"
   | "adobe"
   | "cloud"
+  | "hosting"
   | "security"
   | "autodesk"
   | "backup"

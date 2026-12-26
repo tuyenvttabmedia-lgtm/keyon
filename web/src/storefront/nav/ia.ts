@@ -89,6 +89,11 @@ export const INFRA_COLLECTIONS: NavLink[] = [
     href: "/categories/cloud",
     description: "VPS Linux, VPS Windows và Dedicated Server để thuê",
   },
+  {
+    label: "Hosting",
+    href: "/categories/hosting",
+    description: "Hosting website theo gói, kèm tên miền khi đặt hàng",
+  },
 ];
 
 /** Shop collections — category filters, not brand names (NAV-01). */

@@ -22,6 +22,7 @@ export const HOME_CATEGORY_ACCENTS: Record<ProductCategoryKey, string> = {
   security: "#0EA5A4",
   backup: "#1A73E8",
   cloud: "#0284C7",
+  hosting: "#0F766E",
   autodesk: "#0696D7",
   other: "#64748B",
 };

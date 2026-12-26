@@ -556,7 +556,7 @@ export default async function ProductPage({
       where: {
         active: true,
         id: { not: product.id },
-        OR: [{ categoryKey: "cloud" }, { categoryKey: null }],
+        OR: [{ categoryKey: categoryId }, { categoryKey: null }],
       },
       include: {
         brand: true,
@@ -574,7 +574,7 @@ export default async function ProductPage({
           (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
             ? item.categoryKey
             : inferCategory(item.brand.name, item.name);
-        return cat === "cloud" && item.categoryKey === "cloud";
+        return cat === categoryId && item.categoryKey === categoryId;
       })
       .sort((a, b) => a.name.localeCompare(b.name, "vi"));
     related = mapProductsToShopCards(cloudRelated).slice(0, 4);
@@ -962,7 +962,7 @@ export default async function ProductPage({
     const editionPool = await prisma.product.findMany({
       where: {
         active: true,
-        OR: [{ categoryKey: "cloud" }, { categoryKey: null }],
+        OR: [{ categoryKey: categoryId }, { categoryKey: null }],
       },
       include: {
         brand: true,
@@ -981,7 +981,7 @@ export default async function ProductPage({
           (PRODUCT_CATEGORY_KEYS as readonly string[]).includes(item.categoryKey)
             ? item.categoryKey
             : inferCategory(item.brand.name, item.name);
-        return cat === "cloud" && item.categoryKey === "cloud" && item.variants[0];
+        return cat === categoryId && item.categoryKey === categoryId && item.variants[0];
       })
       .map((item) => {
         const cheapest = item.variants[0]!;

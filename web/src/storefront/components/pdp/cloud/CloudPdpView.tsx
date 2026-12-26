@@ -230,20 +230,26 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   })();
   const specRows = selectedPlanRows(data, variant);
   const managed = cta.primaryKind === "MANAGED_CONTACT";
+  const hosting = data.categoryId === "hosting";
   const guideFromDescription = hasHtmlContent(data.usageGuideHtml)
     ? ""
     : extractSecurityHeadingSection(data.description, /hướng dẫn|quy trình đăng ký|quy trình triển khai/i);
   const guideSource = hasHtmlContent(data.usageGuideHtml)
     ? data.usageGuideHtml
-    : guideFromDescription || cloudFallbackGuideHtml(data.name, managed);
+    : guideFromDescription ||
+      (hosting
+        ? `<h3>Chọn gói</h3><p>Chọn gói ${data.name} theo website, email và dung lượng.</p><h3>Cấu hình</h3><p>Nhập tên miền của website trước khi thanh toán.</p><h3>Thanh toán</h3><p>Thanh toán đơn trên KEYON. Giá hiển thị là giá bán của gói đã chọn.</p><h3>KEYON xử lý đơn</h3><p>KEYON tiếp nhận và khởi tạo dịch vụ sau khi thanh toán được xác nhận.</p>`
+        : cloudFallbackGuideHtml(data.name, managed));
   const guideSteps = useMemo(() => parseCloudGuideSteps(guideSource), [guideSource]);
   const detailHtml = cloudDetailWithoutPulledSections(descriptionParts.detailHtml);
   const buyBlurb =
     data.shortDescription?.trim() ||
     variant.planSummary?.trim() ||
-    `${data.name}. Chọn gói theo CPU, RAM, storage và thời hạn trước khi đăng ký.`;
+    (hosting
+      ? `${data.name}. Chọn gói theo website, email và thời hạn trước khi đăng ký.`
+      : `${data.name}. Chọn gói theo CPU, RAM, storage và thời hạn trước khi đăng ký.`);
   const lead = splitLead(buyBlurb);
-  const related = data.related.filter((item) => item.categoryId === "cloud").slice(0, 3);
+  const related = data.related.filter((item) => item.categoryId === data.categoryId).slice(0, 3);
   const categoryHref = `/categories/${data.categoryId}`;
   const visibleFeatures = data.features.map(cloudFeatureParts).filter((item) => item.title);
   const heroPoints = visibleFeatures.slice(0, 4);
@@ -264,10 +270,10 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
           body: step.bodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
         }))
       : [
-          { n: "01", title: "Chọn gói", body: "Chọn gói theo CPU, RAM và storage." },
-          { n: "02", title: "Cấu hình", body: "Chọn thời hạn, khu vực đặt máy và hệ điều hành." },
+          { n: "01", title: "Chọn gói", body: hosting ? "Chọn gói theo website, email và dung lượng." : "Chọn gói theo CPU, RAM và storage." },
+          { n: "02", title: "Cấu hình", body: hosting ? "Nhập tên miền của website." : "Chọn thời hạn, khu vực đặt máy và hệ điều hành." },
           { n: "03", title: "Thanh toán", body: managed ? "Gửi yêu cầu tư vấn theo gói đã chọn." : "Thanh toán đơn trên KEYON." },
-          { n: "04", title: "Nhận máy", body: "Thông tin truy cập hiện sau khi máy đã sẵn sàng. Khách tự quản trị máy." },
+          { n: "04", title: hosting ? "Bàn giao" : "Nhận máy", body: hosting ? "Thông tin dịch vụ gửi sau khi đơn được xử lý." : "Thông tin truy cập hiện sau khi máy đã sẵn sàng. Khách tự quản trị máy." },
         ]
   );
 
@@ -378,19 +384,19 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             {
               icon: Cloud,
               title: "Cấu hình theo gói",
-              body: "CPU, RAM và storage ghi trên từng gói.",
+              body: hosting ? "Website, email và dung lượng ghi trên từng gói." : "CPU, RAM và storage ghi trên từng gói.",
             },
             {
               icon: HardDrive,
-              title: os || "Hệ điều hành",
-              body: adminFact ? `Quản trị: ${adminFact}` : "Khách tự quản trị máy.",
+              title: hosting ? "Tên miền" : os || "Hệ điều hành",
+              body: hosting ? "Nhập tên miền khi cấu hình gói." : adminFact ? `Quản trị: ${adminFact}` : "Khách tự quản trị máy.",
             },
             {
               icon: CreditCard,
               title: managed ? "Tư vấn trước khi nhận" : "Thanh toán từng đơn",
               body: managed ? "Trang này không tự động trừ tiền." : "Mỗi lần đăng ký là một giao dịch riêng.",
             },
-            { icon: Headphones, title: "Nhận máy", body: provisioningFact },
+            { icon: Headphones, title: hosting ? "Bàn giao" : "Nhận máy", body: provisioningFact },
           ].map((item, index) => (
             <div
               key={item.title}
@@ -415,7 +421,9 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
               <div>
                 <h2 className={SECTION_TITLE_CLASS}>Các gói {data.name}</h2>
                 <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
-                  Chọn gói theo CPU, RAM và storage. Thời hạn, khu vực và hệ điều hành chọn ở bước tiếp theo.
+                  {hosting
+                    ? "Chọn gói theo website, email và dung lượng. Tên miền nhập ở bước tiếp theo."
+                    : "Chọn gói theo CPU, RAM và storage. Thời hạn, khu vực và hệ điều hành chọn ở bước tiếp theo."}
                 </p>
               </div>
               {planCompare ? (
@@ -427,12 +435,16 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             <div className={`mt-5 grid gap-3 ${groups.length === 1 ? "max-w-xl" : "sm:grid-cols-2 xl:grid-cols-4"}`}>
               {groups.map((group) => {
                 const shown = group.monthly;
-                const rows = [
-                  { label: cpuLabel, value: cloudCpu(shown.planSpecs) },
-                  { label: "RAM", value: cloudRam(shown.planSpecs) },
-                  { label: "Storage", value: cloudStorage(shown.planSpecs) },
-                  { label: "Băng thông", value: cloudBandwidth(shown.planSpecs) },
-                ].filter((row) => row.value);
+                const rows = (
+                  hosting
+                    ? shown.planSpecs.slice(0, 4)
+                    : [
+                        { label: cpuLabel, value: cloudCpu(shown.planSpecs) },
+                        { label: "RAM", value: cloudRam(shown.planSpecs) },
+                        { label: "Storage", value: cloudStorage(shown.planSpecs) },
+                        { label: "Băng thông", value: cloudBandwidth(shown.planSpecs) },
+                      ]
+                ).filter((row) => row.value);
                 return (
                   <Link
                     key={group.key}
@@ -480,7 +492,9 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
           <section id="so-sanh" className="mt-10 scroll-mt-28">
             <h2 className={SECTION_TITLE_CLASS}>So sánh gói {data.name}</h2>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-              Giá, CPU, RAM, storage, băng thông và thông tin dịch vụ theo đúng cấu hình của từng gói.
+              {hosting
+                ? "Giá, website, email và thông tin dịch vụ theo đúng gói đã chọn."
+                : "Giá, CPU, RAM, storage, băng thông và thông tin dịch vụ theo đúng cấu hình của từng gói."}
             </p>
             <CompareTable compare={planCompare} priceLabels={["Giá"]} />
           </section>
@@ -572,9 +586,11 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             </ul>
           </div>
           <div>
-            <h2 className={SECTION_TITLE_CLASS}>Mô hình nhận máy</h2>
+            <h2 className={SECTION_TITLE_CLASS}>{hosting ? "Mô hình nhận dịch vụ" : "Mô hình nhận máy"}</h2>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-              Đơn đi từ thanh toán trên KEYON đến lúc KEYON xử lý và gửi thông tin truy cập.
+              {hosting
+                ? "Đơn đi từ thanh toán trên KEYON đến lúc KEYON xử lý và bàn giao dịch vụ."
+                : "Đơn đi từ thanh toán trên KEYON đến lúc KEYON xử lý và gửi thông tin truy cập."}
             </p>
             <ol className="mt-5 grid gap-2 sm:grid-cols-3">
               {[
@@ -590,9 +606,9 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
             </ol>
             <ul className="mt-3 grid gap-2 sm:grid-cols-3">
               {[
-                { title: data.name, body: cloudPlanScope(variant.planSpecs) || planName },
-                { title: "Thông tin truy cập", body: variant.receiveLabel },
-                { title: "Quản trị", body: adminFact || "Khách tự quản trị" },
+                { title: data.name, body: hosting ? variant.planSpecs.slice(0, 2).map((row) => row.value).filter(Boolean).join(" · ") || planName : cloudPlanScope(variant.planSpecs) || planName },
+                { title: hosting ? "Bàn giao" : "Thông tin truy cập", body: variant.receiveLabel },
+                { title: hosting ? "Tên miền" : "Quản trị", body: hosting ? "Nhập khi đặt hàng" : adminFact || "Khách tự quản trị" },
               ].map((item) => (
                 <li key={item.title} className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-3 text-center">
                   <p className={CARD_TITLE_CLASS}>{item.title}</p>
@@ -607,10 +623,10 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
       <section className="bg-navy text-white" aria-label="Thông số gói đang chọn">
         <div className="home-container grid gap-4 py-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: "Hạ tầng", value: infraFact || data.name },
-            { label: "Quản trị", value: adminFact || "Khách tự quản trị" },
+            { label: hosting ? "Dịch vụ" : "Hạ tầng", value: infraFact || data.name },
+            { label: hosting ? "Tên miền" : "Quản trị", value: hosting ? "Nhập khi đặt hàng" : adminFact || "Khách tự quản trị" },
             { label: "Hỗ trợ", value: supportFact },
-            { label: "Nhận máy", value: provisioningFact },
+            { label: hosting ? "Bàn giao" : "Nhận máy", value: provisioningFact },
           ].map((item) => (
             <div key={item.label} className="border-white/15 px-1 lg:border-r lg:px-4 lg:last:border-r-0">
               <p className={`${CARD_META_CLASS} !text-white/60`}>{item.label}</p>
@@ -733,7 +749,9 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
           <div>
             <h2 className={`${SUBSECTION_TITLE_CLASS} !text-white`}>Cần chọn gói {data.categoryLabel} phù hợp?</h2>
             <p className={`mt-2 ${BODY_CLASS} !text-white/80`}>
-              KEYON hỗ trợ đối chiếu CPU, RAM, storage và thời hạn trước khi bạn đăng ký.{" "}
+              {hosting
+                ? "KEYON hỗ trợ đối chiếu gói Hosting và tên miền trước khi bạn đăng ký. "
+                : "KEYON hỗ trợ đối chiếu CPU, RAM, storage và thời hạn trước khi bạn đăng ký. "}
               <Link href={CLOUD_SERVICE_HREF} className="underline">
                 {CLOUD_SERVICE_LABEL}
               </Link>

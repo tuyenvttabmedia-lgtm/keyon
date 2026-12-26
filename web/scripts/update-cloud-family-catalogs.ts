@@ -338,7 +338,7 @@ async function main() {
   const hostingData = {
     name: "Web Hosting",
     brandId: linux.brandId,
-    categoryKey: "cloud",
+    categoryKey: "hosting",
     offeringProfile: "INFRASTRUCTURE",
     shortDescription: "Hosting website theo gói Starter, Perso, Startup, Pro và Performance 1. Thời hạn 12 tháng đầu.",
     description:

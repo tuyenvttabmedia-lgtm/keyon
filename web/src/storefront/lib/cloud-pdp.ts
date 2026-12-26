@@ -3,9 +3,9 @@ import type { SecurityEditionCompare } from "@/storefront/components/pdp/types";
 import { LICENSE_TERM_LABELS, LICENSE_TERMS, type LicenseTermCode } from "@/storefront/lib/license-catalog";
 import { demoteSecurityCmsHeadings } from "@/storefront/lib/security-pdp";
 
-/** VPS & Máy chủ PDP template applies only to the cloud category. */
+/** Plan PDP template for rented servers and web hosting. */
 export function usesCloudPdpTemplate(categoryId: ShopCategoryId | string): boolean {
-  return categoryId === "cloud";
+  return categoryId === "cloud" || categoryId === "hosting";
 }
 
 export const CLOUD_SERVICE_HREF = "/services/cloud-server";

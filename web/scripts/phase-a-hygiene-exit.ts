@@ -16,6 +16,7 @@ const expectedLabels: Record<string, string> = {
   adobe: "Adobe Creative",
   autodesk: "Autodesk",
   cloud: "VPS & Máy chủ",
+  hosting: "Hosting",
 };
 
 let failed = 0;
@@ -70,7 +71,7 @@ async function main() {
   const mainCatCount = MAIN_SEO_PATHS.filter((p) => p === "/categories").length;
   assert(mainCatCount === 1, "MAIN_SEO_PATHS includes /categories exactly once");
   const publicCats = PRODUCT_CATEGORY_KEYS.filter((k) => k !== "other");
-  assert(publicCats.length === 7, "seven public category keys");
+  assert(publicCats.length === 8, "eight public category keys");
 
   if (failed) {
     console.error(`\nPhase A exit: ${failed} failure(s)`);

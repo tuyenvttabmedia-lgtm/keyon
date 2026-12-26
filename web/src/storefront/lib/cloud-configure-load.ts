@@ -20,6 +20,7 @@ import type { PdpVariantOption } from "@/storefront/components/pdp/types";
 export type CloudConfigureData = {
   slug: string;
   name: string;
+  categoryId: string;
   categoryLabel: string;
   planKey: string;
   planCode: string | null;
@@ -118,7 +119,8 @@ export async function loadCloudConfigureData(
   return {
     slug: product.slug,
     name: product.name,
-    categoryLabel: "VPS & Máy chủ",
+    categoryId,
+    categoryLabel: categoryId === "hosting" ? "Hosting" : "VPS & Máy chủ",
     planKey: cloudPlanName(planVariants[0]!.name),
     planCode: cloudOpsOrderPlanCode(offerSku),
     variants,

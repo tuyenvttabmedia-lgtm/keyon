@@ -122,6 +122,22 @@ const COPY: Record<ShopCategoryId | "all", ShopCategoryCopy> = {
       { value: "Hỗ trợ trong Tài khoản", label: "Lịch sử hỗ trợ trong Tài khoản", icon: "headset" },
     ],
   },
+  hosting: {
+    lead: "Chọn gói Hosting theo dung lượng và nhu cầu website. Nhập tên miền khi đặt hàng; thông tin dịch vụ được bàn giao sau khi đơn được xử lý.",
+    seoDescription: "Mua Hosting tại KEYON — xem gói website, thời hạn và hình thức bàn giao dịch vụ.",
+    trust: [
+      { title: "Bàn giao rõ", desc: "Thông tin dịch vụ gửi theo hình thức của gói.", icon: "bolt" },
+      { title: "Gói ghi trên đơn", desc: "Dung lượng, website và thời hạn được ghi trước khi đặt.", icon: "check" },
+      { title: "Thanh toán an toàn", desc: "QR / chuyển khoản thuận tiện.", icon: "lock" },
+      { title: "Hỗ trợ vận hành", desc: "Gửi yêu cầu hỗ trợ ngay trong Tài khoản.", icon: "support" },
+    ],
+    stats: [
+      { value: "Theo thời hạn", label: "Giá theo gói và kỳ hạn đã chọn", icon: "grid" },
+      { value: "KEYON xử lý", label: "Đơn được kiểm tra trước khi bàn giao", icon: "shield" },
+      { value: "Tên miền", label: "Nhập tên miền khi đặt gói Hosting", icon: "clock" },
+      { value: "Hỗ trợ trong Tài khoản", label: "Lịch sử hỗ trợ trong Tài khoản", icon: "headset" },
+    ],
+  },
   other: {
     lead: "Sản phẩm bản quyền và dịch vụ số trên KEYON — xem giá, thời hạn và hình thức nhận theo từng gói.",
     seoDescription: "Xem giá, thời hạn và hình thức nhận của sản phẩm trên KEYON.",

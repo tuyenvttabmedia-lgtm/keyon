@@ -39,10 +39,10 @@ function read(rel: string) {
   return fs.readFileSync(path.join(root, rel), "utf8");
 }
 
-if (usesCloudPdpTemplate("cloud")) {
-  pass("1", "VPS & Máy chủ uses the cloud template");
+if (usesCloudPdpTemplate("cloud") && usesCloudPdpTemplate("hosting")) {
+  pass("1", "VPS and Hosting use the plan template");
 } else {
-  fail("1", "cloud category gate");
+  fail("1", "cloud and hosting category gate");
 }
 
 for (const cat of ["security", "windows", "office", "adobe", "autodesk", "backup", "other"]) {
@@ -376,6 +376,7 @@ if (
   configure.includes("PDP_PRICE_CLASS") &&
   category.includes("CloudCategoryView") &&
   category.includes("loadCloudFamilies") &&
+  category.includes("HostingCategoryView") &&
   !catalog.includes("isCloudOpsPilotSku") &&
   buyGuide.includes("Cấu hình")
 ) {
@@ -386,10 +387,10 @@ if (
 
 if (
   page.includes("data.cloudCompare = buildCloudEditionCompare") &&
-  page.includes('return cat === "cloud"') &&
+  page.includes("return cat === categoryId && item.categoryKey === categoryId") &&
   page.includes("related = mapProductsToShopCards(cloudRelated)")
 ) {
-  pass("17", "related products and comparison stay inside VPS & Máy chủ");
+  pass("17", "related products and comparison stay inside the product shelf");
 } else {
   fail("17", "cloud related or compare wiring");
 }

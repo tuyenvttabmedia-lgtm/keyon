@@ -64,6 +64,7 @@ function main() {
     { label: "Adobe Creative", href: "/categories/adobe" },
     { label: "Autodesk", href: "/categories/autodesk" },
     { label: "VPS & Máy chủ", href: "/categories/cloud" },
+    { label: "Hosting", href: "/categories/hosting" },
   ]);
 
   expectLinks("solutions need", SOLUTION_NEED_LINKS, [
