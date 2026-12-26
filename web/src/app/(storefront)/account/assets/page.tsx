@@ -208,6 +208,10 @@ export default async function AssetsPage() {
                 hasDelivery: false,
                 resourceReady: cloudCustomerResourceVerified(item.cloudService?.resources[0]),
               })}
+              {" · "}
+              <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
+                Mở trang quản lý VPS
+              </a>
             </p>
           ))}
         </section>

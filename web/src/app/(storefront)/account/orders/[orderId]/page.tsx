@@ -263,6 +263,7 @@ export default async function OrderDetailPage({
       licensePlain,
       secretLabel: pilot ? "Thông tin truy cập" : undefined,
       warrantyBadge: pilot ? null : cms.warrantyBadge,
+      cloud: pilot,
       statusNote: pilot
         ? cloudCustomerProvisionLabel({
             orderStatus: order.status,

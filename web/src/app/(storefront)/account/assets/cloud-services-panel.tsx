@@ -24,15 +24,20 @@ export type CloudServiceCard = {
 };
 
 export function CloudServicesPanel({ services }: { services: CloudServiceCard[] }) {
-  if (services.length === 0) return null;
   return (
     <section className="space-y-3">
-      <div>
-        <h2 className={BODY_CLASS}>Dịch vụ cloud</h2>
+      <div className={CARD_PORTAL}>
+        <h2 className={BODY_CLASS}>Quản lý VPS</h2>
         <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>
-          VPS, Dedicated Server và Public Cloud thuộc tài khoản. Điều khiển máy thực hiện trên portal.
+          VPS, Dedicated Server và Web Hosting của tài khoản được theo dõi trên trang quản lý. Ở đó bạn xem máy, hạn dùng, console, ảnh chụp và sao lưu.
+        </p>
+        <p className="mt-3">
+          <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
+            Mở trang quản lý VPS
+          </a>
         </p>
       </div>
+      {services.length > 0 ? (
       <ul className="space-y-3">
         {services.map((service) => (
           <li key={service.id} className={CARD_PORTAL}>
@@ -77,6 +82,11 @@ export function CloudServicesPanel({ services }: { services: CloudServiceCard[] 
           </li>
         ))}
       </ul>
+      ) : (
+        <p className={SECTION_LEAD_CLASS}>
+          Chưa có máy được ghi nhận trên tài khoản. Sau khi đơn VPS, Dedicated Server hoặc Hosting hoàn tất, dịch vụ sẽ hiện tại đây và trên trang quản lý.
+        </p>
+      )}
     </section>
   );
 }

@@ -40,13 +40,21 @@ type NavItem = {
   href: string;
   label: string;
   match?: "exact" | "prefix";
-  icon: "grid" | "bag" | "box" | "user" | "lock" | "bell" | "headset";
+  icon: "grid" | "bag" | "box" | "server" | "user" | "lock" | "bell" | "headset";
+  portal?: boolean;
 };
 
 const NAV: NavItem[] = [
   { href: "/account", label: "Tổng quan", match: "exact", icon: "grid" },
   { href: "/account/orders", label: "Đơn hàng của tôi", match: "prefix", icon: "bag" },
   { href: "/account/assets", label: "License của tôi", match: "prefix", icon: "box" },
+  {
+    href: "/portal/vps",
+    label: "Quản lý VPS",
+    match: "exact",
+    icon: "server",
+    portal: true,
+  },
   {
     href: "/account/profile",
     label: "Thông tin tài khoản",
@@ -92,19 +100,15 @@ export function AccountNav({
             item.match === "exact"
               ? pathname === item.href
               : pathname === item.href || pathname.startsWith(item.href + "/");
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              prefetch
-              className={`${
+          const className = `${
                 index === NAV.length - 1 ? "col-span-2 md:col-span-1" : ""
               } ${
                 active
                   ? `${NAV_BASE} ${NAV_ITEM_ACTIVE_CLASS} rounded-xl border-accent bg-accent-soft ring-1 ring-accent md:rounded-r-lg md:ring-0`
                   : `${NAV_BASE} ${NAV_ITEM_CLASS} rounded-xl border-transparent bg-white !text-muted ring-1 ring-border hover:bg-navy-soft hover:!text-navy md:rounded-r-lg md:bg-transparent md:ring-0`
-              }`}
-            >
+              }`;
+          const inner = (
+            <>
               <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
                 <NavIcon name={item.icon} />
               </span>
@@ -121,6 +125,15 @@ export function AccountNav({
                   {unreadNotifications > 9 ? "9+" : unreadNotifications || "0"}
                 </span>
               ) : null}
+            </>
+          );
+          return item.portal ? (
+            <a key={item.href} href={item.href} className={className}>
+              {inner}
+            </a>
+          ) : (
+            <Link key={item.href} href={item.href} prefetch className={className}>
+              {inner}
             </Link>
           );
         })}
@@ -163,6 +176,14 @@ function NavIcon({ name }: { name: NavItem["icon"] }) {
         <svg {...common}>
           <path d="M12 3 20 7.5v9L12 21 4 16.5v-9L12 3Z" />
           <path d="M12 12v9M20 7.5 12 12 4 7.5" />
+        </svg>
+      );
+    case "server":
+      return (
+        <svg {...common}>
+          <rect x="4" y="3.5" width="16" height="6.5" rx="1.5" />
+          <rect x="4" y="14" width="16" height="6.5" rx="1.5" />
+          <path d="M7.5 6.75h.01M7.5 17.25h.01" />
         </svg>
       );
     case "user":

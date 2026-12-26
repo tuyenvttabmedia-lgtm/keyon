@@ -355,6 +355,7 @@ export function OverviewView({
               label={cms.overviewShortcutOrders}
               icon="orders"
             />
+            <Shortcut href="/portal/vps" label="Quản lý VPS" icon="vps" />
             <Shortcut
               href="/account/tickets"
               label={cms.overviewShortcutSupport}
@@ -669,19 +670,29 @@ function Shortcut({
 }: {
   href: string;
   label: string;
-  icon: "shop" | "license" | "orders" | "support" | "faq" | "guide";
+  icon: "shop" | "license" | "orders" | "vps" | "support" | "faq" | "guide";
 }) {
-  return (
-    <Link
-      href={href}
-      className={`flex flex-col items-center gap-1.5 rounded-xl border border-border bg-white px-1.5 py-2.5 text-center ${TRANSITION_UI} hover:border-accent ${HOVER_SOFT}`}
-    >
+  const className = `flex flex-col items-center gap-1.5 rounded-xl border border-border bg-white px-1.5 py-2.5 text-center ${TRANSITION_UI} hover:border-accent ${HOVER_SOFT}`;
+  const body = (
+    <>
       <span className="inline-flex h-8 w-8 items-center justify-center text-navy">
         <ShortcutIcon name={icon} />
       </span>
       <span className={`leading-snug ${CTA_COMPACT_CLASS} text-navy`}>
         {label}
       </span>
+    </>
+  );
+  if (href.startsWith("/portal/vps")) {
+    return (
+      <a href={href} className={className}>
+        {body}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className={className}>
+      {body}
     </Link>
   );
 }
@@ -1049,7 +1060,7 @@ function CompletedStatIcon() {
 function ShortcutIcon({
   name,
 }: {
-  name: "shop" | "license" | "orders" | "support" | "faq" | "guide";
+  name: "shop" | "license" | "orders" | "vps" | "support" | "faq" | "guide";
 }) {
   switch (name) {
     case "shop":
@@ -1094,6 +1105,14 @@ function ShortcutIcon({
           <circle cx="4.5" cy="6" r="1" fill="currentColor" />
           <circle cx="4.5" cy="12" r="1" fill="currentColor" />
           <circle cx="4.5" cy="18" r="1" fill="currentColor" />
+        </svg>
+      );
+    case "vps":
+      return (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+          <rect x="4" y="3.5" width="16" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+          <rect x="4" y="14" width="16" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M7.5 6.75h.01M7.5 17.25h.01" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       );
     case "support":

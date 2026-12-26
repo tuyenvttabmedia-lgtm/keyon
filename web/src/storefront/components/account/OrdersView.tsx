@@ -20,6 +20,7 @@ import {
   FORM_LABEL_CLASS,
   INLINE_PRICE_CLASS,
   INPUT_TEXT_CLASS,
+  LINK_ACCENT_CLASS,
   LINK_FIELD_CLASS,
   PAGE_TITLE_CLASS,
   SECTION_LEAD_CLASS,
@@ -214,6 +215,13 @@ export function OrdersView({
               : companyName
                 ? `Đơn của tài khoản này. “${companyName}” chỉ là tên trên yêu cầu báo giá (lead), không phải công ty dùng chung đơn.`
                 : cms.ordersPageLead}
+          </p>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
+            Đơn VPS, Dedicated Server và Hosting được theo dõi tiếp tại{" "}
+            <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
+              trang quản lý VPS
+            </a>
+            . Lịch sử đơn trên trang này dùng để xem thanh toán và bàn giao.
           </p>
         </div>
         <section className={`${CARD} w-full max-w-full shrink-0 !px-4 !py-3 sm:w-fit`}>
