@@ -87,21 +87,23 @@ const NAV_BASE = `inline-flex min-w-0 w-full items-center gap-2 border-l-2 px-2.
 export function AccountNav({
   pathname,
   unreadNotifications = 0,
+  cloudPortal = false,
 }: {
   pathname: string;
   unreadNotifications?: number;
+  cloudPortal?: boolean;
 }) {
   return (
     <aside className="w-full min-w-0 shrink-0 md:sticky md:top-24 md:w-[12rem] md:self-start lg:w-[12.5rem]">
       <p className={`mb-2 md:mb-3 ${SIDEBAR_SECTION_CLASS}`}>Tài khoản</p>
       <nav className="grid grid-cols-2 gap-1.5 md:flex md:flex-col md:gap-0.5">
-        {NAV.map((item, index) => {
+        {NAV.filter((item) => cloudPortal || !item.portal).map((item, index, items) => {
           const active =
             item.match === "exact"
               ? pathname === item.href
               : pathname === item.href || pathname.startsWith(item.href + "/");
           const className = `${
-                index === NAV.length - 1 ? "col-span-2 md:col-span-1" : ""
+                index === items.length - 1 ? "col-span-2 md:col-span-1" : ""
               } ${
                 active
                   ? `${NAV_BASE} ${NAV_ITEM_ACTIVE_CLASS} rounded-xl border-accent bg-accent-soft ring-1 ring-accent md:rounded-r-lg md:ring-0`

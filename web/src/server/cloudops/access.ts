@@ -203,6 +203,28 @@ export async function listCustomerPendingCloudOrders(actor: CustomerActor) {
   });
 }
 
+export async function customerHasCloudPortalAccess(actor: CustomerActor) {
+  const orderWhere = await customerOrderWhere(actor);
+  const [services, orders] = await Promise.all([
+    prisma.cloudService.count({ where: { order: orderWhere } }),
+    prisma.order.count({
+      where: {
+        AND: [
+          orderWhere,
+          {
+            OR: [
+              { items: { some: { variant: { sku: cloudOpsOrderSkuIn() } } } },
+              { items: { some: { cloudRenewal: { isNot: null } } } },
+              { items: { some: { cloudService: { isNot: null } } } },
+            ],
+          },
+        ],
+      },
+    }),
+  ]);
+  return services > 0 || orders > 0;
+}
+
 export async function listAdminCloudServices() {
   return prisma.cloudService.findMany({
     include: {

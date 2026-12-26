@@ -4,6 +4,7 @@ import { readSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { AccountShell } from "@/storefront/components/account/AccountShell";
 import { noindexMetadata } from "@/server/seo/noindex";
+import { customerHasCloudPortalAccess } from "@/server/cloudops/access";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,14 @@ export default async function AccountLayout({
     unread = 0;
   }
 
+  const cloudPortal = await customerHasCloudPortalAccess({
+    id: session.id,
+    email: session.email,
+  });
+
   return (
-    <AccountShell unreadNotifications={unread}>{children}</AccountShell>
+    <AccountShell unreadNotifications={unread} cloudPortal={cloudPortal}>
+      {children}
+    </AccountShell>
   );
 }

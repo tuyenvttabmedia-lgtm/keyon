@@ -22,7 +22,7 @@ import {
 } from "@/lib/cloudops-manual-delivery";
 import { cloudOpsRenewSkusFor } from "@/lib/cloudops-pilot";
 import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
-import { listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
+import { customerHasCloudPortalAccess, listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
   cloudCustomerMayRevealAccess,
   cloudCustomerProvisionLabel,
@@ -71,10 +71,11 @@ export default async function AssetsPage() {
     email: session.email,
   });
 
-  const [cmsRaw, cloudServices, pendingCloudOrders, deliveries] = await Promise.all([
+  const [cmsRaw, cloudServices, pendingCloudOrders, cloudPortal, deliveries] = await Promise.all([
     readJsonFile("account.json", defaultCmsAccount),
     listCustomerCloudServices({ id: session.id, email: session.email }),
     listCustomerPendingCloudOrders({ id: session.id, email: session.email }),
+    customerHasCloudPortalAccess({ id: session.id, email: session.email }),
     prisma.delivery.findMany({
       where: {
         orderItem: {
@@ -216,6 +217,7 @@ export default async function AssetsPage() {
           ))}
         </section>
       ) : null}
+      {cloudPortal ? (
       <CloudServicesPanel
         services={cloudServices.map((service) => {
           const resource =
@@ -262,6 +264,7 @@ export default async function AssetsPage() {
           };
         })}
       />
+      ) : null}
       {cloudServices.length > 0 ? (
         <CloudRenewPanel
           services={cloudServices.map((service) => {

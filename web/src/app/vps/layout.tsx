@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { noindexMetadata } from "@/server/seo/noindex";
 import { readPortalSession } from "@/server/cloudops/portal-session";
-import { countCustomerCloudServices } from "@/server/cloudops/access";
+import { countCustomerCloudServices, customerHasCloudPortalAccess } from "@/server/cloudops/access";
 import { countPortalHostingPurchases, countPortalUnreadNotifications } from "@/server/cloudops/portal-account";
 import { cloudOpsStorefrontOrigin, portalLoginNext } from "@/lib/cloudops-portal";
 import { PortalChrome } from "./portal-chrome";
@@ -20,6 +20,8 @@ export default async function VpsPortalLayout({ children }: { children: React.Re
   }
   const displayName = session.name?.trim() || session.email;
   const actor = { id: session.id, email: session.email };
+  const allowed = await customerHasCloudPortalAccess(actor);
+  if (!allowed) redirect(`${cloudOpsStorefrontOrigin()}/account`);
   const [allVps, activeVps, expiringVps, dedicated, hostingPaid, unreadNotifications] = await Promise.all([
     countCustomerCloudServices(actor, { family: "VPS" }),
     countCustomerCloudServices(actor, { family: "VPS", active: true }),

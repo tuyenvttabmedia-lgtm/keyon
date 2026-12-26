@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AccountCopy } from "@/storefront/lib/account-cms";
 import { orderThumbMark } from "@/storefront/lib/order-thumb";
+import { useAccountCloudPortal } from "./AccountShell";
 import { StoreButton } from "@/storefront/components/StoreButton";
 import { PortalMenu } from "@/components/PortalMenu";
 import {
@@ -90,6 +91,7 @@ export function OrdersView({
   companyName?: string | null;
   hasOrgShare?: boolean;
 }) {
+  const cloudPortal = useAccountCloudPortal();
   const router = useRouter();
   const [tab, setTab] = useState<OrderListTab>("all");
   const [query, setQuery] = useState(initialQuery);
@@ -216,13 +218,15 @@ export function OrdersView({
                 ? `Đơn của tài khoản này. “${companyName}” chỉ là tên trên yêu cầu báo giá (lead), không phải công ty dùng chung đơn.`
                 : cms.ordersPageLead}
           </p>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-            Đơn VPS, Dedicated Server và Hosting được theo dõi tiếp tại{" "}
-            <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-              trang quản lý VPS
-            </a>
-            . Lịch sử đơn trên trang này dùng để xem thanh toán và bàn giao.
-          </p>
+          {cloudPortal ? (
+            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
+              Đơn VPS, Dedicated Server và Hosting được theo dõi tiếp tại{" "}
+              <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
+                trang quản lý VPS
+              </a>
+              . Lịch sử đơn trên trang này dùng để xem thanh toán và bàn giao.
+            </p>
+          ) : null}
         </div>
         <section className={`${CARD} w-full max-w-full shrink-0 !px-4 !py-3 sm:w-fit`}>
           <div className="flex flex-wrap items-center gap-3 sm:gap-3.5">

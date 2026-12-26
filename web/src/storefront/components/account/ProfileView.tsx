@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAccountCloudPortal } from "./AccountShell";
 import { useRef, useState, type ReactNode } from "react";
 import type { AccountCopy } from "@/storefront/lib/account-cms";
 import {
@@ -101,6 +102,7 @@ export function ProfileView({
   activities,
   notifications,
 }: ProfileViewProps) {
+  const cloudPortal = useAccountCloudPortal();
   const router = useRouter();
   const personalRef = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState<EditableField | "all" | null>(null);
@@ -181,13 +183,15 @@ export function ProfileView({
         <div className="min-w-0">
           <h1 className={PAGE_TITLE_CLASS}>{cms.profilePageTitle}</h1>
           <p className={`mt-1.5 ${SECTION_LEAD_CLASS}`}>{cms.profilePageLead}</p>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-            VPS, Dedicated Server và Web Hosting được quản lý tại{" "}
-            <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-              trang quản lý VPS
-            </a>
-            .
-          </p>
+          {cloudPortal ? (
+            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
+              VPS, Dedicated Server và Web Hosting được quản lý tại{" "}
+              <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
+                trang quản lý VPS
+              </a>
+              .
+            </p>
+          ) : null}
         </div>
         <button
           type="button"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import type { AccountCopy } from "@/storefront/lib/account-cms";
 import type { OrderListStatusTone } from "@/storefront/lib/order-list-status";
+import { useAccountCloudPortal } from "./AccountShell";
 import {
   BADGE_CLASS,
   BODY_MUTED_CLASS,
@@ -93,6 +94,7 @@ export function OverviewView({
   licenseBreakdown,
   notifications,
 }: Props) {
+  const cloudPortal = useAccountCloudPortal();
   const [statsPeriod, setStatsPeriod] = useState<OverviewPeriod>("7d");
   const [spendPeriod, setSpendPeriod] = useState<OverviewPeriod>("7d");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -355,7 +357,7 @@ export function OverviewView({
               label={cms.overviewShortcutOrders}
               icon="orders"
             />
-            <Shortcut href="/portal/vps" label="Quản lý VPS" icon="vps" />
+            {cloudPortal ? <Shortcut href="/portal/vps" label="Quản lý VPS" icon="vps" /> : null}
             <Shortcut
               href="/account/tickets"
               label={cms.overviewShortcutSupport}
