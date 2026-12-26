@@ -18,8 +18,11 @@ import { mergeCheckoutCms } from "@/storefront/lib/checkout-cms";
 import { paymentStatusForCustomer } from "@/storefront/lib/order-status";
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
-import { isCloudOpsPilotSku, CLOUDOPS_PILOT_DATACENTER_LABEL } from "@/lib/cloudops-pilot";
-import { cloudOpsOsFromOrderTitle } from "@/lib/cloudops-manual-delivery";
+import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import {
+  cloudOpsDatacenterLabelFromOrderTitle,
+  cloudOpsOsFromOrderTitle,
+} from "@/lib/cloudops-manual-delivery";
 import type {
   CheckoutItemInfo,
   CheckoutOrderInfo,
@@ -128,7 +131,7 @@ export async function loadCheckoutContext(orderId: string): Promise<LoadedChecko
             configNote: isCloudOpsPilotSku(line.variant.sku)
               ? [
                   cloudOpsOsFromOrderTitle(line.title),
-                  CLOUDOPS_PILOT_DATACENTER_LABEL,
+                  cloudOpsDatacenterLabelFromOrderTitle(line.title),
                   "KEYON xử lý sau khi thanh toán",
                 ]
                   .filter(Boolean)

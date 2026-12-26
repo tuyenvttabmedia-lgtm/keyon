@@ -107,11 +107,13 @@ export function buildPdpQuoteHref(input: {
   productSlug: string;
   variantId?: string | null;
   intent?: string | null;
+  region?: string | null;
 }): string {
   const params = new URLSearchParams();
   params.set("product", input.productSlug);
   if (input.variantId?.trim()) params.set("variant", input.variantId.trim());
   if (input.intent?.trim()) params.set("intent", input.intent.trim());
+  if (input.region?.trim()) params.set("region", input.region.trim());
   return `${QUOTE_HREF}?${params.toString()}`;
 }
 

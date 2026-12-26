@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/db";
 import { decryptPayload } from "@/lib/crypto";
 import {
-  CLOUDOPS_PILOT_DATACENTER,
   CLOUDOPS_PILOT_PLAN_CODE,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
+import { cloudOpsVpsDatacenterCodeFromLabel } from "@/lib/cloudops-regions";
+import { cloudOpsDatacenterCodeFromOrderTitle } from "@/lib/cloudops-manual-delivery";
 import {
   isCloudOpsManualPayload,
   type CloudOpsManualRecord,
@@ -33,6 +34,9 @@ export async function recordCloudOpsHandoff(input: {
   });
   if (!item || !isCloudOpsPilotSku(item.variant.sku)) return null;
 
+  const datacenter =
+    cloudOpsVpsDatacenterCodeFromLabel(input.record.datacenter) ??
+    cloudOpsDatacenterCodeFromOrderTitle(item.title);
   const expiresAt = expiresAtFromDate(input.record.expiresOn);
   const status = serviceStatus(expiresAt);
   const existing = await prisma.cloudService.findUnique({
@@ -57,7 +61,7 @@ export async function recordCloudOpsHandoff(input: {
           providerResourceId: input.record.serviceName,
           ipv4: input.record.ipv4,
           osImage: input.record.os,
-          region: CLOUDOPS_PILOT_DATACENTER,
+          region: datacenter,
           status: "RECORDED",
           providerState: null,
           syncNote: null,
@@ -76,7 +80,7 @@ export async function recordCloudOpsHandoff(input: {
       sku: item.variant.sku,
       planCode: CLOUDOPS_PILOT_PLAN_CODE,
       osImage: input.record.os,
-      datacenter: CLOUDOPS_PILOT_DATACENTER,
+      datacenter: datacenter,
       status,
       salePriceVnd: item.unitPriceVnd,
       costVnd: item.variant.costVnd,
@@ -87,7 +91,7 @@ export async function recordCloudOpsHandoff(input: {
           providerAccountId: PROVIDER_ACCOUNT_ID,
           providerResourceId: input.record.serviceName,
           ipv4: input.record.ipv4,
-          region: CLOUDOPS_PILOT_DATACENTER,
+          region: datacenter,
           osImage: input.record.os,
           status: "RECORDED",
         },

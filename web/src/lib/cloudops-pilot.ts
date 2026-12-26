@@ -47,6 +47,11 @@ export function isCloudOpsPilotOs(value: string | null | undefined): value is Cl
   return Boolean(value && (CLOUDOPS_PILOT_OS as readonly string[]).includes(value));
 }
 
-export function cloudOpsPilotOrderTitle(productName: string, variantName: string, osImage: string): string {
-  return `${productName} — ${variantName} — ${osImage}`;
+export function cloudOpsPilotOrderTitle(
+  productName: string,
+  variantName: string,
+  osImage: string,
+  datacenterLabel = CLOUDOPS_PILOT_DATACENTER_LABEL,
+): string {
+  return `${productName} — ${variantName} — ${datacenterLabel} — ${osImage}`;
 }

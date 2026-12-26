@@ -17,13 +17,14 @@ Tài liệu này giữ các quyết định Owner đã chốt, và ghi những c
 | CloudOps Admin | `keyon.vn/admin/cloudops` — danh sách máy đã giao |
 | Portal khách | `vps.keyon.vn` — xem máy, start, stop, reboot |
 | Tài khoản khách | Dùng chung tài khoản KEYON |
-| Pilot | 1 VPS Linux, plan `vps-2027-model2` (VPS-2 2027), datacenter Mumbai `YNM`, 1 workflow |
+| Pilot | 1 VPS Linux, plan `vps-2027-model2` (VPS-2 2027). Khách chọn datacenter còn hàng từ catalog `WE`. Mặc định và mapping gốc là Mumbai `YNM`. 1 workflow |
 | Subsidiary tài khoản | `WE` — Rest of the world (English). Không dùng catalog `ASIA`. |
 | API | `https://ca.api.ovh.com/1.0`. Xác thực Application Key, Application Secret, Consumer Key. |
 | Tiền catalog | USD. Thuế catalog `WE` là 0%. |
 | Số lượng pilot | 1 máy một đơn |
 | Thời hạn pilot | 1 tháng, 6 tháng, 12 tháng. Không bán mốc 3 tháng vì catalog OVHcloud không có giá riêng. |
 | Hệ điều hành | Khách chọn trên trang sản phẩm, từ danh sách Linux/BSD của catalog |
+| Khu vực | Khách chọn datacenter trên trang sản phẩm. VPS Linux chỉ nhận khu vực catalog còn hàng cho plan và hệ điều hành đã chọn. Dedicated Server và VPS Windows chọn khu vực trên yêu cầu tư vấn. |
 | Tỷ giá chốt giá bán | Giá bán USD Vietcombank ngày 2026-12-24: 26.150 VND. Giá bán giữ cố định. |
 | Giá bán pilot | Đã gồm VAT. 1 tháng 454.000; 6 tháng 2.583.000; 12 tháng 4.622.000. Công thức: giá OVHcloud × 1,05 × 1,10 × 1,50 × 26.150, làm tròn lên hàng nghìn. Không cộng 9% vì catalog `WE` thuế 0. |
 | Giá vốn thống kê | Giá OVHcloud × 1,05, đổi sang VND bằng tỷ giá ngày tính. Chưa gồm VAT đầu ra KEYON. Tỷ giá ngày chỉ cập nhật giá vốn, không đổi giá bán. |

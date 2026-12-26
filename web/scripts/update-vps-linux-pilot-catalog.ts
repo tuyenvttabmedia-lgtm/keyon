@@ -7,10 +7,7 @@
  * npx tsx scripts/update-vps-linux-pilot-catalog.ts
  */
 import { prisma } from "../src/lib/db";
-import {
-  CLOUDOPS_PILOT_DATACENTER_LABEL,
-  CLOUDOPS_PILOT_PLAN_CODE,
-} from "../src/lib/cloudops-pilot";
+import { CLOUDOPS_PILOT_PLAN_CODE } from "../src/lib/cloudops-pilot";
 
 const SLUG = "cloud-server";
 
@@ -43,7 +40,7 @@ const PLAN_SPECS = [
   { label: "RAM", value: "8 GB" },
   { label: "Storage", value: "75 GB" },
   { label: "Băng thông", value: "1 Gbps" },
-  { label: "Datacenter", value: CLOUDOPS_PILOT_DATACENTER_LABEL },
+  { label: "Datacenter", value: "Chọn khi đặt hàng" },
   { label: "Loại dịch vụ", value: "VPS Linux" },
   { label: "Loại máy chủ", value: "Virtual Machine" },
   { label: "Virtualization", value: "KVM" },
@@ -58,11 +55,11 @@ const PLAN_SPECS = [
 
 const DESCRIPTION = `
 <p>VPS Linux là máy ảo Linux, ảo hóa KVM. Khách tự quản trị hệ điều hành, package, web server, database, ứng dụng, firewall và cấu hình máy. Gói này không phải Managed VPS và không gồm quản trị hệ thống chuyên sâu.</p>
-<p>Gói đang bán là VPS-2: 4 vCPU, 8 GB RAM, 75 GB NVMe, băng thông 1 Gbps, đặt tại Mumbai. Khách chọn hệ điều hành và thời hạn 1 tháng, 6 tháng hoặc 12 tháng. Giá trên trang là tổng tiền của thời hạn đó, đã bao gồm VAT. Mỗi đơn một máy.</p>
+<p>Gói đang bán là VPS-2: 4 vCPU, 8 GB RAM, 75 GB NVMe, băng thông 1 Gbps. Khách chọn khu vực còn hàng, hệ điều hành và thời hạn 1 tháng, 6 tháng hoặc 12 tháng. Giá trên trang là tổng tiền của thời hạn đó, đã bao gồm VAT. Mỗi đơn một máy.</p>
 <h2>Điều kiện và lưu ý</h2>
 <ul>
 <li>Khách tự quản trị máy sau khi nhận thông tin truy cập.</li>
-<li>Tại Mumbai, lưu lượng tốc độ cao là 1 TB mỗi tháng. Vượt mức này, băng thông còn 10 Mbps.</li>
+<li>Lưu lượng tốc độ cao theo chính sách datacenter đã chọn. Khi vượt mức, băng thông có thể bị giới hạn.</li>
 <li>KEYON khởi tạo máy sau khi thanh toán được xác nhận. Thông tin truy cập chỉ giao khi máy đã sẵn sàng.</li>
 </ul>
 <p>Xem <a href="/products">sản phẩm</a>, <a href="/solutions">giải pháp</a> hoặc <a href="/contact/quote">gửi yêu cầu tư vấn cấu hình</a>.</p>
@@ -70,7 +67,7 @@ const DESCRIPTION = `
 
 const USAGE_GUIDE = `
 <h2>Đặt hàng</h2>
-<p>Chọn thời hạn và hệ điều hành cho VPS Linux.</p>
+<p>Chọn khu vực, thời hạn và hệ điều hành cho VPS Linux.</p>
 <h2>Thanh toán</h2>
 <p>Thanh toán đơn trên KEYON.</p>
 <h2>KEYON khởi tạo máy</h2>
@@ -118,7 +115,7 @@ async function main() {
     data: {
       name: "VPS Linux",
       shortDescription:
-        "VPS Linux 4 vCPU, 8 GB RAM, 75 GB NVMe tại Mumbai. Chọn hệ điều hành và thời hạn 1, 6 hoặc 12 tháng.",
+        "VPS Linux 4 vCPU, 8 GB RAM, 75 GB NVMe. Chọn khu vực, hệ điều hành và thời hạn 1, 6 hoặc 12 tháng.",
       description: DESCRIPTION,
       features: [
         "VPS Linux VPS-2|4 vCPU, 8 GB RAM, 75 GB NVMe",
@@ -132,25 +129,25 @@ async function main() {
         { label: "Loại máy chủ", value: "Virtual Machine" },
         { label: "Virtualization", value: "KVM" },
         { label: "Hệ điều hành", value: "Linux" },
-        { label: "Datacenter", value: CLOUDOPS_PILOT_DATACENTER_LABEL },
+        { label: "Datacenter", value: "Chọn khi đặt hàng" },
         { label: "Quản trị", value: "Self-managed" },
       ],
       faqs: FAQS,
       usageGuideHtml: USAGE_GUIDE,
       seoTitle: "VPS Linux",
       seoDescription:
-        "VPS Linux KVM, tự quản trị. 4 vCPU, 8 GB RAM, 75 GB NVMe tại Mumbai. Chọn hệ điều hành, thuê 1, 6 hoặc 12 tháng.",
+        "VPS Linux KVM, tự quản trị. 4 vCPU, 8 GB RAM, 75 GB NVMe. Chọn khu vực và hệ điều hành, thuê 1, 6 hoặc 12 tháng.",
       focusKeyword: "VPS Linux",
       seoKeywords: [
         "VPS Linux",
         "thuê VPS Linux",
         "VPS Linux 8GB",
-        "VPS Mumbai",
+        "VPS chọn khu vực",
         "VPS Linux NVMe",
       ],
       ogTitle: "VPS Linux",
       ogDescription:
-        "VPS Linux 4 vCPU, 8 GB RAM, 75 GB NVMe tại Mumbai. Chọn hệ điều hành và thời hạn.",
+        "VPS Linux 4 vCPU, 8 GB RAM, 75 GB NVMe. Chọn khu vực, hệ điều hành và thời hạn.",
     },
   });
 
@@ -167,7 +164,7 @@ async function main() {
       licenseTerm: term.licenseTerm,
       planSpecs: PLAN_SPECS,
       planSummary:
-        "VPS Linux 4 vCPU, 8 GB RAM và 75 GB NVMe tại Mumbai. Khách chọn hệ điều hành khi đặt hàng.",
+        "VPS Linux 4 vCPU, 8 GB RAM và 75 GB NVMe. Khách chọn khu vực và hệ điều hành khi đặt hàng.",
       planFit: "website, API, ứng dụng và máy chủ cần 4 vCPU cùng 8 GB RAM",
       upstreamProductRef: CLOUDOPS_PILOT_PLAN_CODE,
       supplierId: template.supplierId,

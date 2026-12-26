@@ -5,7 +5,11 @@ import {
   isCloudOpsPilotOs,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
-import { cloudOpsOsFromOrderTitle } from "@/lib/cloudops-manual-delivery";
+import {
+  cloudOpsDatacenterCodeFromOrderTitle,
+  cloudOpsOsFromOrderTitle,
+} from "@/lib/cloudops-manual-delivery";
+import { isCloudOpsVpsDatacenter } from "@/lib/cloudops-regions";
 import { enqueueEmail } from "@/server/queue";
 import { childLogger } from "@/lib/logger";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
@@ -183,6 +187,7 @@ async function recordProvisionedMachine(input: {
   serviceName: string;
   ipv4: string;
   osImage: string;
+  datacenter: string;
   expiration: string;
 }) {
   const item = await prisma.orderItem.findUnique({
@@ -211,7 +216,7 @@ async function recordProvisionedMachine(input: {
         providerResourceId: input.serviceName,
         ipv4: input.ipv4,
         osImage: input.osImage,
-        region: CLOUDOPS_PILOT_DATACENTER,
+        region: input.datacenter,
         status: "SYNCED",
         providerState: "running",
         lastSyncedAt: new Date(),
@@ -229,7 +234,7 @@ async function recordProvisionedMachine(input: {
       sku: item.variant.sku,
       planCode: CLOUDOPS_PILOT_PLAN_CODE,
       osImage: input.osImage,
-      datacenter: CLOUDOPS_PILOT_DATACENTER,
+      datacenter: input.datacenter,
       status: expiresAt.getTime() < Date.now() ? "EXPIRED" : "ACTIVE",
       salePriceVnd: item.unitPriceVnd,
       costVnd: item.variant.costVnd,
@@ -240,7 +245,7 @@ async function recordProvisionedMachine(input: {
           providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID,
           providerResourceId: input.serviceName,
           ipv4: input.ipv4,
-          region: CLOUDOPS_PILOT_DATACENTER,
+          region: input.datacenter,
           osImage: input.osImage,
           hostname: input.serviceName,
           status: "SYNCED",
@@ -391,12 +396,14 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
   }
 
   const osImage = cloudOpsOsFromOrderTitle(attempt.orderItem.title) ?? attempt.orderItem.title;
+  const datacenter = cloudOpsDatacenterCodeFromOrderTitle(attempt.orderItem.title);
   try {
     await recordProvisionedMachine({
       orderItemId,
       serviceName,
       ipv4: machine.ipv4,
       osImage,
+      datacenter,
       expiration: machine.expiration,
     });
   } catch (error) {
@@ -565,8 +572,9 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
   if (!mapping || !duration || mapping.planCode !== CLOUDOPS_PILOT_PLAN_CODE) {
     return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "SKU chưa khớp plan cấp phát" };
   }
-  if (mapping.datacenter !== CLOUDOPS_PILOT_DATACENTER) {
-    return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Region cấp phát không khớp mapping" };
+  const datacenter = cloudOpsDatacenterCodeFromOrderTitle(item.title);
+  if (mapping.datacenter !== CLOUDOPS_PILOT_DATACENTER || !isCloudOpsVpsDatacenter(datacenter)) {
+    return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Region cấp phát không khớp catalog" };
   }
   if (!osImage || !isCloudOpsPilotOs(osImage) || !allowedOs.includes(osImage)) {
     return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Đơn thiếu hệ điều hành hợp lệ" };
@@ -686,7 +694,7 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
     mutationStarted = true;
     await ovhProvisionCall(credentials, "POST", `/order/cart/${cartId}/item/${itemId}/configuration`, {
       label: "vps_datacenter",
-      value: configValue(required, "vps_datacenter", CLOUDOPS_PILOT_DATACENTER),
+      value: configValue(required, "vps_datacenter", datacenter),
     });
     await ovhProvisionCall(credentials, "POST", `/order/cart/${cartId}/item/${itemId}/configuration`, {
       label: "vps_os",

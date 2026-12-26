@@ -5,10 +5,15 @@
  */
 
 import {
+  CLOUDOPS_PILOT_DATACENTER,
   CLOUDOPS_PILOT_DATACENTER_LABEL,
   isCloudOpsPilotOs,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
+import {
+  cloudOpsRegionLabel,
+  cloudOpsVpsDatacenterCodeFromLabel,
+} from "@/lib/cloudops-regions";
 
 export const CLOUDOPS_MANUAL_KIND = "cloudops_vps";
 
@@ -38,6 +43,19 @@ export function cloudOpsOsFromOrderTitle(title: string): string | null {
   const parts = title.split(" — ");
   const os = parts[parts.length - 1]?.trim() ?? "";
   return isCloudOpsPilotOs(os) ? os : null;
+}
+
+export function cloudOpsDatacenterCodeFromOrderTitle(title: string): string {
+  const parts = title.split(" — ").map((part) => part.trim());
+  if (parts.length >= 4) {
+    const code = cloudOpsVpsDatacenterCodeFromLabel(parts[parts.length - 2]);
+    if (code) return code;
+  }
+  return CLOUDOPS_PILOT_DATACENTER;
+}
+
+export function cloudOpsDatacenterLabelFromOrderTitle(title: string): string {
+  return cloudOpsRegionLabel(cloudOpsDatacenterCodeFromOrderTitle(title)) || CLOUDOPS_PILOT_DATACENTER_LABEL;
 }
 
 export function isCloudOpsManualPayload(plain: string): boolean {
@@ -120,8 +138,9 @@ export function parseCloudOpsManualInput(
     throw new Error("Hệ điều hành không khớp đơn hàng");
   }
   const datacenter = textField(obj.datacenter, "datacenter", 3, 40);
-  if (datacenter !== CLOUDOPS_PILOT_DATACENTER_LABEL) {
-    throw new Error("Datacenter pilot là Mumbai");
+  const expectedDatacenter = cloudOpsDatacenterLabelFromOrderTitle(expected.orderTitle);
+  if (datacenter !== expectedDatacenter) {
+    throw new Error("Datacenter không khớp đơn hàng");
   }
   const username = textField(obj.username, "tài khoản", 1, 64);
   const password = textField(obj.password, "mật khẩu", 6, 128);

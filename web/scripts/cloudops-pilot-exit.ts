@@ -33,8 +33,12 @@ pass("hệ điều hành pilot chỉ nhận bản Linux/BSD đã chốt");
 
 assert.equal(
   cloudOpsPilotOrderTitle("VPS Linux", "VPS Linux VPS-2 · 1 tháng", "Ubuntu 24.04"),
-  "VPS Linux — VPS Linux VPS-2 · 1 tháng — Ubuntu 24.04",
+  "VPS Linux — VPS Linux VPS-2 · 1 tháng — Mumbai — Ubuntu 24.04",
 );
-pass("tiêu đề đơn giữ hệ điều hành đã chọn");
+assert.equal(
+  cloudOpsPilotOrderTitle("VPS Linux", "VPS Linux VPS-2 · 1 tháng", "Ubuntu 24.04", "Singapore"),
+  "VPS Linux — VPS Linux VPS-2 · 1 tháng — Singapore — Ubuntu 24.04",
+);
+pass("tiêu đề đơn giữ hệ điều hành và khu vực đã chọn");
 
 console.log(`CLOUDOPS_PILOT_EXIT_PASS ${n}`);

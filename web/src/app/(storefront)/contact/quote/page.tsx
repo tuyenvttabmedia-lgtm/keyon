@@ -5,6 +5,7 @@ import { loadQuoteCatalog } from "@/server/quote/interests";
 import { buildMainPageMetadata } from "@/server/seo/metadata";
 import { absoluteTitle } from "@/server/seo/title";
 import { isQuotePublicTrackingEnabled } from "@/server/quote/tracking";
+import { cloudOpsKnownRegionLabel } from "@/lib/cloudops-regions";
 import {
   QuoteRequestLanding,
   type QuoteContactInfo,
@@ -28,6 +29,7 @@ type Props = {
     variant?: string;
     intent?: string;
     requestType?: string;
+    region?: string;
   }>;
 };
 
@@ -86,6 +88,7 @@ export default async function ContactQuotePage({ searchParams }: Props) {
             : undefined,
         requestType: resolveRequestType(sp.intent, sp.requestType),
         sourcePath: resolveSourcePath(sp.intent),
+        region: cloudOpsKnownRegionLabel(sp.region) ? sp.region?.trim() : undefined,
       }}
       publicTrackingEnabled={publicTrackingEnabled}
     />

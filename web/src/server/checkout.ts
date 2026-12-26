@@ -47,6 +47,7 @@ export async function createCheckoutOrder(input: {
   userId?: string;
   quantity?: number;
   osImage?: string;
+  datacenter?: string;
 }) {
   const qty = input.quantity ?? 1;
   const variant = await prisma.productVariant.findUnique({
@@ -60,6 +61,7 @@ export async function createCheckoutOrder(input: {
     sku: variant.sku,
     quantity: qty,
     osImage: input.osImage,
+    datacenter: input.datacenter,
   });
   const pilot = Boolean(cloudOffer) || isCloudOpsPilotSku(variant.sku);
   const osImage = cloudOffer?.osImage ?? input.osImage?.trim() ?? "";
@@ -124,7 +126,12 @@ export async function createCheckoutOrder(input: {
                 quantity: qty,
                 unitPriceVnd: variant.priceVnd,
                 title: pilot
-                  ? cloudOpsPilotOrderTitle(variant.product.name, variant.name, osImage)
+                  ? cloudOpsPilotOrderTitle(
+                      variant.product.name,
+                      variant.name,
+                      osImage,
+                      cloudOffer?.datacenterLabel,
+                    )
                   : `${variant.product.name} — ${variant.name}`,
               },
             },

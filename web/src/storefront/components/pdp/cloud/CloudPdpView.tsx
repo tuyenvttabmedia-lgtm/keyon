@@ -192,7 +192,15 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   const [osImage, setOsImage] = useState<string>(
     osChoices.includes(CLOUDOPS_PILOT_DEFAULT_OS) ? CLOUDOPS_PILOT_DEFAULT_OS : osChoices[0] ?? CLOUDOPS_PILOT_DEFAULT_OS,
   );
-  const [regionLabel] = useState(data.cloudOffer?.datacenterLabel ?? "");
+  const initialRegions = data.cloudOffer?.regions ?? data.cloudRegions?.regions ?? [];
+  const [regions, setRegions] = useState(initialRegions);
+  const [regionsLive, setRegionsLive] = useState(data.cloudOffer?.regionsLive ?? data.cloudRegions?.regionsLive ?? false);
+  const [regionCode, setRegionCode] = useState(
+    data.cloudOffer?.datacenter ||
+      initialRegions.find((item) => item.available)?.code ||
+      initialRegions[0]?.code ||
+      "",
+  );
   const [email, setEmail] = useState(data.defaultEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -214,14 +222,17 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
       }),
     [variant.canBuy, variant.quoteRequired, variant.fulfillmentStrategy],
   );
+  const selectedRegion = regions.find((item) => item.code === regionCode) ?? null;
+  const regionLabel = selectedRegion?.label ?? data.cloudOffer?.datacenterLabel ?? "";
   const quoteHref = useMemo(
     () =>
       buildPdpQuoteHref({
         productSlug: data.slug,
         variantId: variant.id,
         intent: cta.primaryKind === "MANAGED_CONTACT" ? "subscription-consult" : null,
+        region: regionLabel || null,
       }),
-    [cta.primaryKind, data.slug, variant.id],
+    [cta.primaryKind, data.slug, regionLabel, variant.id],
   );
 
   const buyLabel = cta.primaryLabel;
@@ -297,7 +308,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
     cpu ? { label: cpuLabel, value: cpu } : null,
     ram ? { label: "RAM", value: ram } : null,
     storage ? { label: "Storage", value: storage } : null,
-    data.cloudOffer?.datacenterLabel ? { label: "Khu vực", value: data.cloudOffer.datacenterLabel } : null,
+    regionLabel ? { label: "Khu vực", value: regionLabel } : null,
     os ? { label: "Hệ điều hành", value: pilot ? osImage : os } : pilot ? { label: "Hệ điều hành", value: osImage } : null,
     pilot ? { label: "Public IP", value: "IPv4 được cấp khi máy sẵn sàng" } : null,
   ].filter((row): row is { label: string; value: string } => Boolean(row));
@@ -364,11 +375,43 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
     return () => window.removeEventListener("popstate", onPop);
   }, [data.variants]);
 
+  useEffect(() => {
+    const family = pilot ? "linux" : data.slug === "dedicated-server" ? "dedicated" : data.slug === "vps-windows" ? "windows" : "";
+    if (!family) return;
+    let cancelled = false;
+    const query = family === "linux" ? `family=linux&os=${encodeURIComponent(osImage)}` : `family=${family}`;
+    void fetch(`/api/cloud/regions?${query}`)
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = (await response.json()) as {
+          regions?: Array<{ code: string; label: string; available: boolean }>;
+          live?: boolean;
+        };
+        if (cancelled || !body.regions?.length) return;
+        setRegions(body.regions);
+        setRegionsLive(Boolean(body.live));
+        setRegionCode((current) => {
+          const currentRegion = body.regions?.find((item) => item.code === current);
+          if (currentRegion && (!pilot || currentRegion.available)) return current;
+          return body.regions?.find((item) => item.available)?.code ?? current;
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [data.slug, osImage, pilot]);
+
   async function checkout() {
     if (!variant.canBuy) return;
     if (!emailReady) {
       setError("Vui lòng nhập email nhận tài khoản.");
       emailRef.current?.focus();
+      document.getElementById("cau-hinh")?.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (pilot && !regions.some((item) => item.code === regionCode && item.available)) {
+      setError("Chọn khu vực còn hàng cho gói này.");
       document.getElementById("cau-hinh")?.scrollIntoView({ block: "start" });
       return;
     }
@@ -382,7 +425,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
           variantId: variant.id,
           email,
           quantity: orderQty,
-          ...(pilot ? { osImage } : {}),
+          ...(pilot ? { osImage, datacenter: regionCode } : {}),
         }),
       });
       const body = await res.json();
@@ -581,21 +624,44 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
                   </div>
                 </fieldset>
 
+                {regions.length > 0 ? (
+                  <fieldset className="mt-3 min-w-0">
+                    <legend className={FORM_LABEL_CLASS}>Khu vực</legend>
+                    <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {regions.map((item) => {
+                        const pressed = item.code === regionCode;
+                        const selectable = pilot ? item.available : true;
+                        return (
+                          <button
+                            key={item.code}
+                            type="button"
+                            aria-pressed={pressed}
+                            disabled={!selectable}
+                            onClick={() => setRegionCode(item.code)}
+                            className={`rounded-xl border px-2.5 py-2 text-left ${TRANSITION_UI} ${
+                              pressed ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/50"
+                            } disabled:cursor-not-allowed disabled:opacity-50`}
+                          >
+                            <span className={`block ${CARD_TITLE_CLASS}`}>{item.label}</span>
+                            <span className={`mt-0.5 block ${CARD_META_CLASS}`}>
+                              {item.available ? "Còn hàng" : "Hết hàng"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className={`mt-1 scroll-mb-28 ${CARD_META_CLASS}`}>
+                      {pilot
+                        ? regionsLive
+                          ? "Chọn khu vực còn hàng cho gói và hệ điều hành này."
+                          : "Đang dùng khu vực đã xác nhận gần nhất. Tồn kho các khu vực khác chưa đọc được."
+                        : "Chọn khu vực muốn đặt máy. KEYON xác nhận tồn kho theo cấu hình khi tư vấn."}
+                    </p>
+                  </fieldset>
+                ) : null}
+
                 {cta.primaryKind === "BUY" ? (
                   <div className="mt-3 grid gap-2">
-                    {pilot && regionLabel ? (
-                      <fieldset className="min-w-0">
-                        <legend className={FORM_LABEL_CLASS}>Khu vực</legend>
-                        <button
-                          type="button"
-                          aria-pressed="true"
-                          className={`mt-1.5 rounded-xl border border-accent bg-accent-soft px-3 py-2 text-left ${CARD_TITLE_CLASS}`}
-                        >
-                          {regionLabel}
-                        </button>
-                        <p className={`mt-1 scroll-mb-28 ${CARD_META_CLASS}`}>Máy được đặt tại datacenter đang mở bán cho gói này.</p>
-                      </fieldset>
-                    ) : null}
                     {pilot ? (
                       <div>
                         <label className={FORM_LABEL_CLASS} htmlFor="cloud-os">

@@ -81,6 +81,7 @@ export type QuoteInitial = {
   variantIssue?: "invalid_variant" | "variant_mismatch";
   requestType?: string;
   sourcePath?: string;
+  region?: string;
 };
 
 type FormState = {
@@ -354,7 +355,7 @@ export function QuoteRequestLanding({
     interestedProducts: prefillProduct ? [prefillProduct] : [],
     estimatedUsers: mappedUsers,
     licenseType: "UNDECIDED",
-    message: "",
+    message: initial.region?.trim() ? `Khu vực đặt máy: ${initial.region.trim()}.` : "",
     privacyAccepted: false,
     companyUrl: "",
   }));

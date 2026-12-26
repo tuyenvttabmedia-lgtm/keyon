@@ -11,6 +11,7 @@ const schema = z.object({
   email: z.string().email(),
   quantity: z.number().int().min(1).max(CHECKOUT_QUANTITY_CEILING).optional(),
   osImage: z.string().trim().min(1).max(80).optional(),
+  datacenter: z.string().trim().min(2).max(32).optional(),
 });
 
 export async function POST(req: Request) {
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
       userId: session?.id,
       quantity: body.quantity ?? 1,
       osImage: body.osImage,
+      datacenter: body.datacenter,
     });
     return NextResponse.json({
       orderId: result.order.id,

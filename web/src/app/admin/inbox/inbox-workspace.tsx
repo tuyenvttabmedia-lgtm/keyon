@@ -27,10 +27,8 @@ import {
   FORM_LABEL_CLASS,
 } from "@/storefront/typography";
 import {
-  CLOUDOPS_PILOT_DATACENTER_LABEL,
-} from "@/lib/cloudops-pilot";
-import {
   CLOUDOPS_MANUAL_KIND,
+  cloudOpsDatacenterLabelFromOrderTitle,
   cloudOpsOsFromOrderTitle,
   suggestedCloudOpsExpiry,
 } from "@/lib/cloudops-manual-delivery";
@@ -295,7 +293,7 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
           serviceName: vps.serviceName.trim(),
           ipv4: vps.ipv4.trim(),
           os,
-          datacenter: CLOUDOPS_PILOT_DATACENTER_LABEL,
+          datacenter: cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle),
           username: vps.username.trim(),
           password: vps.password,
           expiresOn: vps.expiresOn,
@@ -834,7 +832,7 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
                       <div>
                         <h3 className={BODY_CLASS}>Ghi nhận máy VPS</h3>
                         <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>
-                          Hệ điều hành đơn: {cloudOpsOsFromOrderTitle(selected.orderTitle) ?? "—"} · Datacenter {CLOUDOPS_PILOT_DATACENTER_LABEL}. Cấp phát live chỉ chạy khi đã được bật. Nếu lần cấp phát lỗi hoặc chưa xác định, đối soát trước khi thử lại.
+                          Hệ điều hành đơn: {cloudOpsOsFromOrderTitle(selected.orderTitle) ?? "—"} · Datacenter {cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle)}. Cấp phát live chỉ chạy khi đã được bật. Nếu lần cấp phát lỗi hoặc chưa xác định, đối soát trước khi thử lại.
                         </p>
                         {selected.provisionStatus ? (
                           <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>

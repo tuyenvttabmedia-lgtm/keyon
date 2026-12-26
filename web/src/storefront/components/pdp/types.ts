@@ -96,8 +96,17 @@ export type PdpProductData = {
   cloudCompare?: SecurityEditionCompare | null;
   /** Verified VPS offer for the selected catalog. Omitted when the SKU is not sellable. */
   cloudOffer?: {
+    datacenter: string;
     datacenterLabel: string;
     osImages: string[];
+    regions: Array<{ code: string; label: string; available: boolean }>;
+    regionsLive: boolean;
+  } | null;
+  /** Region choices for cloud products sold by consultation. */
+  cloudRegions?: {
+    regions: Array<{ code: string; label: string; available: boolean }>;
+    regionsLive: boolean;
+    consult: boolean;
   } | null;
 };
 
