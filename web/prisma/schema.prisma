@@ -779,6 +779,7 @@ enum CloudProductFamily {
   VPS
   DEDICATED
   PUBLIC_CLOUD
+  HOSTING
 }
 
 enum CloudResourceKind {
@@ -791,6 +792,7 @@ enum CloudResourceKind {
   PUBLIC_IP
   SNAPSHOT
   BACKUP
+  HOSTING
 }
 
 enum CloudUsageMeter {

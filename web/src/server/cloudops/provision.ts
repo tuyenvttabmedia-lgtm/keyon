@@ -1,11 +1,21 @@
 import { prisma } from "@/lib/db";
 import {
   CLOUDOPS_PILOT_DATACENTER,
-  cloudOpsPilotSkuIn,
   cloudOpsPlanCodeForSku,
-  isCloudOpsPilotOs,
-  isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
+import {
+  cloudOpsOrderFamily,
+  cloudOpsOrderPlanCode,
+  cloudOpsOrderSkuIn,
+  cloudOpsProviderDuration,
+  isCloudOpsOrderSku,
+} from "@/lib/cloudops-order";
+import {
+  checkoutFamilyCart,
+  findFamilyServiceName,
+  readFamilyResource,
+  recordFamilyService,
+} from "@/server/cloudops/provision-family";
 import {
   cloudOpsDatacenterCodeFromOrderTitle,
   cloudOpsOsFromOrderTitle,
@@ -160,7 +170,7 @@ async function findServiceName(credentials: OvhCredentials, orderId: string) {
       ),
     );
     const domain = asString(detail?.domain);
-    if (domain.startsWith("vps")) return domain;
+    if (/^[A-Za-z0-9._-]+$/.test(domain)) return domain;
   }
   return "";
 }
@@ -233,7 +243,7 @@ async function recordProvisionedMachine(input: {
       userId: item.order.userId,
       customerEmail: item.order.email,
       sku: item.variant.sku,
-      planCode: cloudOpsPlanCodeForSku(item.variant.sku) ?? item.variant.sku,
+      planCode: cloudOpsOrderPlanCode(item.variant.sku) ?? cloudOpsPlanCodeForSku(item.variant.sku) ?? item.variant.sku,
       osImage: input.osImage,
       datacenter: input.datacenter,
       status: expiresAt.getTime() < Date.now() ? "EXPIRED" : "ACTIVE",
@@ -341,9 +351,21 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
     };
   }
 
+  const family = cloudOpsOrderFamily(
+    (
+      await prisma.orderItem.findUnique({
+        where: { id: orderItemId },
+        select: { variant: { select: { sku: true } } },
+      })
+    )?.variant.sku,
+  );
+
   let serviceName = attempt.serviceName ?? "";
   if (!serviceName && attempt.providerOrderId) {
-    serviceName = await findServiceName(credentials, attempt.providerOrderId);
+    serviceName =
+      family === "dedicated" || family === "hosting"
+        ? await findFamilyServiceName(credentials, attempt.providerOrderId)
+        : await findServiceName(credentials, attempt.providerOrderId);
   }
   if (!serviceName) {
     const checkoutUnknown = attempt.status === "UNKNOWN" || Boolean(attempt.checkoutStartedAt);
@@ -363,6 +385,57 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
       ipv4: null,
       note: fresh?.errorNote ?? null,
     };
+  }
+
+  if (family === "dedicated" || family === "hosting") {
+    const resource = await readFamilyResource(credentials, family, serviceName);
+    if (!resource || (family === "dedicated" && !resource.ipv4) || !resource.ready) {
+      await markAttempt(attempt.id, {
+        status: "WAITING_MACHINE",
+        serviceName,
+        errorNote: note(family === "hosting" ? "Hosting đã đặt, đang chờ sẵn sàng" : "Máy đã đặt, đang chờ IP"),
+      });
+      return {
+        orderItemId,
+        status: "WAITING_MACHINE",
+        serviceName,
+        ipv4: resource?.ipv4 ?? null,
+        note: family === "hosting" ? "Hosting đã đặt, đang chờ sẵn sàng" : "Máy đã đặt, đang chờ IP",
+      };
+    }
+    const osImage =
+      family === "hosting"
+        ? attempt.orderItem.title.split(" — ").at(-1) ?? ""
+        : cloudOpsOsFromOrderTitle(attempt.orderItem.title) ?? attempt.orderItem.title;
+    const datacenter = family === "hosting" ? "HOSTING" : cloudOpsDatacenterCodeFromOrderTitle(attempt.orderItem.title);
+    try {
+      await recordFamilyService({
+        orderItemId,
+        family,
+        serviceName,
+        ipv4: resource.ipv4,
+        osImage,
+        datacenter,
+        expiration: resource.expiration,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Chưa gắn được dịch vụ";
+      await markAttempt(attempt.id, { status: "UNKNOWN", serviceName, errorNote: note(message) });
+      return { orderItemId, status: "UNKNOWN", serviceName, ipv4: resource.ipv4, note: message };
+    }
+    await markAttempt(attempt.id, { status: "SUCCEEDED", serviceName, errorNote: null });
+    await notifyProvisionReady(orderItemId, serviceName);
+    await prisma.fulfillmentJob.updateMany({
+      where: { orderItemId, status: "WAITING_HUMAN" },
+      data: {
+        notes: note(
+          family === "hosting"
+            ? `Hosting ${serviceName}. Ghi thông tin truy cập để giao khách.`
+            : `Máy ${serviceName}, IPv4 ${resource.ipv4}. Ghi tài khoản và mật khẩu để giao khách.`,
+        ),
+      },
+    });
+    return { orderItemId, status: "SUCCEEDED", serviceName, ipv4: resource.ipv4 || null, note: null };
   }
 
   const machine = await readMachine(credentials, serviceName);
@@ -486,13 +559,17 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
       cloudRenewal: { select: { id: true } },
     },
   });
-  if (!item || !isCloudOpsPilotSku(item.variant.sku)) {
-    throw new Error("Đơn này không thuộc pilot VPS");
+  if (!item || !isCloudOpsOrderSku(item.variant.sku)) {
+    throw new Error("Đơn này không thuộc catalog cloud đang bán");
   }
   if (item.cloudRenewal) {
     throw new Error("Đơn gia hạn không cấp phát máy mới");
   }
-  if (item.cloudService && item.cloudService.family !== "VPS") {
+  const orderFamily = cloudOpsOrderFamily(item.variant.sku);
+  if (item.cloudService && orderFamily === "linux" && item.cloudService.family !== "VPS") {
+    throw new Error("Provisioner VPS không dùng cho dòng sản phẩm này");
+  }
+  if (item.cloudService && orderFamily === "windows" && item.cloudService.family !== "VPS") {
     throw new Error("Provisioner VPS không dùng cho dòng sản phẩm này");
   }
   if (item.quantity !== 1) {
@@ -567,17 +644,29 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
   }
 
   const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: item.variant.sku } });
-  const duration = durationForMonths(mapping?.durationMonths ?? 0);
-  const osImage = cloudOpsOsFromOrderTitle(item.title);
+  const family = orderFamily ?? "linux";
+  const duration =
+    family === "linux" || family === "windows"
+      ? durationForMonths(mapping?.durationMonths ?? 0)
+      : cloudOpsProviderDuration(family, mapping?.durationMonths ?? 0);
+  const osImage = family === "hosting" ? "" : cloudOpsOsFromOrderTitle(item.title);
   const allowedOs = mappingOsImages(mapping?.osImages);
-  if (!mapping || !duration || mapping.planCode !== cloudOpsPlanCodeForSku(item.variant.sku)) {
+  if (!mapping || !duration || mapping.planCode !== cloudOpsOrderPlanCode(item.variant.sku)) {
     return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "SKU chưa khớp plan cấp phát" };
   }
-  const datacenter = cloudOpsDatacenterCodeFromOrderTitle(item.title);
-  if (mapping.datacenter !== CLOUDOPS_PILOT_DATACENTER || !isCloudOpsVpsDatacenter(datacenter)) {
+  const datacenter = family === "hosting" ? "HOSTING" : cloudOpsDatacenterCodeFromOrderTitle(item.title);
+  if (family === "hosting") {
+    if (mapping.datacenter !== "HOSTING" || mapping.family !== "HOSTING") {
+      return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Gói Hosting chưa khớp catalog" };
+    }
+  } else if (family === "dedicated") {
+    if (mapping.family !== "DEDICATED" || !["ynm", "sgp", "syd"].includes(datacenter.toLowerCase())) {
+      return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Region cấp phát không khớp catalog" };
+    }
+  } else if (mapping.datacenter !== CLOUDOPS_PILOT_DATACENTER || !isCloudOpsVpsDatacenter(datacenter)) {
     return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Region cấp phát không khớp catalog" };
   }
-  if (!osImage || !isCloudOpsPilotOs(osImage) || !allowedOs.includes(osImage)) {
+  if (family !== "hosting" && (!osImage || !allowedOs.includes(osImage))) {
     return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Đơn thiếu hệ điều hành hợp lệ" };
   }
   const account = await prisma.cloudProviderAccount.findUnique({
@@ -665,6 +754,28 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
       await markAttempt(attempt.id, { status: "RUNNING", cartId });
     }
 
+    if (family === "dedicated" || family === "hosting") {
+      mutationStarted = true;
+      const placed = await checkoutFamilyCart({
+        credentials,
+        orderItemId,
+        sku: item.variant.sku,
+        title: item.title,
+        durationMonths: mapping.durationMonths,
+        attempt: {
+          id: attempt.id,
+          cartId,
+          providerItemId: attempt.providerItemId,
+          idempotencyKey: attempt.idempotencyKey,
+        },
+        hooks: { markAttempt, saveCost, note },
+      });
+      if (placed.status !== "WAITING_MACHINE") {
+        return { orderItemId, status: placed.status, serviceName: null, ipv4: null, note: placed.note };
+      }
+      return reconcileCloudProvision(orderItemId);
+    }
+
     mutationStarted = true;
     await ovhProvisionCall(credentials, "POST", `/order/cart/${cartId}/assign`, {});
     const offers = await ovhProvisionCall(credentials, "GET", `/order/cart/${cartId}/vps`);
@@ -699,7 +810,7 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
     });
     await ovhProvisionCall(credentials, "POST", `/order/cart/${cartId}/item/${itemId}/configuration`, {
       label: "vps_os",
-      value: configValue(required, "vps_os", osImage),
+      value: configValue(required, "vps_os", osImage ?? ""),
     });
 
     const preview = await ovhProvisionCall(credentials, "GET", `/order/cart/${cartId}/checkout`);
@@ -795,7 +906,7 @@ export async function queuePaidCloudProvisionIntents() {
       order: { status: { in: ["PAID", "FULFILLING", "COMPLETED"] } },
       orderItem: {
         quantity: 1,
-        variant: { sku: cloudOpsPilotSkuIn() },
+        variant: { sku: cloudOpsOrderSkuIn() },
         cloudRenewal: { is: null },
         cloudService: { is: null },
         cloudProvisionAttempt: { is: null },
@@ -831,7 +942,7 @@ export async function listPendingCloudProvisionJobs() {
     where: {
       status: "WAITING_HUMAN",
       orderItem: {
-        variant: { sku: cloudOpsPilotSkuIn() },
+        variant: { sku: cloudOpsOrderSkuIn() },
         cloudRenewal: { is: null },
       },
     },

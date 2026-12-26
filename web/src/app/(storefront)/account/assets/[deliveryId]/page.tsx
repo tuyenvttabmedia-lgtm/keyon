@@ -20,7 +20,7 @@ import {
 } from "@/storefront/typography";
 import { CARD_PORTAL, HOVER_LINK_ACCENT } from "@/storefront/effects";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 import { cloudCustomerMayRevealAccess } from "@/server/cloudops/provision-view";
 import { audit } from "@/lib/audit";
@@ -70,7 +70,7 @@ export default async function AssetDetailPage({
   });
   const emailVerified = Boolean(owner?.emailVerifiedAt) || staff;
 
-  const pilot = isCloudOpsPilotSku(delivery.orderItem.variant.sku);
+  const pilot = isCloudOpsOrderSku(delivery.orderItem.variant.sku);
   const mayReveal = cloudCustomerMayRevealAccess({
     pilot,
     hasDelivery: true,
@@ -92,7 +92,7 @@ export default async function AssetDetailPage({
 
   const receive = receiveFromDeliverable(delivery.deliverableType);
   const product = delivery.orderItem.variant.product;
-  const vps = isCloudOpsPilotSku(delivery.orderItem.variant.sku);
+  const vps = isCloudOpsOrderSku(delivery.orderItem.variant.sku);
   const secretLabel = vps ? "Thông tin truy cập" : cms.licensesKeyLabel;
 
   return (

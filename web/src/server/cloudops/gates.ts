@@ -1,4 +1,4 @@
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
 
 function envFlagOn(name: string) {
   return (process.env[name] ?? "0").trim() === "1";
@@ -30,7 +30,7 @@ export function cloudOpsReinstallEnabled() {
 }
 
 export function cloudOpsLiveSkuAllowed(sku: string) {
-  return isCloudOpsPilotSku(sku);
+  return isCloudOpsOrderSku(sku);
 }
 
 export function cloudOpsGraceHours() {

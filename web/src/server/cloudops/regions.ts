@@ -2,7 +2,9 @@ import {
   CLOUDOPS_PILOT_DATACENTER,
   CLOUDOPS_PILOT_DEFAULT_OS,
   CLOUDOPS_PILOT_PLAN_CODE,
+  isCloudOpsLinuxPlanCode,
 } from "@/lib/cloudops-pilot";
+import { CLOUDOPS_WINDOWS_DEFAULT_OS } from "@/lib/cloudops-order";
 import {
   cloudOpsRegionLabel,
   defaultCloudOpsRegion,
@@ -13,8 +15,8 @@ import {
 } from "@/lib/cloudops-regions";
 import { CLOUDOPS_OVH_ENDPOINT } from "@/server/cloudops/ovh-client";
 
-const WINDOWS_OS = "Windows Server 2022 Standard (Desktop)";
-const WINDOWS_PLANS = ["vps-2027-model1", "vps-2027-model2", "vps-2027-model3", "vps-2027-model4"] as const;
+const WINDOWS_OS = CLOUDOPS_WINDOWS_DEFAULT_OS;
+const DEDICATED_SELL_DATACENTERS = ["ynm", "sgp", "syd"] as const;
 
 type CacheEntry<T> = { at: number; value: T };
 
@@ -78,8 +80,8 @@ export async function readVpsDatacenterRegions(input: {
   }
 
   try {
-    const plans = family === "windows" ? [...WINDOWS_PLANS] : [planCode];
-    const queryOs = family === "windows" ? WINDOWS_OS : osImage;
+    const plans = [planCode];
+    const queryOs = family === "windows" ? osImage || WINDOWS_OS : osImage;
     const merged = new Map<string, CloudOpsRegionOption>();
     for (const plan of plans) {
       const path =
@@ -102,6 +104,52 @@ export async function readVpsDatacenterRegions(input: {
   } catch {
     return { regions: fallbackVpsRegions(), live: false };
   }
+}
+
+export async function readDedicatedPlanRegions(planBase: string): Promise<{ regions: CloudOpsRegionOption[]; live: boolean }> {
+  const base = planBase.trim();
+  if (!/^24adv0[1-4]-v3$/.test(base)) {
+    return { regions: [], live: false };
+  }
+  try {
+    const body = await ovhPublicGet("/dedicated/server/datacenter/availabilities");
+    const rows = Array.isArray(body) ? body : [];
+    const regions: CloudOpsRegionOption[] = DEDICATED_SELL_DATACENTERS.map((code) => {
+      const planCode = code === "ynm" ? `${base}-mum` : `${base}-${code}`;
+      let available = false;
+      for (const item of rows) {
+        const row = asRecord(item);
+        if (asString(row?.planCode) !== planCode) continue;
+        const datacenters = Array.isArray(row?.datacenters) ? row.datacenters : [];
+        for (const entry of datacenters) {
+          const dc = asRecord(entry);
+          if (asString(dc?.datacenter).toLowerCase() !== code) continue;
+          const availability = asString(dc?.availability).toLowerCase();
+          if (availability && availability !== "unavailable") available = true;
+        }
+      }
+      return { code, label: cloudOpsRegionLabel(code), available };
+    });
+    return { regions: sortCloudOpsRegions(regions), live: true };
+  } catch {
+    return {
+      live: false,
+      regions: DEDICATED_SELL_DATACENTERS.map((code) => ({
+        code,
+        label: cloudOpsRegionLabel(code),
+        available: code === "ynm",
+      })),
+    };
+  }
+}
+
+export async function assertDedicatedDatacenterAvailable(input: { planCode: string; datacenter: string }) {
+  const offer = await readDedicatedPlanRegions(input.planCode);
+  const code = input.datacenter.trim().toLowerCase();
+  const match = offer.regions.find((item) => item.code === code);
+  if (!match) return null;
+  if (!offer.live) return code === "ynm" ? match : null;
+  return match.available ? match : null;
 }
 
 export async function readDedicatedDatacenterRegions(): Promise<{ regions: CloudOpsRegionOption[]; live: boolean }> {
@@ -157,13 +205,17 @@ export async function assertVpsDatacenterAvailable(input: {
   datacenter: string;
   osImage: string;
   planCode?: string;
+  family?: "linux" | "windows";
 }) {
   const code = normalizeCloudOpsVpsDatacenter(input.datacenter);
   if (!isCloudOpsVpsDatacenter(code)) return null;
+  const family = input.family ?? "linux";
+  const planCode = input.planCode ?? CLOUDOPS_PILOT_PLAN_CODE;
+  if (family === "linux" && input.planCode && !isCloudOpsLinuxPlanCode(input.planCode)) return null;
   const offer = await readVpsDatacenterRegions({
-    planCode: input.planCode ?? CLOUDOPS_PILOT_PLAN_CODE,
+    planCode,
     osImage: input.osImage,
-    family: "linux",
+    family,
   });
   const match = offer.regions.find((item) => item.code === code);
   if (!match) return null;

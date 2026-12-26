@@ -5,8 +5,12 @@ import {
   isCloudOpsLinuxPlanCode,
   isCloudOpsPilotOs,
 } from "@/lib/cloudops-pilot";
+import {
+  CLOUDOPS_WINDOWS_DEFAULT_OS,
+  isCloudOpsWindowsOs,
+} from "@/lib/cloudops-order";
 import { rateLimit } from "@/lib/rate-limit";
-import { readDedicatedDatacenterRegions, readVpsDatacenterRegions } from "@/server/cloudops/regions";
+import { readDedicatedPlanRegions, readVpsDatacenterRegions } from "@/server/cloudops/regions";
 
 export async function GET(req: Request) {
   const ip = req.headers.get("x-forwarded-for") ?? "local";
@@ -17,12 +21,19 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const family = (url.searchParams.get("family") ?? "linux").trim().toLowerCase();
+  const requestedPlan = (url.searchParams.get("planCode") ?? "").trim();
+
   if (family === "dedicated") {
-    const offer = await readDedicatedDatacenterRegions();
+    const offer = await readDedicatedPlanRegions(requestedPlan || "24adv01-v3");
     return NextResponse.json(offer);
   }
   if (family === "windows") {
-    const offer = await readVpsDatacenterRegions({ family: "windows" });
+    const os = (url.searchParams.get("os") ?? CLOUDOPS_WINDOWS_DEFAULT_OS).trim();
+    if (!isCloudOpsWindowsOs(os)) {
+      return NextResponse.json({ error: "Hệ điều hành không hợp lệ" }, { status: 400 });
+    }
+    const planCode = /^vps-2027-model[234]$/.test(requestedPlan) ? requestedPlan : "vps-2027-model2";
+    const offer = await readVpsDatacenterRegions({ family: "windows", osImage: os, planCode });
     return NextResponse.json(offer);
   }
 
@@ -30,7 +41,6 @@ export async function GET(req: Request) {
   if (!isCloudOpsPilotOs(os)) {
     return NextResponse.json({ error: "Hệ điều hành không hợp lệ" }, { status: 400 });
   }
-  const requestedPlan = (url.searchParams.get("planCode") ?? "").trim();
   const planCode = isCloudOpsLinuxPlanCode(requestedPlan) ? requestedPlan : CLOUDOPS_PILOT_PLAN_CODE;
   const offer = await readVpsDatacenterRegions({ family: "linux", osImage: os, planCode });
   return NextResponse.json(offer);

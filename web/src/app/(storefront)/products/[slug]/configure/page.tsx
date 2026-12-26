@@ -22,10 +22,10 @@ export default async function CloudConfigurePage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ plan?: string; variant?: string }>;
+  searchParams: Promise<{ plan?: string; variant?: string; domain?: string }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const data = await loadCloudConfigureData(slug, sp.plan, sp.variant);
+  const data = await loadCloudConfigureData(slug, sp.plan, sp.variant, sp.domain);
   return <CloudConfigureView data={data} />;
 }

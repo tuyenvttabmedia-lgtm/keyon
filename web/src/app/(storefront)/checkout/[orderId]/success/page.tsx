@@ -24,7 +24,7 @@ import {
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { mapProductsToShopCards } from "@/storefront/lib/related-products";
 import { maskEmail } from "@/lib/mask-email";
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 import {
   cloudCustomerMayRevealAccess,
@@ -92,7 +92,7 @@ export default async function CheckoutSuccessPage({
       { id: order.id, userId: order.userId, email: order.email },
     );
     canSeePii = allowed;
-    const pilotReveal = Boolean(line && isCloudOpsPilotSku(line.variant.sku));
+    const pilotReveal = Boolean(line && isCloudOpsOrderSku(line.variant.sku));
     const resourceReady = cloudCustomerResourceVerified(line?.cloudService?.resources[0]);
     const mayReveal = cloudCustomerMayRevealAccess({
       pilot: pilotReveal,
@@ -185,11 +185,11 @@ export default async function CheckoutSuccessPage({
       licensePlain={licensePlain}
       licenseAccess={licenseAccess}
       secretLabel={
-        line && isCloudOpsPilotSku(line.variant.sku) ? "Thông tin truy cập" : undefined
+        line && isCloudOpsOrderSku(line.variant.sku) ? "Thông tin truy cập" : undefined
       }
       recommended={recommended}
       cloud={
-        line && isCloudOpsPilotSku(line.variant.sku)
+        line && isCloudOpsOrderSku(line.variant.sku)
           ? {
               statusLabel: cloudCustomerProvisionLabel({
                 orderStatus: order.status,

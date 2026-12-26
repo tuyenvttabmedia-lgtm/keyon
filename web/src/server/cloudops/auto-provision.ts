@@ -1,6 +1,6 @@
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { CLOUDOPS_PILOT_SKUS, isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { CLOUDOPS_ORDER_SKUS, isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { childLogger } from "@/lib/logger";
 import { cloudOpsAutoProvisionEnabled, cloudOpsLiveProvisionEnabled } from "@/server/cloudops/gates";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
@@ -36,7 +36,7 @@ export async function runPaidCloudAutoProvisions() {
       order: { status: { in: ["PAID", "FULFILLING", "COMPLETED"] } },
       orderItem: {
         quantity: 1,
-        variant: { sku: { in: [...CLOUDOPS_PILOT_SKUS] } },
+        variant: { sku: { in: [...CLOUDOPS_ORDER_SKUS] } },
       },
     },
     include: {
@@ -64,7 +64,7 @@ export async function runPaidCloudAutoProvisions() {
   let started = 0;
   for (const job of jobs) {
     const item = job.orderItem;
-    if (!isCloudOpsPilotSku(item.variant.sku) || item.quantity !== 1) continue;
+    if (!isCloudOpsOrderSku(item.variant.sku) || item.quantity !== 1) continue;
     if (item.cloudRenewal) continue;
     if (item.cloudService?.resources[0]) continue;
     if (!cloudOpsPaymentVerified(job.order)) continue;

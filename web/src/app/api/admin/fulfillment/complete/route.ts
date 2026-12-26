@@ -6,7 +6,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { requireStaffSession } from "@/server/auth/require-staff";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { cloudOpsPaymentBlockReason } from "@/server/cloudops/payment-gate";
 import {
   cloudOpsManualAuditMeta,
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     if (renewal) {
       throw new AppError("Đơn gia hạn được hoàn tất sau khi máy được gia hạn", 409, "CLOUDOPS_RENEWAL");
     }
-    if (isCloudOpsPilotSku(job.orderItem.variant.sku)) {
+    if (isCloudOpsOrderSku(job.orderItem.variant.sku)) {
       const paymentBlock = cloudOpsPaymentBlockReason(job.order);
       if (paymentBlock) {
         throw new AppError(paymentBlock, 409, "PAYMENT_REQUIRED");

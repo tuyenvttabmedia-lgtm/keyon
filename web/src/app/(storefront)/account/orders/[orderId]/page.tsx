@@ -13,7 +13,7 @@ import { mergeCheckoutCms } from "@/storefront/lib/checkout-cms";
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { buildCustomerOrderTimeline, type OrderTimelineStep } from "@/storefront/lib/order-timeline";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 import {
   cloudCustomerMayRevealAccess,
@@ -87,7 +87,7 @@ export default async function OrderDetailPage({
       .map((d) => d.createdAt)
       .sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
 
-  const cloudOrder = order.items.some((item) => isCloudOpsPilotSku(item.variant.sku));
+  const cloudOrder = order.items.some((item) => isCloudOpsOrderSku(item.variant.sku));
   const cloudRenewalOrder = order.items.some((item) => Boolean(item.cloudRenewal));
   const paid = cloudOrder
     ? cloudOpsPaymentVerified({
@@ -101,7 +101,7 @@ export default async function OrderDetailPage({
       order.status === "COMPLETED";
 
   const cloudReady = order.items.some((item) => {
-    if (!isCloudOpsPilotSku(item.variant.sku) || item.deliveries.length === 0) return false;
+    if (!isCloudOpsOrderSku(item.variant.sku) || item.deliveries.length === 0) return false;
     return cloudCustomerResourceVerified(item.cloudService?.resources[0]);
   });
   const completed = cloudOrder
@@ -232,7 +232,7 @@ export default async function OrderDetailPage({
     const product = item.variant.product;
     const gallery = parseStringList(product.galleryUrls);
     const delivery = item.deliveries[0];
-    const pilot = isCloudOpsPilotSku(item.variant.sku);
+    const pilot = isCloudOpsOrderSku(item.variant.sku);
     const resourceReady = cloudCustomerResourceVerified(item.cloudService?.resources[0]);
     const mayReveal = cloudCustomerMayRevealAccess({
       pilot,

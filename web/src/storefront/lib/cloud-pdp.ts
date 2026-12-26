@@ -62,7 +62,7 @@ export function cloudSpecValue(
 
 export function cloudPlanName(name: string): string {
   const withoutTerm = name.replace(/\s*·\s*.+$/u, "").trim() || name;
-  const stripped = withoutTerm.replace(/^(?:VPS Linux|VPS Windows|Dedicated Server)\s+/i, "").trim();
+  const stripped = withoutTerm.replace(/^(?:VPS Linux|VPS Windows|Dedicated Server|Web Hosting)\s+/i, "").trim();
   return stripped || withoutTerm;
 }
 

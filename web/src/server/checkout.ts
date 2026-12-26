@@ -8,11 +8,7 @@ import { childLogger } from "@/lib/logger";
 import { randomBytes } from "crypto";
 import { variantAllowsCheckout } from "@/lib/variant-checkout";
 import { quantityRuleViolation } from "@/lib/variant-quantity-rules";
-import {
-  cloudOpsPilotOrderTitle,
-  isCloudOpsPilotOs,
-  isCloudOpsPilotSku,
-} from "@/lib/cloudops-pilot";
+import { cloudOpsOrderTitle, isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { assertCloudOpsCheckout } from "@/server/cloudops/sellable";
 import { resolveSupplierApi } from "@/server/supplier/config";
 import { resolvePayment } from "@/server/payment/config";
@@ -48,6 +44,7 @@ export async function createCheckoutOrder(input: {
   quantity?: number;
   osImage?: string;
   datacenter?: string;
+  domain?: string;
 }) {
   const qty = input.quantity ?? 1;
   const variant = await prisma.productVariant.findUnique({
@@ -62,11 +59,11 @@ export async function createCheckoutOrder(input: {
     quantity: qty,
     osImage: input.osImage,
     datacenter: input.datacenter,
+    domain: input.domain,
   });
-  const pilot = Boolean(cloudOffer) || isCloudOpsPilotSku(variant.sku);
-  const osImage = cloudOffer?.osImage ?? input.osImage?.trim() ?? "";
-  if (pilot && !isCloudOpsPilotOs(osImage)) {
-    throw new AppError("Chọn hệ điều hành cho VPS.", 400, "OS_REQUIRED");
+  const cloudOrder = Boolean(cloudOffer) || isCloudOpsOrderSku(variant.sku);
+  if (cloudOrder && !cloudOffer) {
+    throw new AppError("Sản phẩm cloud này chưa mở bán.", 400, "CLOUD_NOT_FOR_SALE");
   }
   if (!variantAllowsCheckout(variant)) {
     throw new AppError("Sản phẩm này cần nhận báo giá — chưa hỗ trợ mua ngay", 400);
@@ -125,13 +122,15 @@ export async function createCheckoutOrder(input: {
                 variantId: variant.id,
                 quantity: qty,
                 unitPriceVnd: variant.priceVnd,
-                title: pilot
-                  ? cloudOpsPilotOrderTitle(
-                      variant.product.name,
-                      variant.name,
-                      osImage,
-                      cloudOffer?.datacenterLabel,
-                    )
+                title: cloudOffer
+                  ? cloudOffer.family === "hosting"
+                    ? cloudOpsOrderTitle(variant.product.name, variant.name, cloudOffer.domain)
+                    : cloudOpsOrderTitle(
+                        variant.product.name,
+                        variant.name,
+                        cloudOffer.datacenterLabel,
+                        cloudOffer.osImage,
+                      )
                   : `${variant.product.name} — ${variant.name}`,
               },
             },

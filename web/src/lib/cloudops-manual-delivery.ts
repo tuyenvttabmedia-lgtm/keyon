@@ -7,9 +7,12 @@
 import {
   CLOUDOPS_PILOT_DATACENTER,
   CLOUDOPS_PILOT_DATACENTER_LABEL,
-  isCloudOpsPilotOs,
-  isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
+import {
+  cloudOpsOrderOsAllowed,
+  isCloudOpsHostingSku,
+  isCloudOpsOrderSku,
+} from "@/lib/cloudops-order";
 import {
   cloudOpsRegionLabel,
   cloudOpsVpsDatacenterCodeFromLabel,
@@ -39,17 +42,31 @@ export type CloudOpsManualConfirm = {
 const SERVICE_NAME = /^[a-z0-9][a-z0-9.-]{1,118}[a-z0-9]$/i;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-export function cloudOpsOsFromOrderTitle(title: string): string | null {
+export function cloudOpsOsFromOrderTitle(title: string, sku?: string | null): string | null {
   const parts = title.split(" — ");
   const os = parts[parts.length - 1]?.trim() ?? "";
-  return isCloudOpsPilotOs(os) ? os : null;
+  if (!os) return null;
+  if (sku) return cloudOpsOrderOsAllowed(sku, os) ? os : null;
+  if (
+    cloudOpsOrderOsAllowed("KYN-CS-VPS2-1M", os) ||
+    cloudOpsOrderOsAllowed("KYN-VPSW-VPS2-1M", os) ||
+    cloudOpsOrderOsAllowed("KYN-DS-ADV1-1M", os)
+  ) {
+    return os;
+  }
+  return null;
 }
 
 export function cloudOpsDatacenterCodeFromOrderTitle(title: string): string {
   const parts = title.split(" — ").map((part) => part.trim());
   if (parts.length >= 4) {
-    const code = cloudOpsVpsDatacenterCodeFromLabel(parts[parts.length - 2]);
+    const label = parts[parts.length - 2];
+    const code = cloudOpsVpsDatacenterCodeFromLabel(label);
     if (code) return code;
+    const dedicated = label.toLowerCase();
+    if (dedicated === "mumbai") return "ynm";
+    if (dedicated === "singapore") return "sgp";
+    if (dedicated === "sydney") return "syd";
   }
   return CLOUDOPS_PILOT_DATACENTER;
 }
@@ -92,8 +109,8 @@ export function parseCloudOpsManualInput(
   plain: string,
   expected: { sku: string; orderTitle: string },
 ): CloudOpsManualRecord {
-  if (!isCloudOpsPilotSku(expected.sku)) {
-    throw new Error("SKU này không thuộc pilot VPS");
+  if (!isCloudOpsOrderSku(expected.sku) || isCloudOpsHostingSku(expected.sku)) {
+    throw new Error("SKU này không thuộc đơn máy chủ cloud");
   }
   let raw: unknown;
   try {
@@ -120,7 +137,7 @@ export function parseCloudOpsManualInput(
     throw new Error("Cần xác nhận đã thanh toán, đã tạo đúng một máy và đúng hệ điều hành");
   }
 
-  const expectedOs = cloudOpsOsFromOrderTitle(expected.orderTitle);
+  const expectedOs = cloudOpsOsFromOrderTitle(expected.orderTitle, expected.sku);
   if (!expectedOs) {
     throw new Error("Đơn chưa có hệ điều hành pilot");
   }

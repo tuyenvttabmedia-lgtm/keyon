@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/db";
 import { decryptPayload } from "@/lib/crypto";
 import {
-  cloudOpsPilotSkuIn,
-  cloudOpsPlanCodeForSku,
-  isCloudOpsPilotSku,
-} from "@/lib/cloudops-pilot";
+  cloudOpsOrderPlanCode,
+  cloudOpsOrderSkuIn,
+  isCloudOpsHostingSku,
+  isCloudOpsOrderSku,
+} from "@/lib/cloudops-order";
 import { cloudOpsVpsDatacenterCodeFromLabel } from "@/lib/cloudops-regions";
 import { cloudOpsDatacenterCodeFromOrderTitle } from "@/lib/cloudops-manual-delivery";
 import {
@@ -33,7 +34,7 @@ export async function recordCloudOpsHandoff(input: {
       variant: true,
     },
   });
-  if (!item || !isCloudOpsPilotSku(item.variant.sku)) return null;
+  if (!item || !isCloudOpsOrderSku(item.variant.sku) || isCloudOpsHostingSku(item.variant.sku)) return null;
 
   const datacenter =
     cloudOpsVpsDatacenterCodeFromLabel(input.record.datacenter) ??
@@ -79,7 +80,7 @@ export async function recordCloudOpsHandoff(input: {
       userId: item.order.userId,
       customerEmail: item.order.email,
       sku: item.variant.sku,
-      planCode: cloudOpsPlanCodeForSku(item.variant.sku) ?? item.variant.sku,
+      planCode: cloudOpsOrderPlanCode(item.variant.sku) ?? item.variant.sku,
       osImage: input.record.os,
       datacenter: datacenter,
       status,
@@ -106,7 +107,7 @@ export async function backfillCloudOpsHandoffs() {
   const deliveries = await prisma.delivery.findMany({
     where: {
       orderItem: {
-        variant: { sku: cloudOpsPilotSkuIn() },
+        variant: { sku: cloudOpsOrderSkuIn() },
         cloudService: null,
       },
     },

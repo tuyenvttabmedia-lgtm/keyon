@@ -4,7 +4,7 @@ import { replaceDelivery } from "@/server/fulfillment/replace";
 import { AppError, toErrorResponse } from "@/lib/errors";
 import { requireStaffSession } from "@/server/auth/require-staff";
 import { prisma } from "@/lib/db";
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import {
   parseCloudOpsManualInput,
   serializeCloudOpsManualRecord,
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
 
     let plainPayload = body.plainPayload;
     let record: CloudOpsManualRecord | null = null;
-    if (isCloudOpsPilotSku(current.orderItem.variant.sku)) {
+    if (isCloudOpsOrderSku(current.orderItem.variant.sku)) {
       try {
         record = parseCloudOpsManualInput(body.plainPayload, {
           sku: current.orderItem.variant.sku,

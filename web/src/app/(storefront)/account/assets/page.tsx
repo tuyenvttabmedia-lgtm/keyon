@@ -20,7 +20,8 @@ import {
   isCloudOpsManualPayload,
   presentCustomerDelivery,
 } from "@/lib/cloudops-manual-delivery";
-import { cloudOpsRenewSkusFor, isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { cloudOpsRenewSkusFor } from "@/lib/cloudops-pilot";
+import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
   cloudCustomerMayRevealAccess,
@@ -127,7 +128,7 @@ export default async function AssetsPage() {
       }
     }
     const cloud = cloudByItem.get(d.orderItemId);
-    const vpsSku = isCloudOpsPilotSku(d.orderItem.variant.sku);
+    const vpsSku = isCloudOpsOrderSku(d.orderItem.variant.sku);
     const payloadPlain =
       rawPayload &&
       cloudCustomerMayRevealAccess({
@@ -141,7 +142,7 @@ export default async function AssetsPage() {
           : rawPayload
             ? presentCustomerDelivery(rawPayload)
             : null;
-    const vps = isCloudOpsPilotSku(d.orderItem.variant.sku) || Boolean(rawPayload && isCloudOpsManualPayload(rawPayload));
+    const vps = isCloudOpsOrderSku(d.orderItem.variant.sku) || Boolean(rawPayload && isCloudOpsManualPayload(rawPayload));
     const vpsExpiry = cloud
       ? cloud.expiresAt.toLocaleDateString("vi-VN")
       : cloudOpsCustomerExpiryLabel(rawPayload);

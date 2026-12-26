@@ -18,10 +18,13 @@ import {
 } from "@/storefront/lib/cloud-pdp";
 import { buildPdpQuoteHref, resolvePdpCta } from "@/storefront/lib/pdp-cta";
 import type { PdpVariantOption } from "@/storefront/components/pdp/types";
+import { CLOUDOPS_PILOT_DEFAULT_OS } from "@/lib/cloudops-pilot";
 import {
-  CLOUDOPS_PILOT_DEFAULT_OS,
-  isCloudOpsPilotSku,
-} from "@/lib/cloudops-pilot";
+  CLOUDOPS_DEDICATED_OS,
+  CLOUDOPS_WINDOWS_DEFAULT_OS,
+  isCloudOpsHostingDomain,
+  isCloudOpsOrderSku,
+} from "@/lib/cloudops-order";
 import {
   CLOUDOPS_REGION_CONTINENTS,
   cloudOpsRegionContinent,
@@ -58,6 +61,8 @@ function osFamily(name: string) {
   if (/alma/i.test(name)) return "AlmaLinux";
   if (/rocky/i.test(name)) return "Rocky Linux";
   if (/freebsd/i.test(name)) return "FreeBSD";
+  if (/windows/i.test(name)) return "Windows";
+  if (/chưa cài/i.test(name)) return "Hệ điều hành";
   return "Khác";
 }
 
@@ -68,9 +73,16 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
   const emailRef = useRef<HTMLInputElement>(null);
   const [variantId, setVariantId] = useState(data.initialVariantId);
   const osChoices = useMemo(() => data.cloudOffer?.osImages ?? [], [data.cloudOffer?.osImages]);
+  const fallbackOs =
+    data.cloudFamily === "windows"
+      ? CLOUDOPS_WINDOWS_DEFAULT_OS
+      : data.cloudFamily === "dedicated"
+        ? CLOUDOPS_DEDICATED_OS
+        : CLOUDOPS_PILOT_DEFAULT_OS;
   const [osImage, setOsImage] = useState(
-    osChoices.includes(CLOUDOPS_PILOT_DEFAULT_OS) ? CLOUDOPS_PILOT_DEFAULT_OS : osChoices[0] ?? CLOUDOPS_PILOT_DEFAULT_OS,
+    osChoices.includes(fallbackOs) ? fallbackOs : osChoices[0] ?? fallbackOs,
   );
+  const [domain, setDomain] = useState(data.initialDomain);
   const initialRegions = data.cloudOffer?.regions ?? data.cloudRegions?.regions ?? [];
   const [regions, setRegions] = useState(initialRegions);
   const [regionsLive, setRegionsLive] = useState(data.cloudOffer?.regionsLive ?? data.cloudRegions?.regionsLive ?? false);
@@ -81,7 +93,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
       cloudOpsRegionContinent(initialRegions.find((item) => item.code === initialRegionCode)?.label) ??
       "asia-oceania",
   );
-  const [osTab, setOsTab] = useState(() => osFamily(osChoices.includes(CLOUDOPS_PILOT_DEFAULT_OS) ? CLOUDOPS_PILOT_DEFAULT_OS : osChoices[0] ?? CLOUDOPS_PILOT_DEFAULT_OS));
+  const [osTab, setOsTab] = useState(() => osFamily(osChoices.includes(fallbackOs) ? fallbackOs : osChoices[0] ?? fallbackOs));
   const [email, setEmail] = useState(data.defaultEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +102,9 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
     () => data.variants.find((item) => item.id === variantId) ?? data.variants[0]!,
     [data.variants, variantId],
   );
-  const pilot = isCloudOpsPilotSku(variant.sku);
+  const cloudBuy = isCloudOpsOrderSku(variant.sku) && variant.canBuy;
+  const hosting = data.cloudFamily === "hosting";
+  const needsMachine = cloudBuy && !hosting;
   const cta = resolvePdpCta({
     canBuy: variant.canBuy,
     quoteRequired: variant.quoteRequired,
@@ -143,13 +157,13 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
   ].filter((row) => row.value);
 
   useEffect(() => {
-    const family = pilot ? "linux" : data.slug === "dedicated-server" ? "dedicated" : data.slug === "vps-windows" ? "windows" : "";
+    const family = data.cloudFamily === "hosting" ? "" : data.cloudFamily ?? "";
     if (!family) return;
     let cancelled = false;
     const query =
-      family === "linux"
-        ? `family=linux&os=${encodeURIComponent(osImage)}${data.planCode ? `&planCode=${encodeURIComponent(data.planCode)}` : ""}`
-        : `family=${family}`;
+      family === "dedicated"
+        ? `family=dedicated${data.planCode ? `&planCode=${encodeURIComponent(data.planCode)}` : ""}`
+        : `family=${family}&os=${encodeURIComponent(osImage)}${data.planCode ? `&planCode=${encodeURIComponent(data.planCode)}` : ""}`;
     void fetch(`/api/cloud/regions?${query}`)
       .then(async (response) => {
         if (!response.ok) return;
@@ -162,7 +176,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
         setRegionsLive(Boolean(body.live));
         setRegionCode((current) => {
           const currentRegion = body.regions?.find((item) => item.code === current);
-          if (currentRegion && (!pilot || currentRegion.available)) return current;
+          if (currentRegion && (!cloudBuy || currentRegion.available)) return current;
           return defaultCloudOpsRegion(body.regions ?? [])?.code ?? current;
         });
       })
@@ -170,7 +184,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
     return () => {
       cancelled = true;
     };
-  }, [data.planCode, data.slug, osImage, pilot]);
+  }, [cloudBuy, data.cloudFamily, data.planCode, osImage]);
 
   useEffect(() => {
     const selected = regions.find((item) => item.code === regionCode);
@@ -191,8 +205,12 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
       emailRef.current?.focus();
       return;
     }
-    if (pilot && !regions.some((item) => item.code === regionCode && item.available)) {
+    if (needsMachine && !regions.some((item) => item.code === regionCode && item.available)) {
       setError("Chọn khu vực còn hàng cho gói này.");
+      return;
+    }
+    if (hosting && !isCloudOpsHostingDomain(domain)) {
+      setError("Nhập tên miền sẽ gắn vào gói Hosting.");
       return;
     }
     setLoading(true);
@@ -205,7 +223,8 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
           variantId: variant.id,
           email,
           quantity: 1,
-          ...(pilot ? { osImage, datacenter: regionCode } : {}),
+          ...(needsMachine ? { osImage, datacenter: regionCode } : {}),
+          ...(hosting ? { domain } : {}),
         }),
       });
       const body = await res.json();
@@ -255,7 +274,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
 
         <h1 className={`mt-4 ${PAGE_TITLE_CLASS}`}>Cấu hình {data.name}</h1>
         <p className={`mt-2 max-w-3xl ${PAGE_LEAD_CLASS}`}>
-          Gói {planName} đã chọn. Chọn thời hạn, khu vực đặt máy{pilot ? ", hệ điều hành" : ""} rồi tiếp tục.
+          Gói {planName} đã chọn. Chọn thời hạn{hosting ? " và tên miền" : ", khu vực đặt máy, hệ điều hành"} rồi tiếp tục.
         </p>
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.85fr)]">
@@ -297,15 +316,33 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
               </div>
             </section>
 
-            {regions.length ? (
+            {hosting ? (
+              <section className={PANEL}>
+                <h2 className={SUBSECTION_TITLE_CLASS}>Tên miền</h2>
+                <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Nhập tên miền sẽ gắn vào gói Hosting khi khởi tạo.</p>
+                <label className={`mt-3 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-configure-domain">
+                  Tên miền
+                </label>
+                <input
+                  id="cloud-configure-domain"
+                  type="text"
+                  value={domain}
+                  onChange={(event) => setDomain(event.target.value)}
+                  placeholder="example.com"
+                  className={`mt-1 h-11 w-full rounded-xl border border-border px-3 ${INPUT_TEXT_CLASS}`}
+                />
+              </section>
+            ) : null}
+
+            {!hosting && regions.length ? (
               <section className={PANEL}>
                 <h2 className={SUBSECTION_TITLE_CLASS}>Khu vực đặt máy</h2>
                 <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>
-                  {pilot
+                  {cloudBuy
                     ? regionsLive
                       ? "Chọn khu vực còn hàng cho gói và hệ điều hành này."
                       : "Đang dùng khu vực đã xác nhận gần nhất. Tồn kho các khu vực khác chưa đọc được."
-                    : "Chọn khu vực muốn đặt máy. KEYON xác nhận tồn kho theo cấu hình khi tư vấn."}
+                    : "Gói này hiện chưa mở bán tự phục vụ."}
                 </p>
                 {regionGroups.grouped.length ? (
                   <div role="tablist" aria-label="Châu lục khu vực" className="mt-4 flex flex-wrap gap-2">
@@ -333,7 +370,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                 <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {(regionGroups.grouped.length ? visibleRegions : regions).map((item) => {
                     const pressed = item.code === regionCode;
-                    const selectable = pilot ? item.available : true;
+                    const selectable = cloudBuy ? item.available : true;
                     return (
                       <button
                         key={item.code}
@@ -357,7 +394,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                   <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                     {regionGroups.other.map((item) => {
                       const pressed = item.code === regionCode;
-                      const selectable = pilot ? item.available : true;
+                      const selectable = cloudBuy ? item.available : true;
                       return (
                         <button
                           key={item.code}
@@ -381,7 +418,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
               </section>
             ) : null}
 
-            {pilot && osGroups.length ? (
+            {needsMachine && osGroups.length ? (
               <section className={PANEL}>
                 <h2 className={SUBSECTION_TITLE_CLASS}>Hệ điều hành</h2>
                 <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Chọn ảnh hệ điều hành sẽ cài khi khởi tạo máy.</p>
@@ -459,7 +496,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
             <p className={`mt-1 ${CARD_META_CLASS}`}>
               {termLabel}
               {regionLabel ? ` · ${regionLabel}` : ""}
-              {pilot ? ` · ${osImage}` : catalogOs ? ` · ${catalogOs}` : ""}
+              {needsMachine ? ` · ${osImage}` : hosting && domain ? ` · ${domain}` : catalogOs ? ` · ${catalogOs}` : ""}
             </p>
             <dl className="mt-4">
               {specs.map((row) => (
@@ -473,7 +510,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
               {formatVnd(variant.priceVnd)}
               {cycle ? <span className={`ml-1 ${CARD_META_CLASS}`}>{cycle}</span> : null}
             </p>
-            <p className={`mt-1 ${CARD_META_CLASS}`}>Giá đã bao gồm VAT. Mỗi đơn một máy.</p>
+            <p className={`mt-1 ${CARD_META_CLASS}`}>Giá đã bao gồm VAT. Mỗi đơn một dịch vụ.</p>
             {cta.primaryKind === "BUY" ? (
               <button
                 type="button"
@@ -498,14 +535,16 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                 </Link>
               </p>
             ) : null}
-            {!variant.canBuy && pilot ? (
-              <p className={`mt-2 ${FORM_ERROR_CLASS}`}>Gói VPS này hiện chưa mở bán.</p>
+            {!variant.canBuy && isCloudOpsOrderSku(variant.sku) ? (
+              <p className={`mt-2 ${FORM_ERROR_CLASS}`}>Gói này hiện chưa mở bán.</p>
             ) : null}
             {error ? <p className={`mt-2 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
             <p className={`mt-3 ${CARD_META_CLASS}`}>
               {cta.primaryKind === "BUY"
-                ? "KEYON khởi tạo máy sau khi thanh toán được xác nhận và chỉ giao thông tin truy cập khi máy đã sẵn sàng."
-                : "Trang này không tạo đơn thanh toán tự phục vụ. KEYON xác nhận cấu hình khi tư vấn."}
+                ? hosting
+                  ? "KEYON khởi tạo Hosting sau khi thanh toán được xác nhận và giao thông tin khi dịch vụ đã sẵn sàng."
+                  : "KEYON khởi tạo máy sau khi thanh toán được xác nhận và chỉ giao thông tin truy cập khi máy đã sẵn sàng."
+                : "Gói này hiện chưa mở bán tự phục vụ."}
             </p>
           </aside>
         </div>

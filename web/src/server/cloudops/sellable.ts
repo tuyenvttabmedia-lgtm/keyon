@@ -1,11 +1,18 @@
 import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
+import { CLOUDOPS_PILOT_DATACENTER } from "@/lib/cloudops-pilot";
 import {
-  CLOUDOPS_PILOT_DATACENTER,
-  cloudOpsPlanCodeForSku,
-  isCloudOpsPilotOs,
-  isCloudOpsPilotSku,
-} from "@/lib/cloudops-pilot";
+  CLOUDOPS_DEDICATED_OS,
+  CLOUDOPS_WINDOWS_DEFAULT_OS,
+  cloudOpsDedicatedPlanCode,
+  cloudOpsOrderFamily,
+  cloudOpsOrderOsAllowed,
+  cloudOpsOrderOsChoices,
+  cloudOpsOrderPlanCode,
+  isCloudOpsHostingDomain,
+  isCloudOpsOrderSku,
+  normalizeCloudOpsHostingDomain,
+} from "@/lib/cloudops-order";
 import {
   cloudOpsRegionLabel,
   isCloudOpsVpsDatacenter,
@@ -13,8 +20,10 @@ import {
 } from "@/lib/cloudops-regions";
 import { mappingOsImages } from "@/server/cloudops/pricing";
 import {
+  assertDedicatedDatacenterAvailable,
   assertVpsDatacenterAvailable,
   pickDefaultRegion,
+  readDedicatedPlanRegions,
   readVpsDatacenterRegions,
 } from "@/server/cloudops/regions";
 
@@ -22,45 +31,108 @@ export function cloudOpsDatacenterLabel(code: string | null | undefined) {
   return cloudOpsRegionLabel(code);
 }
 
-export async function cloudOpsSkuSellable(sku: string | null | undefined) {
-  if (!isCloudOpsPilotSku(sku)) return false;
-  const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: sku! } });
-  if (!mapping || !mapping.enabled || mapping.family !== "VPS") return false;
-  if (mapping.planCode !== cloudOpsPlanCodeForSku(sku)) return false;
-  if (mapping.datacenter !== CLOUDOPS_PILOT_DATACENTER) return false;
-  return true;
+function expectedFamily(sku: string) {
+  const family = cloudOpsOrderFamily(sku);
+  if (family === "dedicated") return "DEDICATED";
+  if (family === "hosting") return "HOSTING";
+  if (family === "linux" || family === "windows") return "VPS";
+  return null;
 }
+
+export async function cloudOpsSkuSellable(sku: string | null | undefined) {
+  if (!isCloudOpsOrderSku(sku) || !sku) return false;
+  const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku } });
+  const family = expectedFamily(sku);
+  if (!mapping || !mapping.enabled || !family || mapping.family !== family) return false;
+  if (mapping.planCode !== cloudOpsOrderPlanCode(sku)) return false;
+  if (family === "HOSTING") return mapping.datacenter === "HOSTING";
+  return mapping.datacenter === CLOUDOPS_PILOT_DATACENTER;
+}
+
+export type CloudOpsCheckoutOffer = {
+  family: "linux" | "windows" | "dedicated" | "hosting";
+  osImage: string;
+  datacenter: string;
+  datacenterLabel: string;
+  domain: string;
+  osImages: string[];
+  regions: Array<{ code: string; label: string; available: boolean }>;
+};
 
 export async function assertCloudOpsCheckout(input: {
   sku: string;
   quantity: number;
   osImage?: string;
   datacenter?: string;
-}) {
-  if (!input.sku.startsWith("KYN-CS-")) return null;
-  if (!isCloudOpsPilotSku(input.sku)) {
+  domain?: string;
+}): Promise<CloudOpsCheckoutOffer | null> {
+  const cloudPrefix = /^(KYN-CS-|KYN-VPSW-|KYN-DS-|KYN-HOST-)/.test(input.sku);
+  if (!cloudPrefix) return null;
+  if (!isCloudOpsOrderSku(input.sku)) {
     throw new AppError("Sản phẩm cloud này chưa mở bán.", 400, "CLOUD_NOT_FOR_SALE");
   }
   if (input.quantity !== 1) {
-    throw new AppError("Mỗi đơn VPS mua một máy.", 400, "QUANTITY_RULE");
+    throw new AppError("Mỗi đơn cloud mua một dịch vụ.", 400, "QUANTITY_RULE");
   }
-  const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: input.sku } });
-  if (!mapping || !mapping.enabled || mapping.family !== "VPS") {
-    throw new AppError("Gói VPS này hiện chưa mở bán.", 400, "CLOUD_SKU_DISABLED");
+  if (!(await cloudOpsSkuSellable(input.sku))) {
+    throw new AppError("Gói cloud này hiện chưa mở bán.", 400, "CLOUD_SKU_DISABLED");
   }
-  if (mapping.planCode !== cloudOpsPlanCodeForSku(input.sku) || mapping.datacenter !== CLOUDOPS_PILOT_DATACENTER) {
-    throw new AppError("Cấu hình gói VPS chưa khớp catalog đang bán.", 400, "CLOUD_MAPPING");
+
+  const family = cloudOpsOrderFamily(input.sku)!;
+  const mapping = await prisma.cloudPlanMapping.findUniqueOrThrow({ where: { sku: input.sku } });
+
+  if (family === "hosting") {
+    const domain = normalizeCloudOpsHostingDomain(input.domain);
+    if (!isCloudOpsHostingDomain(domain)) {
+      throw new AppError("Nhập tên miền sẽ gắn vào gói Hosting.", 400, "DOMAIN_REQUIRED");
+    }
+    return {
+      family,
+      osImage: "",
+      datacenter: "HOSTING",
+      datacenterLabel: domain,
+      domain,
+      osImages: [],
+      regions: [],
+    };
   }
-  const osImage = input.osImage?.trim() ?? "";
-  const allowed = mappingOsImages(mapping.osImages).filter((item) => isCloudOpsPilotOs(item));
-  if (!isCloudOpsPilotOs(osImage) || !allowed.includes(osImage)) {
-    throw new AppError("Chọn hệ điều hành cho VPS.", 400, "OS_REQUIRED");
+
+  const osImage = (input.osImage?.trim() || (family === "dedicated" ? CLOUDOPS_DEDICATED_OS : "")).trim();
+  const allowed = mappingOsImages(mapping.osImages).filter((item) => cloudOpsOrderOsAllowed(input.sku, item));
+  const choices = allowed.length ? allowed : cloudOpsOrderOsChoices(input.sku);
+  if (!cloudOpsOrderOsAllowed(input.sku, osImage) || !choices.includes(osImage)) {
+    throw new AppError("Chọn hệ điều hành cho máy chủ.", 400, "OS_REQUIRED");
+  }
+
+  if (family === "dedicated") {
+    const requested = (input.datacenter ?? "").trim().toLowerCase();
+    const offer = await readDedicatedPlanRegions(cloudOpsOrderPlanCode(input.sku) ?? "");
+    const selected = offer.regions.find((item) => item.code === requested) ?? pickDefaultRegion(offer.regions);
+    if (!selected || !cloudOpsDedicatedPlanCode(input.sku, selected.code)) {
+      throw new AppError("Chọn khu vực đặt máy chủ.", 400, "DATACENTER_REQUIRED");
+    }
+    const available = await assertDedicatedDatacenterAvailable({
+      planCode: cloudOpsOrderPlanCode(input.sku) ?? "",
+      datacenter: selected.code,
+    });
+    if (!available) {
+      throw new AppError("Khu vực này hiện hết hàng cho gói đã chọn.", 400, "DATACENTER_UNAVAILABLE");
+    }
+    return {
+      family,
+      osImage,
+      datacenter: available.code,
+      datacenterLabel: available.label,
+      domain: "",
+      osImages: choices,
+      regions: offer.regions,
+    };
   }
 
   const offer = await readVpsDatacenterRegions({
     planCode: mapping.planCode,
     osImage,
-    family: "linux",
+    family: family === "windows" ? "windows" : "linux",
   });
   const requested = normalizeCloudOpsVpsDatacenter(input.datacenter) || pickDefaultRegion(offer.regions)?.code || "";
   if (!isCloudOpsVpsDatacenter(requested)) {
@@ -70,36 +142,71 @@ export async function assertCloudOpsCheckout(input: {
     datacenter: requested,
     osImage,
     planCode: mapping.planCode,
+    family: family === "windows" ? "windows" : "linux",
   });
   if (!available) {
     throw new AppError("Khu vực này hiện hết hàng cho gói và hệ điều hành đã chọn.", 400, "DATACENTER_UNAVAILABLE");
   }
 
   return {
+    family,
     osImage,
     datacenter: available.code,
     datacenterLabel: available.label,
-    osImages: allowed,
+    domain: "",
+    osImages: choices,
     regions: offer.regions,
   };
 }
 
-export async function readCloudOpsPilotOffer(sku: string | null | undefined) {
-  if (!(await cloudOpsSkuSellable(sku))) return null;
-  const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: sku! } });
-  if (!mapping) return null;
-  const osImages = mappingOsImages(mapping.osImages).filter((item) => isCloudOpsPilotOs(item));
-  const offer = await readVpsDatacenterRegions({
-    planCode: mapping.planCode,
-    osImage: osImages.includes("Ubuntu 24.04") ? "Ubuntu 24.04" : osImages[0],
-    family: "linux",
-  });
+export async function readCloudOpsOffer(sku: string | null | undefined) {
+  if (!(await cloudOpsSkuSellable(sku)) || !sku) return null;
+  const family = cloudOpsOrderFamily(sku);
+  const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku } });
+  if (!family || !mapping) return null;
+
+  if (family === "hosting") {
+    return {
+      family,
+      datacenter: "",
+      datacenterLabel: "",
+      osImages: [] as string[],
+      regions: [] as Array<{ code: string; label: string; available: boolean }>,
+      regionsLive: true,
+    };
+  }
+
+  const osImages = mappingOsImages(mapping.osImages).filter((item) => cloudOpsOrderOsAllowed(sku, item));
+  const fallbackOs =
+    family === "windows"
+      ? osImages.includes(CLOUDOPS_WINDOWS_DEFAULT_OS)
+        ? CLOUDOPS_WINDOWS_DEFAULT_OS
+        : osImages[0]
+      : family === "dedicated"
+        ? CLOUDOPS_DEDICATED_OS
+        : osImages.includes("Ubuntu 24.04")
+          ? "Ubuntu 24.04"
+          : osImages[0];
+
+  const offer =
+    family === "dedicated"
+      ? await readDedicatedPlanRegions(mapping.planCode)
+      : await readVpsDatacenterRegions({
+          planCode: mapping.planCode,
+          osImage: fallbackOs,
+          family: family === "windows" ? "windows" : "linux",
+        });
   const selected = pickDefaultRegion(offer.regions);
   return {
+    family,
     datacenter: selected?.code ?? mapping.datacenter,
     datacenterLabel: selected?.label ?? cloudOpsDatacenterLabel(mapping.datacenter),
-    osImages,
+    osImages: osImages.length ? osImages : cloudOpsOrderOsChoices(sku),
     regions: offer.regions,
     regionsLive: offer.live,
   };
+}
+
+export async function readCloudOpsPilotOffer(sku: string | null | undefined) {
+  return readCloudOpsOffer(sku);
 }

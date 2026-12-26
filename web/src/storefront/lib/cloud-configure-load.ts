@@ -4,9 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { readSession } from "@/lib/auth";
 import { variantAllowsCheckout, variantShowsQuoteCta } from "@/lib/variant-checkout";
-import { cloudOpsPlanCodeForSku, isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
-import { cloudOpsSkuSellable, readCloudOpsPilotOffer } from "@/server/cloudops/sellable";
-import { readDedicatedDatacenterRegions, readVpsDatacenterRegions } from "@/server/cloudops/regions";
+import { cloudOpsOrderFamily, cloudOpsOrderPlanCode } from "@/lib/cloudops-order";
+import { cloudOpsSkuSellable, readCloudOpsOffer } from "@/server/cloudops/sellable";
 import {
   customerReceiveForProduct,
   deliveryPromiseLabel,
@@ -39,12 +38,15 @@ export type CloudConfigureData = {
     regions: Array<{ code: string; label: string; available: boolean }>;
     regionsLive: boolean;
   } | null;
+  cloudFamily: "linux" | "windows" | "dedicated" | "hosting" | null;
+  initialDomain: string;
 };
 
 export async function loadCloudConfigureData(
   slug: string,
   planRaw: string | undefined,
   variantRaw: string | undefined,
+  domainRaw?: string,
 ): Promise<CloudConfigureData> {
   const product = await prisma.product.findUnique({
     where: { slug },
@@ -110,31 +112,30 @@ export async function loadCloudConfigureData(
 
   const session = await readSession();
   const offerSku = planVariants.find((row) => row.id === initial.id)?.sku;
-  const cloudOffer = isCloudOpsPilotSku(offerSku) ? await readCloudOpsPilotOffer(offerSku) : null;
-  let cloudRegions: CloudConfigureData["cloudRegions"] = null;
-  if (!cloudOffer) {
-    const family = product.slug === "dedicated-server" ? "dedicated" : product.slug === "vps-windows" ? "windows" : "linux";
-    const offer =
-      family === "dedicated"
-        ? await readDedicatedDatacenterRegions()
-        : await readVpsDatacenterRegions({
-            family: family === "windows" ? "windows" : "linux",
-            osImage: family === "windows" ? undefined : "Ubuntu 24.04",
-          });
-    cloudRegions = { regions: offer.regions, regionsLive: offer.live };
-  }
+  const cloudOffer = await readCloudOpsOffer(offerSku);
+  const cloudFamily = cloudOpsOrderFamily(offerSku);
 
   return {
     slug: product.slug,
     name: product.name,
     categoryLabel: "VPS & Máy chủ",
     planKey: cloudPlanName(planVariants[0]!.name),
-    planCode: cloudOpsPlanCodeForSku(offerSku),
+    planCode: cloudOpsOrderPlanCode(offerSku),
     variants,
     initialVariantId: initial.id,
     defaultEmail: session?.email ?? "",
     loggedIn: Boolean(session),
-    cloudOffer,
-    cloudRegions,
+    cloudOffer: cloudOffer
+      ? {
+          datacenter: cloudOffer.datacenter,
+          datacenterLabel: cloudOffer.datacenterLabel,
+          osImages: cloudOffer.osImages,
+          regions: cloudOffer.regions,
+          regionsLive: cloudOffer.regionsLive,
+        }
+      : null,
+    cloudRegions: null,
+    cloudFamily,
+    initialDomain: (domainRaw ?? "").trim(),
   };
 }

@@ -42,9 +42,7 @@ import {
   cloudTermLabel,
   usesCloudPdpTemplate,
 } from "@/storefront/lib/cloud-pdp";
-import { cloudOpsSkuSellable, readCloudOpsPilotOffer } from "@/server/cloudops/sellable";
-import { isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
-import { readDedicatedDatacenterRegions, readVpsDatacenterRegions } from "@/server/cloudops/regions";
+import { cloudOpsSkuSellable, readCloudOpsOffer } from "@/server/cloudops/sellable";
 import { resolveLicensePresentation } from "@/storefront/lib/license-catalog";
 import {
   computeSocialRating,
@@ -1002,17 +1000,18 @@ export default async function ProductPage({
       });
     data.cloudCompare = buildCloudEditionCompare(product.slug, editions);
     const offerSku = variantsRaw.find((variant) => variant.id === activeVariant.id)?.sku;
-    data.cloudOffer = isCloudOpsPilotSku(offerSku) ? await readCloudOpsPilotOffer(offerSku) : null;
-    if (!data.cloudOffer) {
-      const family = product.slug === "dedicated-server" ? "dedicated" : product.slug === "vps-windows" ? "windows" : "linux";
-      const offer =
-        family === "dedicated"
-          ? await readDedicatedDatacenterRegions()
-          : await readVpsDatacenterRegions({
-              family: family === "windows" ? "windows" : "linux",
-              osImage: family === "windows" ? undefined : "Ubuntu 24.04",
-            });
-      data.cloudRegions = { regions: offer.regions, regionsLive: offer.live, consult: true };
+    const offer = await readCloudOpsOffer(offerSku);
+    data.cloudOffer = offer
+      ? {
+          datacenter: offer.datacenter,
+          datacenterLabel: offer.datacenterLabel,
+          osImages: offer.osImages,
+          regions: offer.regions,
+          regionsLive: offer.regionsLive,
+        }
+      : null;
+    if (offer?.regions.length) {
+      data.cloudRegions = { regions: offer.regions, regionsLive: offer.regionsLive, consult: false };
     }
   }
 
