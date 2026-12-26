@@ -22,7 +22,11 @@ import {
   CLOUDOPS_PILOT_DEFAULT_OS,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
-import { defaultCloudOpsRegion } from "@/lib/cloudops-regions";
+import {
+  CLOUDOPS_REGION_CONTINENTS,
+  cloudOpsRegionContinent,
+  defaultCloudOpsRegion,
+} from "@/lib/cloudops-regions";
 import type { CloudConfigureData } from "@/storefront/lib/cloud-configure-load";
 import {
   BADGE_CLASS,
@@ -42,6 +46,8 @@ import {
   PDP_PRICE_CLASS,
   SECTION_LEAD_CLASS,
   SUBSECTION_TITLE_CLASS,
+  TAB_ACTIVE_CLASS,
+  TAB_CLASS,
 } from "@/storefront/typography";
 import { ELEVATION_CTA_HOVER, ELEVATION_NONE, TRANSITION_UI } from "@/storefront/effects";
 
@@ -68,9 +74,14 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
   const initialRegions = data.cloudOffer?.regions ?? data.cloudRegions?.regions ?? [];
   const [regions, setRegions] = useState(initialRegions);
   const [regionsLive, setRegionsLive] = useState(data.cloudOffer?.regionsLive ?? data.cloudRegions?.regionsLive ?? false);
-  const [regionCode, setRegionCode] = useState(
-    data.cloudOffer?.datacenter || defaultCloudOpsRegion(initialRegions)?.code || "",
+  const initialRegionCode = data.cloudOffer?.datacenter || defaultCloudOpsRegion(initialRegions)?.code || "";
+  const [regionCode, setRegionCode] = useState(initialRegionCode);
+  const [regionTab, setRegionTab] = useState(
+    cloudOpsRegionContinent(initialRegionCode) ??
+      cloudOpsRegionContinent(initialRegions.find((item) => item.code === initialRegionCode)?.label) ??
+      "asia-oceania",
   );
+  const [osTab, setOsTab] = useState(() => osFamily(osChoices.includes(CLOUDOPS_PILOT_DEFAULT_OS) ? CLOUDOPS_PILOT_DEFAULT_OS : osChoices[0] ?? CLOUDOPS_PILOT_DEFAULT_OS));
   const [email, setEmail] = useState(data.defaultEmail);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,6 +122,18 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
     }
     return [...map.entries()];
   }, [osChoices]);
+  const regionGroups = useMemo(() => {
+    const grouped = CLOUDOPS_REGION_CONTINENTS.map((continent) => ({
+      ...continent,
+      items: regions.filter(
+        (item) => cloudOpsRegionContinent(item.code) === continent.id || cloudOpsRegionContinent(item.label) === continent.id,
+      ),
+    })).filter((continent) => continent.items.length > 0);
+    const known = new Set(grouped.flatMap((continent) => continent.items.map((item) => item.code)));
+    return { grouped, other: regions.filter((item) => !known.has(item.code)) };
+  }, [regions]);
+  const visibleRegions = regionGroups.grouped.find((continent) => continent.id === regionTab)?.items ?? regionGroups.other;
+  const activeOsItems = osGroups.find(([family]) => family === osTab)?.[1] ?? osGroups[0]?.[1] ?? [];
   const catalogOs = cloudOs(variant.planSpecs);
   const specs = [
     { label: "CPU", value: cloudCpu(variant.planSpecs) },
@@ -148,6 +171,18 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
       cancelled = true;
     };
   }, [data.planCode, data.slug, osImage, pilot]);
+
+  useEffect(() => {
+    const selected = regions.find((item) => item.code === regionCode);
+    const continent = cloudOpsRegionContinent(selected?.code) ?? cloudOpsRegionContinent(selected?.label);
+    if (continent) setRegionTab(continent);
+    // Keep the continent tab on the chosen datacenter. Browsing another tab must not snap back when stock refreshes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [regionCode]);
+
+  useEffect(() => {
+    if (osImage) setOsTab(osFamily(osImage));
+  }, [osImage]);
 
   async function checkout() {
     if (!variant.canBuy) return;
@@ -272,8 +307,31 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                       : "Đang dùng khu vực đã xác nhận gần nhất. Tồn kho các khu vực khác chưa đọc được."
                     : "Chọn khu vực muốn đặt máy. KEYON xác nhận tồn kho theo cấu hình khi tư vấn."}
                 </p>
+                {regionGroups.grouped.length ? (
+                  <div role="tablist" aria-label="Châu lục khu vực" className="mt-4 flex flex-wrap gap-2">
+                    {regionGroups.grouped.map((continent) => {
+                      const selected = continent.id === regionTab;
+                      return (
+                        <button
+                          key={continent.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={selected}
+                          onClick={() => setRegionTab(continent.id)}
+                          className={`inline-flex h-10 items-center rounded-xl border px-3 ${TRANSITION_UI} ${
+                            selected
+                              ? `${TAB_ACTIVE_CLASS} border-accent bg-accent-soft`
+                              : `${TAB_CLASS} border-border bg-white hover:border-accent/50`
+                          }`}
+                        >
+                          {continent.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
                 <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {regions.map((item) => {
+                  {(regionGroups.grouped.length ? visibleRegions : regions).map((item) => {
                     const pressed = item.code === regionCode;
                     const selectable = pilot ? item.available : true;
                     return (
@@ -295,6 +353,31 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                     );
                   })}
                 </div>
+                {regionGroups.other.length && regionGroups.grouped.length ? (
+                  <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                    {regionGroups.other.map((item) => {
+                      const pressed = item.code === regionCode;
+                      const selectable = pilot ? item.available : true;
+                      return (
+                        <button
+                          key={item.code}
+                          type="button"
+                          aria-pressed={pressed}
+                          disabled={!selectable}
+                          onClick={() => setRegionCode(item.code)}
+                          className={`rounded-xl border px-3 py-3 text-left ${TRANSITION_UI} ${
+                            pressed ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/50"
+                          } disabled:cursor-not-allowed disabled:opacity-50`}
+                        >
+                          <span className={`block ${CARD_TITLE_CLASS}`}>{item.label}</span>
+                          <span className={`mt-1 block ${CARD_META_CLASS}`}>
+                            {item.available ? "Còn hàng" : "Hết hàng"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </section>
             ) : null}
 
@@ -302,30 +385,44 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
               <section className={PANEL}>
                 <h2 className={SUBSECTION_TITLE_CLASS}>Hệ điều hành</h2>
                 <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Chọn ảnh hệ điều hành sẽ cài khi khởi tạo máy.</p>
-                <div className="mt-4 space-y-4">
-                  {osGroups.map(([family, items]) => (
-                    <div key={family}>
-                      <p className={FORM_LABEL_CLASS}>{family}</p>
-                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                        {items.map((item) => {
-                          const pressed = item === osImage;
-                          return (
-                            <button
-                              key={item}
-                              type="button"
-                              aria-pressed={pressed}
-                              onClick={() => setOsImage(item)}
-                              className={`rounded-xl border px-3 py-2.5 text-left ${TRANSITION_UI} ${
-                                pressed ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/50"
-                              }`}
-                            >
-                              <span className={CARD_TITLE_CLASS}>{item}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
+                <div role="tablist" aria-label="Họ hệ điều hành" className="mt-4 flex flex-wrap gap-2">
+                  {osGroups.map(([family]) => {
+                    const selected = family === osTab;
+                    return (
+                      <button
+                        key={family}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => setOsTab(family)}
+                        className={`inline-flex h-10 items-center rounded-xl border px-3 ${TRANSITION_UI} ${
+                          selected
+                            ? `${TAB_ACTIVE_CLASS} border-accent bg-accent-soft`
+                            : `${TAB_CLASS} border-border bg-white hover:border-accent/50`
+                        }`}
+                      >
+                        {family}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  {activeOsItems.map((item) => {
+                    const pressed = item === osImage;
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-pressed={pressed}
+                        onClick={() => setOsImage(item)}
+                        className={`rounded-xl border px-3 py-2.5 text-left ${TRANSITION_UI} ${
+                          pressed ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/50"
+                        }`}
+                      >
+                        <span className={CARD_TITLE_CLASS}>{item}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
             ) : catalogOs ? (

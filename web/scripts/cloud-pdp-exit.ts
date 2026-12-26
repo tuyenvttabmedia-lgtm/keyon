@@ -315,6 +315,7 @@ if (
 }
 
 const configure = read("src/storefront/components/pdp/cloud/CloudConfigureView.tsx");
+const regions = read("src/lib/cloudops-regions.ts");
 const category = read("src/app/(storefront)/categories/[slug]/page.tsx");
 const catalog = read("src/storefront/lib/shop-catalog.ts");
 if (
@@ -364,6 +365,12 @@ if (
   configure.includes("Thời hạn") &&
   configure.includes("Khu vực đặt máy") &&
   configure.includes("Hệ điều hành") &&
+  configure.includes("CLOUDOPS_REGION_CONTINENTS") &&
+  configure.includes('aria-label="Châu lục khu vực"') &&
+  configure.includes('aria-label="Họ hệ điều hành"') &&
+  regions.includes('label: "Europe"') &&
+  regions.includes('label: "North America"') &&
+  regions.includes('label: "Asia/Oceania"') &&
   configure.includes("Tiếp tục thanh toán") &&
   configure.includes('fetch("/api/checkout"') &&
   configure.includes("PDP_PRICE_CLASS") &&
