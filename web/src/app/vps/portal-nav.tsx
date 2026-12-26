@@ -5,16 +5,12 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   Activity,
   Camera,
-  Cloud,
   CreditCard,
   Bell,
-  Globe,
   HardDrive,
-  Network,
   Headphones,
   LayoutDashboard,
   LifeBuoy,
-  Lock,
   Monitor,
   RefreshCw,
   Server,
@@ -29,39 +25,15 @@ export type PortalNavCounts = {
   active: number;
   expiring: number;
   expired: number;
+  dedicated: number;
   hosting: number;
   notifications: number;
 };
-
-const KNOWN = [
-  "/",
-  "/servers",
-  "/hosting",
-  "/public-cloud",
-  "/dedicated",
-  "/domains",
-  "/dns",
-  "/ssl",
-  "/console",
-  "/snapshots",
-  "/backup",
-  "/buy",
-  "/billing",
-  "/renewals",
-  "/support",
-  "/activity",
-  "/account",
-  "/notifications",
-];
 
 function currentPath(pathname: string) {
   if (pathname === "/vps" || pathname === "/vps/") return "/";
   if (pathname.startsWith("/vps/")) return pathname.slice(4) || "/";
   return pathname || "/";
-}
-
-function isServiceDetail(path: string) {
-  return path !== "/" && !KNOWN.some((href) => path === href || path.startsWith(`${href}/`));
 }
 
 export function PortalNav({
@@ -82,47 +54,48 @@ export function PortalNav({
     const suffix = search.toString();
     return suffix ? `/servers?${suffix}` : "/servers";
   };
-  const vpsOn = path === "/servers" || path.startsWith("/servers/") || isServiceDetail(path);
+  const vpsOn = path === "/servers" || path.startsWith("/servers/");
+  const dedicatedOn = path === "/dedicated" || path.startsWith("/dedicated/");
   const hostingOn = path === "/hosting" || path.startsWith("/hosting/");
 
   return (
     <nav className="space-y-5">
       <NavLink href="/" label="Tổng quan" icon={LayoutDashboard} active={path === "/"} onNavigate={onNavigate} />
 
-      <Group title="Dịch vụ Cloud">
-        <NavLink href="/servers" label="Máy chủ VPS" icon={Server} active={vpsOn} badge="Đang hỗ trợ" onNavigate={onNavigate} />
+      <Group title="Dịch vụ">
+        <NavLink href="/servers" label="VPS Linux & Windows" icon={Server} active={vpsOn} onNavigate={onNavigate} />
         <div className="space-y-1 pl-4">
           <Child href={serversHref()} label="Tất cả VPS" count={counts.all} active={vpsOn && view === "all" && path === "/servers"} onNavigate={onNavigate} />
-          <Child href={serversHref("active")} label="VPS đang hoạt động" count={counts.active} active={path === "/servers" && view === "active"} onNavigate={onNavigate} />
-          <Child href={serversHref("expiring")} label="VPS sắp hết hạn" count={counts.expiring} active={path === "/servers" && view === "expiring"} onNavigate={onNavigate} />
-          <Child href={serversHref("expired")} label="VPS hết hạn" count={counts.expired} active={path === "/servers" && view === "expired"} onNavigate={onNavigate} />
+          <Child href={serversHref("active")} label="Đang hoạt động" count={counts.active} active={path === "/servers" && view === "active"} onNavigate={onNavigate} />
+          <Child href={serversHref("expiring")} label="Sắp hết hạn" count={counts.expiring} active={path === "/servers" && view === "expiring"} onNavigate={onNavigate} />
+          <Child href={serversHref("expired")} label="Hết hạn" count={counts.expired} active={path === "/servers" && view === "expired"} onNavigate={onNavigate} />
         </div>
+        <NavLink
+          href="/dedicated"
+          label="Dedicated Server"
+          icon={Server}
+          active={dedicatedOn}
+          badge={counts.dedicated > 0 ? String(counts.dedicated) : undefined}
+          onNavigate={onNavigate}
+        />
         <NavLink href="/hosting" label="Web Hosting" icon={HardDrive} active={hostingOn} onNavigate={onNavigate} />
         <div className="space-y-1 pl-4">
           <Child href="/hosting" label="Danh sách Hosting" count={counts.hosting} active={path === "/hosting"} onNavigate={onNavigate} />
-          <Child href="/hosting/new" label="Tạo Hosting mới" active={path === "/hosting/new"} onNavigate={onNavigate} />
+          <Child href="/hosting/new" label="Đặt Hosting" active={path === "/hosting/new"} onNavigate={onNavigate} />
           <Child href="/hosting/websites" label="Website của tôi" active={path === "/hosting/websites"} onNavigate={onNavigate} />
         </div>
-        <NavLink href="/public-cloud" label="Public Cloud" icon={Cloud} active={path === "/public-cloud"} badge="Theo dõi" onNavigate={onNavigate} />
-        <NavLink href="/dedicated" label="Dedicated Server" icon={Server} active={path === "/dedicated"} badge="Theo dõi" onNavigate={onNavigate} />
       </Group>
 
-      <Group title="Website & tên miền">
-        <NavLink href="/domains" label="Tên miền" icon={Globe} active={path === "/domains"} badge="Theo dõi đơn" onNavigate={onNavigate} />
-        <NavLink href="/dns" label="Quản lý DNS" icon={Network} active={path === "/dns"} onNavigate={onNavigate} />
-        <NavLink href="/ssl" label="Chứng chỉ SSL" icon={Lock} active={path === "/ssl"} badge="Yêu cầu" onNavigate={onNavigate} />
+      <Group title="Quản lý VPS">
+        <NavLink href="/console" label="Console" icon={Monitor} active={path === "/console"} onNavigate={onNavigate} />
+        <NavLink href="/snapshots" label="Ảnh chụp" icon={Camera} active={path === "/snapshots"} onNavigate={onNavigate} />
+        <NavLink href="/backup" label="Sao lưu" icon={LifeBuoy} active={path === "/backup"} onNavigate={onNavigate} />
       </Group>
 
-      <Group title="Quản lý tài nguyên">
-        <NavLink href="/console" label="Console & truy cập" icon={Monitor} active={path === "/console"} onNavigate={onNavigate} />
-        <NavLink href="/snapshots" label="Ảnh chụp máy chủ" icon={Camera} active={path === "/snapshots"} onNavigate={onNavigate} />
-        <NavLink href="/backup" label="Sao lưu & khôi phục" icon={LifeBuoy} active={path === "/backup"} onNavigate={onNavigate} />
-      </Group>
-
-      <Group title="Tài khoản & giao dịch">
-        <NavLink href="/buy" label="Đặt mua dịch vụ" icon={ShoppingCart} active={path === "/buy"} onNavigate={onNavigate} />
+      <Group title="Tài khoản">
+        <NavLink href="/buy" label="Mua thêm dịch vụ" icon={ShoppingCart} active={path === "/buy"} onNavigate={onNavigate} />
         <NavLink href="/billing" label="Đơn hàng & thanh toán" icon={CreditCard} active={path === "/billing"} onNavigate={onNavigate} />
-        <NavLink href="/renewals" label="Gia hạn dịch vụ" icon={RefreshCw} active={path === "/renewals"} onNavigate={onNavigate} />
+        <NavLink href="/renewals" label="Gia hạn VPS" icon={RefreshCw} active={path === "/renewals"} onNavigate={onNavigate} />
         <NavLink href="/support" label="Hỗ trợ kỹ thuật" icon={Headphones} active={path === "/support"} onNavigate={onNavigate} />
         <NavLink href="/activity" label="Lịch sử hoạt động" icon={Activity} active={path === "/activity"} onNavigate={onNavigate} />
         <NavLink href="/notifications" label="Thông báo" icon={Bell} active={path === "/notifications"} badge={counts.notifications > 0 ? (counts.notifications > 9 ? "9+" : String(counts.notifications)) : undefined} onNavigate={onNavigate} />

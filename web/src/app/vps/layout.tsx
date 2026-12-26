@@ -20,10 +20,11 @@ export default async function VpsPortalLayout({ children }: { children: React.Re
   }
   const displayName = session.name?.trim() || session.email;
   const actor = { id: session.id, email: session.email };
-  const [allVps, activeVps, expiringVps, hostingPaid, unreadNotifications] = await Promise.all([
+  const [allVps, activeVps, expiringVps, dedicated, hostingPaid, unreadNotifications] = await Promise.all([
     countCustomerCloudServices(actor, { family: "VPS" }),
     countCustomerCloudServices(actor, { family: "VPS", active: true }),
     countCustomerCloudServices(actor, { family: "VPS", expiringDays: 7 }),
+    countCustomerCloudServices(actor, { family: "DEDICATED" }),
     countPortalHostingPurchases(actor, true),
     countPortalUnreadNotifications(session.id),
   ]);
@@ -38,6 +39,7 @@ export default async function VpsPortalLayout({ children }: { children: React.Re
         active: activeVps,
         expiring: expiringVps,
         expired: expiredVps,
+        dedicated,
         hosting: hostingPaid,
         notifications: unreadNotifications,
       }}

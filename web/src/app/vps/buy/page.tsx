@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Globe, HardDrive, Lock, Server, ShoppingCart } from "lucide-react";
+import { HardDrive, Server, ShoppingCart } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalBuyPlans } from "@/server/cloudops/portal-buy";
 import { loadHostingCatalog } from "@/server/cloudops/hosting-catalog";
@@ -7,6 +7,7 @@ import { loadPortalCatalogOffers } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
 import { portalProductHref, portalQueryMatch } from "@/lib/portal-copy";
+import { isCloudOpsDedicatedSku, isCloudOpsHostingSku } from "@/lib/cloudops-order";
 import { PortalKpi, PortalPageHeader } from "../portal-ui";
 
 export const dynamic = "force-dynamic";
@@ -40,28 +41,30 @@ export default async function VpsBuyPage({
       };
     }),
   );
-  const plans = allPlans.filter((plan) => portalQueryMatch(query, plan.name, plan.sku, plan.termLabel, plan.spec, plan.fit));
+  const vpsPlans = allPlans.filter((plan) => !isCloudOpsDedicatedSku(plan.sku) && !isCloudOpsHostingSku(plan.sku));
+  const dedicatedPlans = allPlans.filter((plan) => isCloudOpsDedicatedSku(plan.sku));
+  const plans = vpsPlans.filter((plan) => portalQueryMatch(query, plan.name, plan.sku, plan.termLabel, plan.spec, plan.fit));
+  const visibleDedicated = dedicatedPlans.filter((plan) => portalQueryMatch(query, plan.name, plan.sku, plan.termLabel, plan.spec, plan.fit));
   const visibleHosting = hostingPlans.filter((plan) => portalQueryMatch(query, plan.name, plan.sku, plan.fit, plan.spec, plan.termLabel));
   const visibleDomains = domainOffers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug, offer.sku));
   const visibleSsl = sslOffers.filter((offer) => portalQueryMatch(query, offer.name, offer.slug, offer.sku));
-  const productSlug = allPlans[0]?.hrefSlug || "cloud-server";
+  const productSlug = vpsPlans[0]?.hrefSlug || "cloud-server";
   return (
     <div className="space-y-5">
       <PortalPageHeader
         icon={ShoppingCart}
-        title="Đặt mua dịch vụ"
-        lead="Chọn gói đang mở bán. Cấu hình, thời hạn và thanh toán hoàn tất trên trang sản phẩm KEYON."
-        action={{ href: portalProductHref(storefront, productSlug, allPlans[0]?.variantId), label: "Mở trang VPS", external: true }}
+        title="Mua thêm dịch vụ"
+        lead="Chọn VPS, Dedicated Server hoặc Web Hosting. Cấu hình và thanh toán hoàn tất trên KEYON."
+        action={{ href: portalProductHref(storefront, productSlug, vpsPlans[0]?.variantId), label: "Mở trang VPS", external: true }}
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="Gói VPS đang bán" value={allPlans.length} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="Gói VPS đang bán" value={vpsPlans.length} />
+        <PortalKpi icon={Server} tone="bg-violet-50 text-violet-700" label="Gói Dedicated đang bán" value={dedicatedPlans.length} />
         <PortalKpi icon={HardDrive} tone="bg-emerald-50 text-emerald-700" label="Gói Web Hosting" value={hostingPlans.length} />
-        <PortalKpi icon={Globe} tone="bg-amber-50 text-amber-700" label="Tên miền đang bán" value={domainOffers.length} />
-        <PortalKpi icon={Lock} tone="bg-violet-50 text-violet-700" label="Chứng chỉ SSL đang bán" value={sslOffers.length} />
       </div>
       <section className="space-y-3">
-        <h2 className={CARD_TITLE_CLASS}>Máy chủ VPS</h2>
-        {allPlans.length === 0 ? (
+        <h2 className={CARD_TITLE_CLASS}>VPS Linux & Windows</h2>
+        {vpsPlans.length === 0 ? (
           <section className={CARD_PORTAL}>
             <p className={CARD_TITLE_CLASS}>Chưa có gói VPS để đặt mua</p>
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Khi gói VPS được mở bán, thời hạn và giá sẽ hiện tại đây.</p>
@@ -78,6 +81,43 @@ export default async function VpsBuyPage({
         ) : (
           <div className="grid gap-3 lg:grid-cols-3">
             {plans.map((plan) => (
+              <section key={plan.sku} className={CARD_PORTAL}>
+                <h3 className={CARD_TITLE_CLASS}>{plan.name}</h3>
+                <p className={`mt-1 ${CARD_META_CLASS}`}>{plan.termLabel}</p>
+                <p className={CARD_META_CLASS}>Mã gói {plan.sku}</p>
+                {plan.spec ? <p className={`mt-2 ${CARD_META_CLASS}`}>{plan.spec}</p> : null}
+                <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{plan.priceVnd.toLocaleString("vi-VN")} ₫</p>
+                {plan.fit ? <p className={`mt-2 ${CARD_META_CLASS}`}>{plan.fit}</p> : null}
+                <a
+                  href={portalProductHref(storefront, plan.hrefSlug, plan.variantId)}
+                  className={`mt-4 inline-flex h-10 items-center rounded-xl bg-accent px-3 text-white ${CTA_COMPACT_CLASS}`}
+                >
+                  Chọn thời hạn này
+                </a>
+              </section>
+            ))}
+          </div>
+        )}
+      </section>
+      <section className="space-y-3">
+        <h2 className={CARD_TITLE_CLASS}>Dedicated Server</h2>
+        {dedicatedPlans.length === 0 ? (
+          <section className={CARD_PORTAL}>
+            <p className={CARD_TITLE_CLASS}>Chưa có gói Dedicated Server để đặt mua</p>
+            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Khi gói Dedicated Server được mở bán, thời hạn và giá sẽ hiện tại đây.</p>
+            <BuySupportLinks />
+          </section>
+        ) : visibleDedicated.length === 0 ? (
+          <section className={CARD_PORTAL}>
+            <p className={CARD_TITLE_CLASS}>Không có gói Dedicated Server khớp từ khóa</p>
+            <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Thử lại với tên gói, mã gói hoặc thời hạn khác.</p>
+            <Link href="/buy" className={`mt-4 inline-flex ${LINK_ACCENT_CLASS}`}>
+              Xem tất cả gói
+            </Link>
+          </section>
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-3">
+            {visibleDedicated.map((plan) => (
               <section key={plan.sku} className={CARD_PORTAL}>
                 <h3 className={CARD_TITLE_CLASS}>{plan.name}</h3>
                 <p className={`mt-1 ${CARD_META_CLASS}`}>{plan.termLabel}</p>
@@ -133,24 +173,28 @@ export default async function VpsBuyPage({
           </div>
         )}
       </section>
-      <CatalogOfferSection
-        title="Tên miền"
-        emptyAll="Chưa có gói tên miền để đặt mua"
-        emptyAllBody="Khi tên miền được mở bán, giá sẽ hiện tại đây. Sau khi thanh toán, gửi yêu cầu DNS trên Cloud Portal."
-        emptyQuery="Không có tên miền khớp từ khóa"
-        offers={domainOffers}
-        visible={visibleDomains}
-        storefront={storefront}
-      />
-      <CatalogOfferSection
-        title="Chứng chỉ SSL"
-        emptyAll="Chưa có chứng chỉ SSL để đặt mua"
-        emptyAllBody="Khi chứng chỉ SSL được mở bán, giá sẽ hiện tại đây. Sau khi thanh toán, gửi yêu cầu cài đặt SSL trên Cloud Portal."
-        emptyQuery="Không có chứng chỉ SSL khớp từ khóa"
-        offers={sslOffers}
-        visible={visibleSsl}
-        storefront={storefront}
-      />
+      {domainOffers.length > 0 ? (
+        <CatalogOfferSection
+          title="Tên miền"
+          emptyAll="Chưa có gói tên miền để đặt mua"
+          emptyAllBody="Khi tên miền được mở bán, giá sẽ hiện tại đây."
+          emptyQuery="Không có tên miền khớp từ khóa"
+          offers={domainOffers}
+          visible={visibleDomains}
+          storefront={storefront}
+        />
+      ) : null}
+      {sslOffers.length > 0 ? (
+        <CatalogOfferSection
+          title="Chứng chỉ SSL"
+          emptyAll="Chưa có chứng chỉ SSL để đặt mua"
+          emptyAllBody="Khi chứng chỉ SSL được mở bán, giá sẽ hiện tại đây."
+          emptyQuery="Không có chứng chỉ SSL khớp từ khóa"
+          offers={sslOffers}
+          visible={visibleSsl}
+          storefront={storefront}
+        />
+      ) : null}
     </div>
   );
 }

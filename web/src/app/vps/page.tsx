@@ -75,7 +75,7 @@ export default async function VpsPortalHomePage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className={SECTION_TITLE_CLASS}>Xin chào, {name}</h1>
-          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý VPS, Web Hosting, tên miền, DNS, SSL và các dịch vụ cloud của bạn tại KEYON.</p>
+          <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Quản lý VPS Linux, VPS Windows, Dedicated Server và Web Hosting đã mua trên KEYON.</p>
         </div>
         <Link
           href="/buy"

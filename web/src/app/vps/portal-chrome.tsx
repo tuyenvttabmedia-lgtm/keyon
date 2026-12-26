@@ -46,21 +46,21 @@ function portalSearchTarget(path: string) {
 
 function portalDocumentTitle(path: string) {
   if (path === "/") return "Tổng quan";
-  if (path === "/servers") return "Máy chủ VPS";
+  if (path === "/servers") return "VPS Linux & Windows";
   if (path === "/hosting") return "Web Hosting";
-  if (path === "/hosting/new") return "Tạo Hosting mới";
+  if (path === "/hosting/new") return "Đặt Hosting";
   if (path === "/hosting/websites") return "Website của tôi";
   if (path === "/public-cloud") return "Public Cloud";
   if (path === "/dedicated") return "Dedicated Server";
   if (path === "/domains") return "Tên miền";
   if (path === "/dns") return "Quản lý DNS";
   if (path === "/ssl") return "Chứng chỉ SSL";
-  if (path === "/console") return "Console & truy cập";
-  if (path === "/snapshots") return "Ảnh chụp máy chủ";
-  if (path === "/backup") return "Sao lưu & khôi phục";
-  if (path === "/buy") return "Đặt mua dịch vụ";
+  if (path === "/console") return "Console";
+  if (path === "/snapshots") return "Ảnh chụp";
+  if (path === "/backup") return "Sao lưu";
+  if (path === "/buy") return "Mua thêm dịch vụ";
   if (path === "/billing") return "Đơn hàng & thanh toán";
-  if (path === "/renewals") return "Gia hạn dịch vụ";
+  if (path === "/renewals") return "Gia hạn VPS";
   if (path === "/support") return "Hỗ trợ kỹ thuật";
   if (path === "/activity") return "Lịch sử hoạt động";
   if (path === "/account") return "Tài khoản & bảo mật";

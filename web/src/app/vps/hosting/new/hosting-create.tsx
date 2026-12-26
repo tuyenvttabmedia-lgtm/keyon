@@ -105,7 +105,7 @@ export function HostingCreate({
           Hosting
         </Link>
         <span className="px-2">›</span>
-        <span className={BREADCRUMB_CURRENT_CLASS}>Tạo Hosting mới</span>
+        <span className={BREADCRUMB_CURRENT_CLASS}>Đặt Hosting</span>
       </p>
 
       <div className="flex items-start gap-3">
@@ -113,8 +113,8 @@ export function HostingCreate({
           <HardDrive className="h-5 w-5" aria-hidden />
         </span>
         <div>
-          <h1 className={SECTION_TITLE_CLASS}>Tạo Hosting mới</h1>
-          <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Đăng ký dịch vụ Hosting cho website, email và ứng dụng của bạn.</p>
+          <h1 className={SECTION_TITLE_CLASS}>Đặt Hosting</h1>
+          <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Chọn gói, nhập tên miền, rồi thanh toán trên KEYON.</p>
         </div>
       </div>
 
