@@ -237,7 +237,6 @@ function hostingSpecs(plan: (typeof HOSTING_PLANS)[number]) {
     { label: "Gửi mail PHP", value: plan.mailQuota },
     { label: "Liên tục dịch vụ", value: plan.continuity },
     { label: "Tên miền", value: "Nhập khi đặt hàng" },
-    { label: "Thời hạn", value: "12 tháng đầu" },
   ];
 }
 

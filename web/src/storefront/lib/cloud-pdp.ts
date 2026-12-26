@@ -276,6 +276,11 @@ function comparablePlans(variants: CloudPlanCompareSource[], selectedId: string)
   const sameTerm = variants.filter(
     (item) => (item.licenseTerm || "") === (selected.licenseTerm || ""),
   );
+  if (sameTerm.every((item) => hostingPlanRank(cloudPlanName(item.name)) < HOSTING_PLAN_ORDER.length)) {
+    return sameTerm.slice().sort(
+      (left, right) => hostingPlanRank(cloudPlanName(left.name)) - hostingPlanRank(cloudPlanName(right.name)),
+    );
+  }
   return sameTerm;
 }
 
