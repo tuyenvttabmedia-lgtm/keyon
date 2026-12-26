@@ -241,7 +241,7 @@ export function OrderDetailView({
                   {line.statusNote ? (
                     <p className={`mt-4 ${SECTION_LEAD_CLASS}`}>{line.statusNote}</p>
                   ) : null}
-                  {line.cloud ? (
+                  {line.cloud && order.paymentSucceeded ? (
                     <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>
                       Quản lý máy, hạn dùng và thao tác tại{" "}
                       <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
@@ -289,7 +289,7 @@ export function OrderDetailView({
           {/* History */}
           <section className={CARD}>
             <h2 className={SUBSECTION_TITLE_CLASS}>{cms.timelineTitle}</h2>
-            {lines.some((line) => line.cloud) ? (
+            {order.paymentSucceeded && lines.some((line) => line.cloud) ? (
               <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
                 Lịch sử này ghi các bước của đơn. Máy và thao tác VPS nằm tại{" "}
                 <a href="/portal/vps" className={LINK_ACCENT_CLASS}>

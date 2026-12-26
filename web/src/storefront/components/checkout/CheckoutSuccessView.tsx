@@ -443,13 +443,19 @@ export function CheckoutSuccessView({
                 <p className={CARD_TITLE_CLASS}>{cloud ? "Dịch vụ cloud của tôi" : "License của tôi"}</p>
                 <p className={`mt-1 ${CARD_META_CLASS}`}>
                   {cloud
-                    ? "Theo dõi máy, hạn dùng và thao tác trên trang quản lý VPS."
+                    ? paid
+                      ? "Theo dõi máy, hạn dùng và thao tác trên trang quản lý VPS."
+                      : "Trang quản lý VPS mở sau khi đơn được thanh toán thành công."
                     : "Xem lại, gửi lại và quản lý giấy phép đã nhận."}
                 </p>
-                {cloud ? (
+                {cloud && paid ? (
                   <a href="/portal/vps" className={`mt-4 ${BTN_PRIMARY} w-full`}>
                     Mở trang quản lý VPS
                   </a>
+                ) : cloud ? (
+                  <Link href="/account/orders" className={`mt-4 ${BTN_PRIMARY} w-full`}>
+                    Xem đơn hàng
+                  </Link>
                 ) : (
                   <Link href="/account/assets" className={`mt-4 ${BTN_PRIMARY} w-full`}>
                     Quản lý license →

@@ -23,15 +23,20 @@ const assets = read("src/app/(storefront)/account/assets/page.tsx");
 const handoff = read("src/app/portal/vps/route.ts");
 const gate = read("src/app/vps/portal-gate.ts");
 const portalLayout = read("src/app/vps/layout.tsx");
+const orderDetail = read("src/storefront/components/account/OrderDetailView.tsx");
+const checkoutSuccess = read("src/storefront/components/checkout/CheckoutSuccessView.tsx");
 
 if (
   access.includes("export async function customerHasCloudPortalAccess") &&
   access.includes("cloudOpsOrderSkuIn()") &&
-  access.includes("cloudRenewal")
+  access.includes('status: "SUCCEEDED"') &&
+  access.includes("paidAt: { not: null }") &&
+  access.includes('["PAID", "FULFILLING", "COMPLETED"]') &&
+  !access.includes("return services > 0 || orders > 0")
 ) {
-  pass("1", "portal access is limited to accounts with a cloud order or service");
+  pass("1", "portal access requires a successfully paid cloud order");
 } else {
-  fail("1", "cloud portal access helper is missing");
+  fail("1", "unpaid cloud orders can still open the portal");
 }
 
 if (
@@ -64,6 +69,17 @@ if (
   pass("4", "direct portal entry rejects accounts without a cloud order");
 } else {
   fail("4", "portal routes still admit every signed-in account");
+}
+
+if (
+  orderDetail.includes("line.cloud && order.paymentSucceeded") &&
+  orderDetail.includes("order.paymentSucceeded && lines.some") &&
+  assets.includes("cloudOpsPaymentVerified") &&
+  checkoutSuccess.includes("cloud && paid")
+) {
+  pass("5", "unpaid cloud orders do not show a working VPS portal entry");
+} else {
+  fail("5", "an unpaid cloud order still points customers into the VPS portal");
 }
 
 if (!process.exitCode) console.log("account-vps-portal-exit PASS");

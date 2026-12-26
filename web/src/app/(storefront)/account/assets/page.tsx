@@ -209,10 +209,18 @@ export default async function AssetsPage() {
                 hasDelivery: false,
                 resourceReady: cloudCustomerResourceVerified(item.cloudService?.resources[0]),
               })}
-              {" · "}
-              <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-                Mở trang quản lý VPS
-              </a>
+              {cloudOpsPaymentVerified({
+                status: item.order.status,
+                paidAt: item.order.paidAt,
+                payments: item.order.payments,
+              }) ? (
+                <>
+                  {" · "}
+                  <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
+                    Mở trang quản lý VPS
+                  </a>
+                </>
+              ) : null}
             </p>
           ))}
         </section>
