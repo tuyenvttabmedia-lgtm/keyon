@@ -58,6 +58,7 @@ import {
   CLOUDOPS_PILOT_OS,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
+import { defaultCloudOpsRegion } from "@/lib/cloudops-regions";
 import {
   BADGE_CLASS,
   BODY_CLASS,
@@ -196,10 +197,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   const [regions, setRegions] = useState(initialRegions);
   const [regionsLive, setRegionsLive] = useState(data.cloudOffer?.regionsLive ?? data.cloudRegions?.regionsLive ?? false);
   const [regionCode, setRegionCode] = useState(
-    data.cloudOffer?.datacenter ||
-      initialRegions.find((item) => item.available)?.code ||
-      initialRegions[0]?.code ||
-      "",
+    data.cloudOffer?.datacenter || defaultCloudOpsRegion(initialRegions)?.code || "",
   );
   const [email, setEmail] = useState(data.defaultEmail);
   const [loading, setLoading] = useState(false);
@@ -393,7 +391,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
         setRegionCode((current) => {
           const currentRegion = body.regions?.find((item) => item.code === current);
           if (currentRegion && (!pilot || currentRegion.available)) return current;
-          return body.regions?.find((item) => item.available)?.code ?? current;
+          return defaultCloudOpsRegion(body.regions ?? [])?.code ?? current;
         });
       })
       .catch(() => undefined);

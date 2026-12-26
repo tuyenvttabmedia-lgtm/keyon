@@ -86,12 +86,13 @@ export function sortCloudOpsRegions(regions: CloudOpsRegionOption[]): CloudOpsRe
   });
 }
 
-export function defaultCloudOpsRegion(regions: CloudOpsRegionOption[], preferred = "YNM"): CloudOpsRegionOption | null {
-  return (
-    regions.find((item) => item.available && item.code === preferred) ??
-    regions.find((item) => item.available) ??
-    regions.find((item) => item.code === preferred) ??
-    regions[0] ??
-    null
-  );
+export function defaultCloudOpsRegion(
+  regions: CloudOpsRegionOption[],
+  preferred: string[] = ["YNM", "Mumbai", "SGP", "Singapore"],
+): CloudOpsRegionOption | null {
+  for (const key of preferred) {
+    const hit = regions.find((item) => item.available && (item.code === key || item.label === key));
+    if (hit) return hit;
+  }
+  return regions.find((item) => item.available) ?? regions[0] ?? null;
 }

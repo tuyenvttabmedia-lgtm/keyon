@@ -172,5 +172,5 @@ export async function assertVpsDatacenterAvailable(input: {
 }
 
 export function pickDefaultRegion(regions: CloudOpsRegionOption[]) {
-  return defaultCloudOpsRegion(regions, CLOUDOPS_PILOT_DATACENTER);
+  return defaultCloudOpsRegion(regions);
 }
