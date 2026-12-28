@@ -20,6 +20,7 @@ import { parseStringList } from "@/storefront/lib/product-cms";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
 import { isCloudOpsHostingSku, isCloudOpsLiveSku } from "@/lib/cloudops-order";
 import { cloudPlanName } from "@/storefront/lib/cloud-pdp";
+import { cloudCategoryHrefForSlug, isRetiredCloudProductSlug } from "@/lib/cloud-product-pages";
 import {
   cloudOpsDatacenterLabelFromOrderTitle,
   cloudOpsOsFromOrderTitle,
@@ -117,7 +118,9 @@ export async function loadCheckoutContext(orderId: string): Promise<LoadedChecko
         : product && line && isCloudOpsLiveSku(line.variant.sku)
           ? `/products/${product.slug}/configure?plan=${encodeURIComponent(cloudPlanName(line.variant.name))}`
           : product
-            ? `/products/${product.slug}`
+            ? isRetiredCloudProductSlug(product.slug)
+              ? cloudCategoryHrefForSlug(product.slug)
+              : `/products/${product.slug}`
             : "/products",
     },
     item:

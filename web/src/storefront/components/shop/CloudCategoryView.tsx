@@ -77,14 +77,15 @@ export function CloudCategoryView({
               Chọn VPS Linux, VPS Windows hoặc Dedicated Server cho website, ứng dụng và hệ thống. Bạn chọn vị trí, cấu hình và hệ điều hành trước khi thanh toán.
             </p>
           </div>
-          <div className="relative mx-auto h-32 w-full max-w-[14rem] sm:h-36 lg:h-auto lg:min-h-0 lg:max-w-none lg:self-stretch">
+          <div className="relative mx-auto flex h-32 w-full max-w-[11rem] items-center justify-center sm:h-36 lg:max-w-none lg:self-stretch lg:justify-start">
             <Image
-              src="/services/cloud-hero.jpg"
-              alt="Máy chủ cloud đặt trên nền tảng"
-              fill
+              src="/services/cloud-hero-servers.webp"
+              alt="Máy chủ"
+              width={389}
+              height={280}
               priority
-              className="object-contain object-center lg:object-right"
-              sizes="(min-width: 1024px) 420px, 60vw"
+              className="h-full w-auto max-w-full object-contain lg:-translate-x-4"
+              sizes="(min-width: 1024px) 280px, 45vw"
             />
           </div>
           </div>
@@ -147,24 +148,25 @@ export function CloudCategoryView({
       </section>
 
       <section className="border-y border-accent/25 bg-accent-soft">
-        <div className="home-container py-10 md:py-14">
+        <div className="home-container py-8 md:py-10">
           <h2 className={SECTION_TITLE_CLASS}>Quy trình đặt máy</h2>
           <p className={`mt-2 w-full max-w-none ${SECTION_LEAD_CLASS}`}>
             Bốn bước trên KEYON: chọn dịch vụ, chọn vị trí, chọn cấu hình và hệ điều hành, rồi thanh toán.
           </p>
-          <ol className="relative mt-8 grid gap-4 md:grid-cols-4">
-            <span className="pointer-events-none absolute left-[12%] right-[12%] top-10 hidden h-0.5 bg-accent/35 md:block" aria-hidden />
+          <ol className="mt-5 grid gap-3 md:grid-cols-4">
             {[
               { n: "1", title: "Chọn dịch vụ", body: "VPS Linux, VPS Windows hoặc Dedicated Server." },
               { n: "2", title: "Chọn vị trí", body: "Việt Nam hoặc khu vực quốc tế, tùy dịch vụ." },
               { n: "3", title: "Chọn cấu hình và hệ điều hành", body: "Chọn gói, thời hạn và hệ điều hành." },
               { n: "4", title: "Thanh toán", body: "Thanh toán trên KEYON. Máy khởi tạo sau khi đơn được xác nhận." },
             ].map((step) => (
-              <li key={step.n} className={`relative p-5 ${CLOUD_CARD_HOVER}`}>
-                <span className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-accent ${BADGE_CLASS} text-white`}>
-                  {step.n}
-                </span>
-                <p className={`mt-4 ${SUBSECTION_TITLE_CLASS}`}>{step.title}</p>
+              <li key={step.n} className={`p-4 ${CLOUD_CARD_HOVER}`}>
+                <div className="flex items-center gap-2">
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent ${BADGE_CLASS} text-white`}>
+                    {step.n}
+                  </span>
+                  <p className={CARD_TITLE_CLASS}>{step.title}</p>
+                </div>
                 <p className={`mt-2 ${BODY_MUTED_CLASS}`}>{step.body}</p>
               </li>
             ))}

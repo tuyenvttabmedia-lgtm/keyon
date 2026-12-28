@@ -10,6 +10,7 @@ import {
   inferMark,
 } from "@/storefront/components/shop/shop-utils";
 import type { ShopCategoryId, ShopProduct } from "@/storefront/components/shop/types";
+import { isRetiredCloudProductSlug } from "@/lib/cloud-product-pages";
 import { parseStringList, PRODUCT_CATEGORY_KEYS } from "@/storefront/lib/product-cms";
 import {
   buildShopSearchHaystack,
@@ -43,6 +44,7 @@ export function mapProductsToShopCards(
   for (const p of products) {
     const v = p.variants[0];
     if (!v) continue;
+    if (isRetiredCloudProductSlug(p.slug)) continue;
     const r = customerReceiveForProduct(v.deliverableType, p.name);
     const cat =
       p.categoryKey &&

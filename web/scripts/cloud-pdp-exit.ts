@@ -464,3 +464,21 @@ if (
 } else {
   fail("19b", "checkout or order thumbnail still shows the brand initials");
 }
+
+const retiredPages = read("src/lib/cloud-product-pages.ts");
+const shopCatalog = read("src/storefront/lib/shop-catalog.ts");
+const sitemap = read("src/app/sitemap.ts");
+if (
+  page.includes("isRetiredCloudProductSlug(slug)) notFound()") &&
+  !page.includes("redirect(\"/categories/cloud") &&
+  retiredPages.includes("cloud-server") &&
+  retiredPages.includes("vps-windows") &&
+  retiredPages.includes("dedicated-server") &&
+  retiredPages.includes("CLOUDOPS_VN_PRODUCT_SLUGS") &&
+  shopCatalog.includes("isRetiredCloudProductSlug(p.slug)") &&
+  sitemap.includes("isRetiredCloudProductSlug(p.slug)")
+) {
+  pass("20", "retired cloud product pages return not found and stay out of shop and sitemap");
+} else {
+  fail("20", "retired cloud product pages are still public or redirected");
+}

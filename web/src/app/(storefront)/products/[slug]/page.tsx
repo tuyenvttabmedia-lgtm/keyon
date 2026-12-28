@@ -1,4 +1,5 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { isRetiredCloudProductSlug } from "@/lib/cloud-product-pages";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { readSession } from "@/lib/auth";
@@ -111,6 +112,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  if (isRetiredCloudProductSlug(slug)) notFound();
   const [product, settings] = await Promise.all([
     prisma.product.findUnique({
       where: { slug },
@@ -192,8 +194,7 @@ export default async function ProductPage({
 }) {
   const { slug } = await params;
   const sp = await searchParams;
-  if (slug === "cloud-vps-viet-nam") redirect("/categories/cloud?dich-vu=linux&vi-tri=vn#cau-hinh");
-  if (slug === "cloud-vps-windows-viet-nam") redirect("/categories/cloud?dich-vu=windows&vi-tri=vn#cau-hinh");
+  if (isRetiredCloudProductSlug(slug)) notFound();
 
   const product = await prisma.product.findUnique({
     where: { slug },

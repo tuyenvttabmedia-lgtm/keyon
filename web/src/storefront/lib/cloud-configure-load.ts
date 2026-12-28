@@ -16,6 +16,7 @@ import { inferCategory } from "@/storefront/components/shop/shop-utils";
 import { PRODUCT_CATEGORY_KEYS } from "@/storefront/lib/product-cms";
 import type { ShopCategoryId } from "@/storefront/components/shop/types";
 import type { PdpVariantOption } from "@/storefront/components/pdp/types";
+import { cloudCategoryHrefForSlug } from "@/lib/cloud-product-pages";
 
 export type CloudConfigureData = {
   slug: string;
@@ -71,7 +72,7 @@ export async function loadCloudConfigureData(
   const planVariants = planKey
     ? product.variants.filter((row) => cloudPlanName(row.name).toLowerCase() === planKey.toLowerCase())
     : [];
-  if (!planVariants.length) redirect(`/products/${product.slug}#goi`);
+  if (!planVariants.length) redirect(cloudCategoryHrefForSlug(product.slug));
 
   const cloudSellable = new Map<string, boolean>();
   await Promise.all(

@@ -13,6 +13,7 @@ import {
 import { BLOG_TOPIC_IDS } from "@/storefront/lib/blog";
 import { absoluteUrl } from "@/server/seo/site-url";
 import { isBlogPostLive } from "@/server/cms/blog-utils";
+import { isRetiredCloudProductSlug } from "@/lib/cloud-product-pages";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +85,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
 
   for (const p of products) {
+    if (isRetiredCloudProductSlug(p.slug)) continue;
     entries.push({
       url: absoluteUrl(`/products/${p.slug}`),
       lastModified: p.updatedAt,
