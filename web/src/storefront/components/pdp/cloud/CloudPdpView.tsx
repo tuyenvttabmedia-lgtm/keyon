@@ -39,6 +39,7 @@ import {
   cloudRam,
   cloudStorage,
   cloudTermLabel,
+  localizeCloudSpecRow,
   hostingCardSpecs,
   hostingPlanRank,
   isCloudNegative,
@@ -86,7 +87,7 @@ import {
 function selectedPlanRows(data: PdpProductData, variant: PdpVariantOption) {
   const rows = variant.planSpecs
     .filter((row) => row.label.trim() && row.value.trim())
-    .map((row) => ({ label: row.label.trim(), value: row.value.trim() }));
+    .map((row) => localizeCloudSpecRow(row));
   const has = (test: RegExp) => rows.some((row) => test.test(row.label));
   if (variant.planFit?.trim() && !has(/phù hợp/i)) {
     rows.push({ label: "Phù hợp với", value: variant.planFit.trim() });
@@ -95,9 +96,10 @@ function selectedPlanRows(data: PdpProductData, variant: PdpVariantOption) {
     rows.push({ label: "Hỗ trợ", value: variant.slaPromise.trim() });
   }
   if (!has(/hình thức nhận/i)) rows.push({ label: "Hình thức nhận", value: variant.receiveLabel });
-  if (!has(/xử lý|provisioning|giao/i)) rows.push({ label: "Xử lý đơn", value: variant.deliveryLabel });
+  if (!has(/xử lý|provisioning|khởi tạo|giao/i)) rows.push({ label: "Xử lý đơn", value: variant.deliveryLabel });
   for (const row of data.specs) {
-    const label = row.label.toLowerCase();
+    const localized = localizeCloudSpecRow(row);
+    const label = localized.label.toLowerCase();
     if (
       label === "thương hiệu" ||
       label === "hãng" ||
@@ -109,7 +111,7 @@ function selectedPlanRows(data: PdpProductData, variant: PdpVariantOption) {
       continue;
     }
     if (rows.some((item) => item.label.toLowerCase() === label)) continue;
-    rows.push({ label: row.label, value: row.value });
+    rows.push(localized);
   }
   return rows;
 }
@@ -256,7 +258,13 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   const lead = splitLead(buyBlurb);
   const related = data.related.filter((item) => item.categoryId === data.categoryId).slice(0, 3);
   const categoryHref = `/categories/${data.categoryId}`;
-  const visibleFeatures = data.features.map(cloudFeatureParts).filter((item) => item.title);
+  const visibleFeatures = data.features
+    .map(cloudFeatureParts)
+    .filter((item) => item.title)
+    .map((item) => ({
+      title: item.title.replace(/\bstorage\b/gi, "ổ cứng"),
+      desc: item.desc.replace(/\bstorage\b/gi, "ổ cứng"),
+    }));
   const heroPoints = visibleFeatures.slice(0, 4);
   const fromPrice = groups.reduce((min, group) => Math.min(min, group.monthly.priceVnd), groups[0]?.monthly.priceVnd ?? variant.priceVnd);
   const productTabs = data.cloudCompare?.columns ?? [
@@ -266,7 +274,7 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
   const infraFact = specValue(variant, /hạ tầng/i) || specValue(variant, /loại dịch vụ/i);
   const supportFact = variant.slaPromise?.trim() || "Trong phạm vi gói";
   const provisioningFact =
-    specValue(variant, /provisioning/i) || variant.deliveryLabel;
+    specValue(variant, /provisioning|khởi tạo/i) || variant.deliveryLabel;
   const stepCards = (
     guideSteps.length
       ? guideSteps.map((step, index) => ({

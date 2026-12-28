@@ -388,6 +388,8 @@ if (
   configure.includes("Tiết kiệm") &&
   configure.includes("lg:hidden") &&
   configure.includes("Z_STICKY") &&
+  view.includes("provisioning|khởi tạo") &&
+  view.includes("localizeCloudSpecRow") &&
   category.includes("CloudCategoryView") &&
   category.includes("loadCloudFamilies") &&
   category.includes("HostingCategoryView") &&

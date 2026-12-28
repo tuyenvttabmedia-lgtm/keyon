@@ -626,7 +626,9 @@ export default async function ProductPage({
     features: cmsFeatures,
     // Specs: prefer CMS; otherwise only persisted identity facts (brand / variant / receive).
     specs: cmsSpecs.length
-      ? cmsSpecs
+      ? cloudCategory
+        ? cmsSpecs.map((row) => localizeCloudSpecRow(row))
+        : cmsSpecs
       : [
           { label: "Thương hiệu", value: product.brand.name },
           { label: "Gói", value: activeVariant.name },
