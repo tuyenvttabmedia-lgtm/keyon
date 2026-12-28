@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Cloud, MapPin, Monitor, Server } from "lucide-react";
 import { formatVnd } from "@/storefront/components/shop/shop-utils";
 import type { CloudBuyService, CloudBuyServiceId } from "@/storefront/lib/cloud-buy-catalog";
 import {
   CARD_META_CLASS,
   CARD_PRICE_CLASS,
+  CARD_TITLE_CLASS,
   CTA_COMPACT_CLASS,
   SECTION_LEAD_CLASS,
   SECTION_TITLE_CLASS,
@@ -16,6 +18,15 @@ import {
   TABLE_HEADER_CLASS,
 } from "@/storefront/typography";
 import { ELEVATION_CTA_HOVER, ELEVATION_HAIRLINE, HOVER_ROW, TRANSITION_UI } from "@/storefront/effects";
+
+const TAB_IDLE_CLASS = `${TAB_CLASS} border-border bg-white text-navy hover:border-accent hover:bg-accent-soft hover:text-accent`;
+const TAB_SELECTED_CLASS = `${TAB_CLASS} border-accent bg-accent !text-white hover:bg-accent hover:text-white`;
+
+function serviceTabIcon(id: CloudBuyServiceId) {
+  if (id === "windows") return Monitor;
+  if (id === "dedicated") return Server;
+  return Cloud;
+}
 
 function syncBuyQuery(serviceId: string, locationId: string) {
   const url = new URL(window.location.href);
@@ -50,67 +61,70 @@ export function CloudPlanPicker({
     <section id="cau-hinh" className="home-container scroll-mt-24 py-8 md:py-12">
       <div>
         <h2 className={SECTION_TITLE_CLASS}>Chọn ngay cấu hình phù hợp</h2>
-        <p className={`mt-2 w-full ${SECTION_LEAD_CLASS}`}>
+        <p className={`mt-2 w-full max-w-none ${SECTION_LEAD_CLASS}`}>
           Chọn dịch vụ và vị trí. Bảng gói đổi theo lựa chọn, hệ điều hành chọn ở bước tiếp theo.
         </p>
       </div>
 
-      <div role="tablist" aria-label="Dịch vụ" className="mt-5 grid gap-2 sm:grid-cols-3">
-        {serviceTabs.map((item) => {
-          const selected = item.id === service.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => {
-                const next = services.find((row) => row.id === item.id);
-                const nextLocation =
-                  next?.locations.some((row) => row.id === locationId) ? locationId : (next?.locations[0]?.id ?? "vn");
-                setServiceId(item.id);
-                setLocationId(nextLocation);
-                syncBuyQuery(item.id, nextLocation);
-              }}
-              className={`inline-flex h-11 items-center justify-center rounded-xl border px-4 ${TRANSITION_UI} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
-                selected
-                  ? `${TAB_CLASS} border-accent bg-accent !text-white`
-                  : `${TAB_CLASS} border-border bg-white text-navy hover:border-accent hover:bg-accent-soft`
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <div className={`mt-5 rounded-2xl border border-accent/25 bg-accent-soft/60 p-3 sm:p-4 ${ELEVATION_HAIRLINE}`}>
+        <p className={CARD_TITLE_CLASS}>Dịch vụ</p>
+        <div role="tablist" aria-label="Dịch vụ" className="mt-2 grid gap-2 sm:grid-cols-3">
+          {serviceTabs.map((item) => {
+            const selected = item.id === service.id;
+            const Icon = serviceTabIcon(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => {
+                  const next = services.find((row) => row.id === item.id);
+                  const nextLocation =
+                    next?.locations.some((row) => row.id === locationId) ? locationId : (next?.locations[0]?.id ?? "vn");
+                  setServiceId(item.id);
+                  setLocationId(nextLocation);
+                  syncBuyQuery(item.id, nextLocation);
+                }}
+                className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl border px-4 ${TRANSITION_UI} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                  selected ? TAB_SELECTED_CLASS : TAB_IDLE_CLASS
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
 
-      <div
-        role="tablist"
-        aria-label="Vị trí đặt máy"
-        className={`mt-3 grid grid-cols-2 gap-2 ${service.locations.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}
-      >
-        {service.locations.map((item) => {
-          const selected = item.id === location.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => {
-                setLocationId(item.id);
-                syncBuyQuery(service.id, item.id);
-              }}
-              className={`inline-flex h-11 items-center justify-center rounded-xl border px-3 ${TRANSITION_UI} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
-                selected
-                  ? `${TAB_CLASS} border-accent bg-accent !text-white`
-                  : `${TAB_CLASS} border-border bg-white text-navy hover:border-accent hover:bg-accent-soft`
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
+        <p className={`mt-4 ${CARD_TITLE_CLASS}`}>Vị trí</p>
+        <div
+          role="tablist"
+          aria-label="Vị trí đặt máy"
+          className={`mt-2 grid grid-cols-2 gap-2 ${service.locations.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}
+        >
+          {service.locations.map((item) => {
+            const selected = item.id === location.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => {
+                  setLocationId(item.id);
+                  syncBuyQuery(service.id, item.id);
+                }}
+                className={`inline-flex h-12 items-center justify-center gap-2 rounded-xl border px-3 ${TRANSITION_UI} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                  selected ? TAB_SELECTED_CLASS : TAB_IDLE_CLASS
+                }`}
+              >
+                <MapPin className="h-4 w-4 shrink-0" aria-hidden />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className={`mt-4 overflow-x-auto rounded-2xl border border-border bg-white ${ELEVATION_HAIRLINE}`}>

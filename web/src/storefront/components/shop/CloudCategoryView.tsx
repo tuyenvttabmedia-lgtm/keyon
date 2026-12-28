@@ -20,13 +20,12 @@ import {
 } from "@/storefront/typography";
 import {
   CARD_MARKETING,
-  ELEVATION_CARD_HOVER,
   ELEVATION_CTA_HOVER,
-  ELEVATION_HAIRLINE,
-  HOVER_LIFT_CARD,
-  TRANSITION_PANEL,
+  HOVER_LINK_ACCENT,
   TRANSITION_UI,
 } from "@/storefront/effects";
+
+const CLOUD_CARD_HOVER = `${CARD_MARKETING} hover:border-accent/40`;
 
 const SERVICE_ART: Record<CloudBuyServiceId, string> = {
   linux: "/services/cloud-vps-linux.webp",
@@ -58,13 +57,13 @@ export function CloudCategoryView({
             <nav className={BREADCRUMB_CLASS} aria-label="Breadcrumb">
               <ol className="flex flex-wrap items-center gap-1.5">
                 <li>
-                  <Link href="/" className="transition hover:text-accent">
+                  <Link href="/" className={HOVER_LINK_ACCENT}>
                     Trang chủ
                   </Link>
                 </li>
                 <li aria-hidden>›</li>
                 <li>
-                  <Link href="/products" className="transition hover:text-accent">
+                  <Link href="/products" className={HOVER_LINK_ACCENT}>
                     Sản phẩm
                   </Link>
                 </li>
@@ -78,14 +77,14 @@ export function CloudCategoryView({
               Chọn VPS Linux, VPS Windows hoặc Dedicated Server cho website, ứng dụng và hệ thống. Bạn chọn vị trí, cấu hình và hệ điều hành trước khi thanh toán.
             </p>
           </div>
-          <div className="relative mx-auto h-40 w-full max-w-xs sm:h-44 lg:h-[13.5rem] lg:max-w-none">
+          <div className="relative mx-auto h-32 w-full max-w-[14rem] sm:h-36 lg:h-auto lg:min-h-0 lg:max-w-none lg:self-stretch">
             <Image
               src="/services/cloud-hero.jpg"
               alt="Máy chủ cloud đặt trên nền tảng"
               fill
               priority
-              className="object-contain object-center"
-              sizes="(min-width: 1024px) 420px, 80vw"
+              className="object-contain object-center lg:object-right"
+              sizes="(min-width: 1024px) 420px, 60vw"
             />
           </div>
           </div>
@@ -111,14 +110,14 @@ export function CloudCategoryView({
 
       <section id="dich-vu" className="home-container scroll-mt-24 py-8 md:py-12">
         <h2 className={SECTION_TITLE_CLASS}>Chọn dịch vụ phù hợp với nhu cầu của bạn</h2>
-        <p className={`mt-2 w-full ${SECTION_LEAD_CLASS}`}>
+        <p className={`mt-2 w-full max-w-none ${SECTION_LEAD_CLASS}`}>
           Ba dòng sản phẩm. VPS chọn tiếp vị trí Việt Nam hoặc quốc tế. Dedicated Server đặt tại Mumbai, Singapore hoặc Sydney.
         </p>
         <div className="mt-6 grid gap-4 lg:grid-cols-3">
           {services.map((service) => {
             const Icon = serviceIcon(service.id);
             return (
-              <article key={service.id} className={`flex flex-col ${CARD_MARKETING} hover:border-accent/40`}>
+              <article key={service.id} className={`flex flex-col ${CLOUD_CARD_HOVER}`}>
                 <div className="relative flex h-44 items-center justify-center bg-transparent">
                   <Image src={SERVICE_ART[service.id]} alt="" fill className="object-contain p-4" sizes="360px" />
                   <Icon className="sr-only" aria-hidden />
@@ -147,26 +146,26 @@ export function CloudCategoryView({
         </div>
       </section>
 
-      <section className="border-y border-accent/20 bg-accent-soft/50">
-        <div className="home-container py-8 md:py-12">
-          <h2 className={SECTION_TITLE_CLASS}>Quy trình đặt máy đơn giản</h2>
-          <ol className="mt-6 grid gap-3 md:grid-cols-4">
+      <section className="border-y border-accent/25 bg-accent-soft">
+        <div className="home-container py-10 md:py-14">
+          <h2 className={SECTION_TITLE_CLASS}>Quy trình đặt máy</h2>
+          <p className={`mt-2 w-full max-w-none ${SECTION_LEAD_CLASS}`}>
+            Bốn bước trên KEYON: chọn dịch vụ, chọn vị trí, chọn cấu hình và hệ điều hành, rồi thanh toán.
+          </p>
+          <ol className="relative mt-8 grid gap-4 md:grid-cols-4">
+            <span className="pointer-events-none absolute left-[12%] right-[12%] top-10 hidden h-0.5 bg-accent/35 md:block" aria-hidden />
             {[
               { n: "1", title: "Chọn dịch vụ", body: "VPS Linux, VPS Windows hoặc Dedicated Server." },
               { n: "2", title: "Chọn vị trí", body: "Việt Nam hoặc khu vực quốc tế, tùy dịch vụ." },
               { n: "3", title: "Chọn cấu hình và hệ điều hành", body: "Chọn gói, thời hạn và hệ điều hành." },
               { n: "4", title: "Thanh toán", body: "Thanh toán trên KEYON. Máy khởi tạo sau khi đơn được xác nhận." },
-            ].map((step, index) => (
-              <li
-                key={step.n}
-                className={`relative rounded-2xl border border-accent/25 bg-white p-4 ${ELEVATION_HAIRLINE} ${TRANSITION_PANEL} ${HOVER_LIFT_CARD} ${ELEVATION_CARD_HOVER} hover:border-accent/50`}
-              >
-                {index < 3 ? <span className="absolute -right-3 top-8 z-10 hidden h-0.5 w-3 bg-accent md:block" aria-hidden /> : null}
-                <span className={`flex h-10 w-10 items-center justify-center rounded-full bg-accent ${BADGE_CLASS} text-white`}>
+            ].map((step) => (
+              <li key={step.n} className={`relative p-5 ${CLOUD_CARD_HOVER}`}>
+                <span className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-accent ${BADGE_CLASS} text-white`}>
                   {step.n}
                 </span>
-                <p className={`mt-3 ${CARD_TITLE_CLASS}`}>{step.title}</p>
-                <p className={`mt-1 ${BODY_MUTED_CLASS}`}>{step.body}</p>
+                <p className={`mt-4 ${SUBSECTION_TITLE_CLASS}`}>{step.title}</p>
+                <p className={`mt-2 ${BODY_MUTED_CLASS}`}>{step.body}</p>
               </li>
             ))}
           </ol>
@@ -185,7 +184,7 @@ export function CloudCategoryView({
               { Icon: MapPin, title: "Vị trí rõ trước khi đặt", desc: "Bảng gói đổi theo Việt Nam hoặc khu vực quốc tế đã chọn." },
               { Icon: Headset, title: "Hỗ trợ trong Tài khoản", desc: "Gửi yêu cầu hỗ trợ và theo dõi lịch sử ngay trên KEYON." },
             ].map((item) => (
-              <article key={item.title} className={`p-4 ${CARD_MARKETING} hover:border-accent/40`}>
+              <article key={item.title} className={`p-4 ${CLOUD_CARD_HOVER}`}>
                 <div className="flex items-center gap-2">
                   <item.Icon className="h-5 w-5 shrink-0 text-accent" aria-hidden />
                   <h3 className={CARD_TITLE_CLASS}>{item.title}</h3>
