@@ -18,6 +18,8 @@ export type PdpVariantOption = {
   slaPromise?: string | null;
   canBuy: boolean;
   fulfillmentInstant: boolean;
+  /** AVAILABLE Instant keys. Null when the variant is not Instant or inventory is unknown. */
+  instantAvailable?: number | null;
   /** Raw fulfillment strategy — used by resolvePdpMode (E1). */
   fulfillmentStrategy?: string | null;
   /** Raw sales motion — used by resolvePdpMode (E1). */

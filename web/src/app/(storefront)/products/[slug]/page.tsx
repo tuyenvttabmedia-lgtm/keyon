@@ -248,6 +248,20 @@ export default async function ProductPage({
     );
   }
 
+  const instantAvailableBySku = new Map<string, number>();
+  await Promise.all(
+    variantsRaw
+      .filter((variant) => variant.fulfillmentStrategy === "INSTANT")
+      .map(async (variant) => {
+        try {
+          const inv = await InventoryReadModel.getBySku(variant.sku);
+          instantAvailableBySku.set(variant.sku, inv.available);
+        } catch {
+          // UNKNOWN — checkout still refuses when the Instant pool is empty.
+        }
+      }),
+  );
+
   const variants: PdpVariantOption[] = variantsRaw.map((v) => {
     const receive = customerReceiveForProduct(v.deliverableType, product.name);
     const compareAtPriceVnd =
@@ -268,6 +282,10 @@ export default async function ProductPage({
       slaPromise: v.slaPromise,
       canBuy,
       fulfillmentInstant: v.fulfillmentStrategy === "INSTANT",
+      instantAvailable:
+        v.fulfillmentStrategy === "INSTANT"
+          ? (instantAvailableBySku.get(v.sku) ?? null)
+          : null,
       fulfillmentStrategy: v.fulfillmentStrategy,
       salesMotion: v.salesMotion,
       quoteRequired: variantShowsQuoteCta(v),

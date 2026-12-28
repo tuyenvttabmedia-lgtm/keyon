@@ -43,6 +43,10 @@ import {
   buildPdpQuoteHref,
   resolvePdpCta,
 } from "@/storefront/lib/pdp-cta";
+import {
+  INSTANT_OUT_OF_STOCK_MESSAGE,
+  instantCheckoutBlocked,
+} from "@/storefront/lib/instant-stock";
 import type { PdpProductData, PdpVariantOption } from "@/storefront/components/pdp/types";
 import {
   BADGE_CLASS,
@@ -179,7 +183,12 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
     [cta.primaryKind, data.slug, variant.id],
   );
 
-  const buyLabel = cta.primaryKind === "BUY" ? "Thanh toán ngay" : cta.primaryLabel;
+  const outOfStock = instantCheckoutBlocked(variant, qty);
+  const buyLabel = outOfStock
+    ? "Hết hàng"
+    : cta.primaryKind === "BUY"
+      ? "Thanh toán ngay"
+      : cta.primaryLabel;
   const consultLabel = cta.secondaryLabel;
   const gallery = data.galleryUrls;
   const activeImage = gallery[Math.min(thumb, Math.max(gallery.length - 1, 0))] ?? null;
@@ -358,6 +367,10 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
 
   async function checkout() {
     if (!variant.canBuy) return;
+    if (instantCheckoutBlocked(variant, qty)) {
+      setError(INSTANT_OUT_OF_STOCK_MESSAGE);
+      return;
+    }
     if (!emailReady) {
       setError(`Vui lòng nhập ${receiveEmailLabel(variant.receiveKind).toLowerCase()}.`);
       emailRef.current?.focus();
@@ -543,7 +556,7 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
               {cta.primaryKind === "BUY" ? (
                 <button
                   type="button"
-                  disabled={loading}
+                  disabled={loading || outOfStock}
                   onClick={checkout}
                   className={`inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent px-5 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} hover:bg-accent-hover ${ELEVATION_CTA_HOVER} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50`}
                 >
@@ -575,9 +588,11 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
               ) : null}
             </div>
             <p className={`mt-3 text-center ${CARD_META_CLASS}`}>
-              {cta.primaryKind === "BUY"
-                ? "Thanh toán an toàn · Đơn hàng được ghi nhận ngay · Thông tin nhận theo hình thức của gói"
-                : "Tư vấn thương mại · Không tự động trừ tiền · Phản hồi trong giờ làm việc"}
+              {outOfStock
+                ? INSTANT_OUT_OF_STOCK_MESSAGE
+                : cta.primaryKind === "BUY"
+                  ? "Thanh toán an toàn · Đơn hàng được ghi nhận ngay · Thông tin nhận theo hình thức của gói"
+                  : "Tư vấn thương mại · Không tự động trừ tiền · Phản hồi trong giờ làm việc"}
             </p>
           </div>
         </section>
@@ -950,11 +965,11 @@ export function OfficePdpView({ data }: { data: PdpProductData }) {
           {cta.primaryKind === "BUY" ? (
             <button
               type="button"
-              disabled={loading}
+              disabled={loading || outOfStock}
               onClick={checkout}
               className={`inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-accent px-4 ${CTA_LABEL_CLASS} text-white disabled:opacity-50`}
             >
-              {loading ? "Đang tạo…" : "Thanh toán ngay"}
+              {loading ? "Đang tạo…" : outOfStock ? "Hết hàng" : "Thanh toán ngay"}
             </button>
           ) : (
             <Link

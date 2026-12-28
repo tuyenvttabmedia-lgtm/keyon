@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import { nextOrderCode, audit } from "@/lib/audit";
 import { PaymentService } from "@/server/payment";
 import { LicensePoolService } from "@/server/license-pool";
+import { InventoryReadModel } from "@/server/inventory-read-model";
+import { INSTANT_OUT_OF_STOCK_MESSAGE } from "@/storefront/lib/instant-stock";
 import { AppError } from "@/lib/errors";
 import { emitPaymentEvent } from "@/server/payment/events";
 import { childLogger } from "@/lib/logger";
@@ -95,6 +97,13 @@ export async function createCheckoutOrder(input: {
         503,
         "SUPPLIER_NOT_READY",
       );
+    }
+  }
+
+  if (variant.fulfillmentStrategy === "INSTANT") {
+    const inventory = await InventoryReadModel.getBySku(variant.sku);
+    if (inventory.available < qty) {
+      throw new AppError(INSTANT_OUT_OF_STOCK_MESSAGE, 409, "POOL_INSUFFICIENT");
     }
   }
 
@@ -194,6 +203,9 @@ export async function createCheckoutOrder(input: {
         where: { id: order.id },
         data: { status: "CANCELLED" },
       });
+      if (err instanceof AppError && err.code === "POOL_INSUFFICIENT") {
+        throw new AppError(INSTANT_OUT_OF_STOCK_MESSAGE, 409, "POOL_INSUFFICIENT");
+      }
       throw err;
     }
   }
