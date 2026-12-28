@@ -7,6 +7,16 @@ export type ProviderOrderInput = {
   osTemplate: string;
   termMonths: number;
   region: string;
+  hostname?: string;
+};
+
+export type ProviderPlan = {
+  code: string;
+  soldOut: boolean;
+  monthly: ProviderMoney | null;
+  termDiscounts: Record<string, number>;
+  termPrices: Record<string, number>;
+  termsOff: string[];
 };
 
 export type ProviderQuote = {
@@ -80,6 +90,7 @@ export interface CloudProviderAdapter {
   readonly mode: CloudProviderMode;
   readonly features: readonly CloudProviderFeature[];
   balance(): Promise<ProviderMoney | null>;
+  plans?(): Promise<ProviderPlan[]>;
   quote(input: ProviderOrderInput): Promise<ProviderQuote>;
   provision(input: ProviderOrderInput, idempotencyKey: string): Promise<ProviderProvisionResult>;
   readMachine(id: string): Promise<ProviderMachine>;

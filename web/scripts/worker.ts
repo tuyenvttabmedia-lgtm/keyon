@@ -6,6 +6,7 @@ import { startPaymentAbandonSweeper } from "../src/server/payment/abandon";
 import { startCloudOpsAutoProvisionSweeper } from "../src/server/cloudops/auto-provision";
 import { startCloudOpsSyncSweeper } from "../src/server/cloudops/sync-worker";
 import { startCloudOpsRenewalSweeper } from "../src/server/cloudops/renewal";
+import { startCloudNestSweeper } from "../src/server/cloudops/cloudnest/sync";
 import { writeWorkerHeartbeat } from "../src/server/monitoring";
 import { prisma } from "../src/lib/db";
 import { childLogger } from "../src/lib/logger";
@@ -19,6 +20,7 @@ const stoppers = [
   startCloudOpsSyncSweeper(),
   startCloudOpsAutoProvisionSweeper(),
   startCloudOpsRenewalSweeper(),
+  startCloudNestSweeper(),
 ];
 
 const HEARTBEAT_MS = Number(process.env.WORKER_HEARTBEAT_MS ?? 15_000);

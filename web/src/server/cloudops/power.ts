@@ -9,7 +9,8 @@ import {
 import { beginLockedCloudOperation, cloudOpsIdempotencyKey } from "@/server/cloudops/resource-lock";
 import { cloudOpsFamilyAllowsVpsWorkflow } from "@/server/cloudops/family";
 import { cloudOpsLifecycleBlockReason } from "@/server/cloudops/gates";
-import { isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { runCloudNestPower } from "@/server/cloudops/cloudnest/lifecycle";
 import type { CustomerActor } from "@/server/org/customer-order-access";
 import type { CloudOperationType } from "@prisma/client";
 
@@ -97,6 +98,9 @@ export async function runCustomerCloudPower(input: {
   if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
   if (!cloudOpsFamilyAllowsVpsWorkflow(service.family)) {
     return { ok: false as const, status: 409, error: "Thao tác này chỉ áp dụng cho VPS." };
+  }
+  if (service.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID) {
+    return runCloudNestPower(service, input.actor, input.action, input.idempotencyKey);
   }
   if (!isOvhCloudAccount(service.providerAccountId)) {
     return { ok: false as const, status: 409, error: "Thao tác này chưa mở cho máy." };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { cloudOpsRenewTermLabel, type CloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { cloudOpsRenewTermLabel } from "@/lib/cloudops-pilot";
 import {
   CTA_COMPACT_CLASS,
   FORM_ERROR_CLASS,
@@ -19,11 +19,11 @@ export function VpsRenewActions({
   supportHref = "/support",
 }: {
   serviceId: string;
-  renewSkus: CloudOpsPilotSku[];
-  prices?: Partial<Record<CloudOpsPilotSku, number>>;
+  renewSkus: string[];
+  prices?: Partial<Record<string, number>>;
   supportHref?: string;
 }) {
-  const [sku, setSku] = useState<CloudOpsPilotSku>(renewSkus[0] ?? "KYN-CS-VPS2-1M");
+  const [sku, setSku] = useState<string>(renewSkus[0] ?? "KYN-CS-VPS2-1M");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -60,7 +60,7 @@ export function VpsRenewActions({
           <select
             className={`mt-1 block rounded-xl border border-border bg-white px-3 py-2 ${INPUT_TEXT_CLASS}`}
             value={sku}
-            onChange={(event) => setSku(event.target.value as CloudOpsPilotSku)}
+            onChange={(event) => setSku(event.target.value as string)}
           >
             {renewSkus.map((item) => (
               <option key={item} value={item}>

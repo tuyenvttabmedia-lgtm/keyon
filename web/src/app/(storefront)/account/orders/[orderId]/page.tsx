@@ -13,7 +13,7 @@ import { mergeCheckoutCms } from "@/storefront/lib/checkout-cms";
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { buildCustomerOrderTimeline, type OrderTimelineStep } from "@/storefront/lib/order-timeline";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
-import { isCloudOpsCustomerSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { isCloudOpsCustomerSku, isCloudOpsLiveSku } from "@/lib/cloudops-order";
 import { presentCloudCustomerDelivery, presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 import {
   cloudCustomerMayRevealAccess,
@@ -49,7 +49,7 @@ export default async function OrderDetailPage({
             cloudService: {
               select: {
                 id: true,
-                resources: { select: { status: true, providerState: true, ipv4: true }, take: 1 },
+                resources: { select: { status: true, providerState: true, ipv4: true, providerAccountId: true }, take: 1 },
               },
             },
           },
@@ -102,11 +102,11 @@ export default async function OrderDetailPage({
       order.status === "COMPLETED";
 
   const cloudReady = order.items.some((item) => {
-    if (!isCloudOpsOrderSku(item.variant.sku) || item.deliveries.length === 0) return false;
+    if (!isCloudOpsLiveSku(item.variant.sku) || item.deliveries.length === 0) return false;
     return cloudCustomerResourceVerified(item.cloudService?.resources[0]);
   });
   const legacyCloudDelivered = order.items.some(
-    (item) => isCloudOpsCustomerSku(item.variant.sku) && !isCloudOpsOrderSku(item.variant.sku) && item.deliveries.length > 0,
+    (item) => isCloudOpsCustomerSku(item.variant.sku) && !isCloudOpsLiveSku(item.variant.sku) && item.deliveries.length > 0,
   );
   const completed = cloudOrder
     ? cloudRenewalOrder
@@ -244,7 +244,7 @@ export default async function OrderDetailPage({
       offeringProfile: product.offeringProfile,
       usageGuideHtml: product.usageGuideHtml,
     });
-    const liveSku = isCloudOpsOrderSku(item.variant.sku);
+    const liveSku = isCloudOpsLiveSku(item.variant.sku);
     const pilot = isCloudOpsCustomerSku(item.variant.sku);
     const resourceReady = cloudCustomerResourceVerified(item.cloudService?.resources[0]);
     const mayReveal = cloudCustomerMayRevealAccess({

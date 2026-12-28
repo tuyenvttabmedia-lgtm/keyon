@@ -6,6 +6,7 @@ import {
 import {
   cloudOpsOrderFamily,
   cloudOpsOrderPlanCode,
+  cloudOpsLiveSkuIn,
   cloudOpsOrderSkuIn,
   cloudOpsProviderDuration,
   isCloudOpsOrderSku,
@@ -35,7 +36,9 @@ import {
   type OvhCredentials,
 } from "@/server/cloudops/ovh-client";
 import { cloudOpsProvisionBlockReason } from "@/server/cloudops/gates";
-import { isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { provisionPaidCloudNestOrder, reconcileCloudNestProvision } from "@/server/cloudops/cloudnest/provision";
 import {
   beginCloudOperation,
   finishCloudOperation,
@@ -341,6 +344,9 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
   if (!attempt) {
     return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Chưa có lần cấp phát" };
   }
+  if (attempt.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID) {
+    return reconcileCloudNestProvision(orderItemId);
+  }
   if (!isOvhCloudAccount(attempt.providerAccountId)) {
     return {
       orderItemId,
@@ -569,6 +575,9 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
       cloudRenewal: { select: { id: true } },
     },
   });
+  if (item && isCloudOpsVnSku(item.variant.sku)) {
+    return provisionPaidCloudNestOrder(orderItemId);
+  }
   if (!item || !isCloudOpsOrderSku(item.variant.sku)) {
     throw new Error("Đơn này không thuộc catalog cloud đang bán");
   }
@@ -961,7 +970,7 @@ export async function listPendingCloudProvisionJobs() {
     where: {
       status: "WAITING_HUMAN",
       orderItem: {
-        variant: { sku: cloudOpsOrderSkuIn() },
+        variant: { sku: cloudOpsLiveSkuIn() },
         cloudRenewal: { is: null },
       },
     },

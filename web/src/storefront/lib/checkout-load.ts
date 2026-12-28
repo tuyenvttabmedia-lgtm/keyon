@@ -18,7 +18,7 @@ import { mergeCheckoutCms } from "@/storefront/lib/checkout-cms";
 import { paymentStatusForCustomer } from "@/storefront/lib/order-status";
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
-import { isCloudOpsHostingSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { isCloudOpsHostingSku, isCloudOpsLiveSku } from "@/lib/cloudops-order";
 import { cloudPlanName } from "@/storefront/lib/cloud-pdp";
 import {
   cloudOpsDatacenterLabelFromOrderTitle,
@@ -112,7 +112,7 @@ export async function loadCheckoutContext(orderId: string): Promise<LoadedChecko
       email: emailForUi,
       totalVnd: order.totalVnd,
       productHref:
-        product && line && isCloudOpsOrderSku(line.variant.sku)
+        product && line && isCloudOpsLiveSku(line.variant.sku)
           ? `/products/${product.slug}/configure?plan=${encodeURIComponent(cloudPlanName(line.variant.name))}`
           : product
             ? `/products/${product.slug}`
@@ -133,8 +133,8 @@ export async function loadCheckoutContext(orderId: string): Promise<LoadedChecko
             deliveryLabel: delivery ?? "—",
             fulfillmentInstant: line.variant.fulfillmentStrategy === "INSTANT",
             licenseTerm: line.variant.licenseTerm,
-            cloudOrder: isCloudOpsOrderSku(line.variant.sku),
-            configNote: isCloudOpsOrderSku(line.variant.sku)
+            cloudOrder: isCloudOpsLiveSku(line.variant.sku),
+            configNote: isCloudOpsLiveSku(line.variant.sku)
               ? [
                   isCloudOpsHostingSku(line.variant.sku)
                     ? line.title.split(" — ").at(-1)

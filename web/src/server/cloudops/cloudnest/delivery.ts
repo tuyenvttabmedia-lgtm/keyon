@@ -1,0 +1,108 @@
+import { audit } from "@/lib/audit";
+import { decryptPayload, encryptPayload } from "@/lib/crypto";
+import { prisma } from "@/lib/db";
+import { childLogger } from "@/lib/logger";
+import {
+  CLOUDOPS_MANUAL_KIND,
+  cloudOpsManualDisplayHint,
+  isCloudOpsManualPayload,
+  serializeCloudOpsManualRecord,
+  type CloudOpsManualRecord,
+} from "@/lib/cloudops-manual-delivery";
+import { CLOUDOPS_VN_REGION_LABEL } from "@/lib/cloudops-vn";
+import { cloudNestHostname, vnDate } from "@/server/cloudops/cloudnest/common";
+import type { ProviderAccess } from "@/server/cloudops/providers/types";
+import { refreshOrderCompletion } from "@/server/fulfillment/engine";
+import { emailDeliveryReady } from "@/server/mail/templates";
+import { enqueueEmail } from "@/server/queue";
+
+const log = childLogger("cloudnest-delivery");
+
+export function cloudNestDeliveryRecord(input: {
+  orderItemId: string;
+  ipv4: string;
+  os: string;
+  access: ProviderAccess;
+  expiresAt: Date;
+}): CloudOpsManualRecord {
+  return {
+    kind: CLOUDOPS_MANUAL_KIND,
+    serviceName: cloudNestHostname(input.orderItemId),
+    ipv4: input.ipv4,
+    os: input.os,
+    datacenter: CLOUDOPS_VN_REGION_LABEL,
+    username: input.access.username,
+    password: input.access.password,
+    expiresOn: vnDate(input.expiresAt),
+    note: "",
+  };
+}
+
+/** Stores the encrypted access record once and closes the fulfillment job. */
+export async function deliverCloudNestAccess(orderItemId: string, record: CloudOpsManualRecord) {
+  const job = await prisma.fulfillmentJob.findFirst({
+    where: { orderItemId },
+    include: { order: true, orderItem: { include: { variant: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  if (!job) return false;
+  const payloadEnc = encryptPayload(serializeCloudOpsManualRecord(record));
+  const created = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "FulfillmentJob" WHERE id = ${job.id} FOR UPDATE`;
+    const existing = await tx.delivery.findFirst({ where: { orderItemId }, select: { id: true } });
+    if (existing) return false;
+    await tx.delivery.create({
+      data: {
+        orderItemId,
+        fulfillmentJobId: job.id,
+        deliverableType: job.orderItem.variant.deliverableType,
+        payloadEnc,
+        displayHint: cloudOpsManualDisplayHint(record),
+      },
+    });
+    await tx.fulfillmentJob.update({
+      where: { id: job.id },
+      data: { status: "SUCCEEDED", finishedAt: new Date(), notes: "CloudOps tự bàn giao VPS" },
+    });
+    return true;
+  });
+  if (!created) {
+    if (job.order.status !== "COMPLETED") await refreshOrderCompletion(job.orderId);
+    return true;
+  }
+  await audit("cloudops.auto_delivery", "FulfillmentJob", job.id, null, { ipv4: record.ipv4 });
+  await refreshOrderCompletion(job.orderId);
+  const mail = emailDeliveryReady({
+    orderCode: job.order.code,
+    orderId: job.order.id,
+    productTitle: job.orderItem.title,
+    customerNote: null,
+  });
+  await enqueueEmail({ type: "delivery_notice", to: job.order.email, ...mail }).catch((err) =>
+    log.warn({ err }, "cloudnest delivery email enqueue failed"),
+  );
+  return true;
+}
+
+export async function readCloudNestDelivery(orderItemId: string) {
+  const delivery = await prisma.delivery.findFirst({ where: { orderItemId }, orderBy: { createdAt: "desc" } });
+  if (!delivery) return null;
+  try {
+    const plain = decryptPayload(delivery.payloadEnc);
+    if (!isCloudOpsManualPayload(plain)) return null;
+    return { id: delivery.id, record: JSON.parse(plain) as CloudOpsManualRecord };
+  } catch {
+    return null;
+  }
+}
+
+export async function updateCloudNestDelivery(orderItemId: string, patch: Partial<CloudOpsManualRecord>) {
+  const current = await readCloudNestDelivery(orderItemId);
+  if (!current) return false;
+  const next = { ...current.record, ...patch, kind: CLOUDOPS_MANUAL_KIND } as CloudOpsManualRecord;
+  await prisma.delivery.update({
+    where: { id: current.id },
+    data: { payloadEnc: encryptPayload(serializeCloudOpsManualRecord(next)), displayHint: cloudOpsManualDisplayHint(next) },
+  });
+  return true;
+}

@@ -11,12 +11,13 @@ import {
 import {
   cloudOpsOrderOsAllowed,
   isCloudOpsHostingSku,
-  isCloudOpsOrderSku,
+  isCloudOpsLiveSku,
 } from "@/lib/cloudops-order";
 import {
   cloudOpsRegionLabel,
   cloudOpsVpsDatacenterCodeFromLabel,
 } from "@/lib/cloudops-regions";
+import { CLOUDOPS_VN_REGION_LABEL, cloudOpsVnOsFromTitle, isCloudOpsVnSku } from "@/lib/cloudops-vn-public";
 
 export const CLOUDOPS_MANUAL_KIND = "cloudops_vps";
 
@@ -46,6 +47,7 @@ export function cloudOpsOsFromOrderTitle(title: string, sku?: string | null): st
   const parts = title.split(" — ");
   const os = parts[parts.length - 1]?.trim() ?? "";
   if (!os) return null;
+  if (sku && isCloudOpsVnSku(sku)) return cloudOpsVnOsFromTitle(title, sku);
   if (sku) return cloudOpsOrderOsAllowed(sku, os) ? os : null;
   if (
     cloudOpsOrderOsAllowed("KYN-CS-VPS2-1M", os) ||
@@ -72,6 +74,8 @@ export function cloudOpsDatacenterCodeFromOrderTitle(title: string): string {
 }
 
 export function cloudOpsDatacenterLabelFromOrderTitle(title: string): string {
+  const parts = title.split(" — ").map((part) => part.trim());
+  if (parts.length >= 4 && parts[parts.length - 2] === CLOUDOPS_VN_REGION_LABEL) return CLOUDOPS_VN_REGION_LABEL;
   return cloudOpsRegionLabel(cloudOpsDatacenterCodeFromOrderTitle(title)) || CLOUDOPS_PILOT_DATACENTER_LABEL;
 }
 
@@ -109,7 +113,7 @@ export function parseCloudOpsManualInput(
   plain: string,
   expected: { sku: string; orderTitle: string },
 ): CloudOpsManualRecord {
-  if (!isCloudOpsOrderSku(expected.sku) || isCloudOpsHostingSku(expected.sku)) {
+  if (!isCloudOpsLiveSku(expected.sku) || isCloudOpsHostingSku(expected.sku)) {
     throw new Error("SKU này không thuộc đơn máy chủ cloud");
   }
   let raw: unknown;

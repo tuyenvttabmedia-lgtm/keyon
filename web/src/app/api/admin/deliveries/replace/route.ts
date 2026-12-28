@@ -5,6 +5,7 @@ import { AppError, toErrorResponse } from "@/lib/errors";
 import { requireStaffSession } from "@/server/auth/require-staff";
 import { prisma } from "@/lib/db";
 import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
 import {
   parseCloudOpsManualInput,
   serializeCloudOpsManualRecord,
@@ -30,6 +31,15 @@ export async function POST(req: Request) {
 
     let plainPayload = body.plainPayload;
     let record: CloudOpsManualRecord | null = null;
+    if (isCloudOpsVnSku(current.orderItem.variant.sku)) {
+      try {
+        plainPayload = serializeCloudOpsManualRecord(
+          parseCloudOpsManualInput(body.plainPayload, { sku: current.orderItem.variant.sku, orderTitle: current.orderItem.title }),
+        );
+      } catch (error) {
+        throw new AppError(error instanceof Error ? error.message : "Bản ghi VPS không hợp lệ", 400, "CLOUDOPS_MANUAL_INVALID");
+      }
+    }
     if (isCloudOpsOrderSku(current.orderItem.variant.sku)) {
       try {
         record = parseCloudOpsManualInput(body.plainPayload, {

@@ -1,3 +1,4 @@
+import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
 import { CalendarClock, LifeBuoy, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
@@ -23,7 +24,7 @@ export default async function VpsBackupPage({
     countCustomerCloudServices(actor, { family: "VPS", active: true }),
     countCustomerCloudServices(actor, { family: "VPS", expiringDays: 7 }),
   ]);
-  const recorded = data.machines.filter((machine) => machine.family === "VPS");
+  const recorded = data.machines.filter((machine) => machine.family === "VPS" && !isCloudOpsVnSku(machine.sku));
   const machines = recorded.filter((machine) =>
     portalQueryMatch(query, machine.name, machine.ipv4, machine.plan, machine.sku, machine.orderCode),
   );

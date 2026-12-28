@@ -24,7 +24,7 @@ import {
 import { parseStringList } from "@/storefront/lib/product-cms";
 import { mapProductsToShopCards } from "@/storefront/lib/related-products";
 import { maskEmail } from "@/lib/mask-email";
-import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { isCloudOpsLiveSku } from "@/lib/cloudops-order";
 import { presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 import {
   cloudCustomerMayRevealAccess,
@@ -54,7 +54,7 @@ export default async function CheckoutSuccessPage({
             cloudService: {
               select: {
                 id: true,
-                resources: { select: { status: true, providerState: true, ipv4: true }, take: 1 },
+                resources: { select: { status: true, providerState: true, ipv4: true, providerAccountId: true }, take: 1 },
               },
             },
           },
@@ -92,7 +92,7 @@ export default async function CheckoutSuccessPage({
       { id: order.id, userId: order.userId, email: order.email },
     );
     canSeePii = allowed;
-    const pilotReveal = Boolean(line && isCloudOpsOrderSku(line.variant.sku));
+    const pilotReveal = Boolean(line && isCloudOpsLiveSku(line.variant.sku));
     const resourceReady = cloudCustomerResourceVerified(line?.cloudService?.resources[0]);
     const mayReveal = cloudCustomerMayRevealAccess({
       pilot: pilotReveal,
@@ -184,15 +184,15 @@ export default async function CheckoutSuccessPage({
       methodTitle={methodTitle}
       licensePlain={licensePlain}
       customerNote={
-        line && !isCloudOpsOrderSku(line.variant.sku) ? deliveryRow?.customerNote ?? null : null
+        line && !isCloudOpsLiveSku(line.variant.sku) ? deliveryRow?.customerNote ?? null : null
       }
       licenseAccess={licenseAccess}
       secretLabel={
-        line && isCloudOpsOrderSku(line.variant.sku) ? "Thông tin truy cập" : undefined
+        line && isCloudOpsLiveSku(line.variant.sku) ? "Thông tin truy cập" : undefined
       }
       recommended={recommended}
       cloud={
-        line && isCloudOpsOrderSku(line.variant.sku)
+        line && isCloudOpsLiveSku(line.variant.sku)
           ? {
               statusLabel: cloudCustomerProvisionLabel({
                 orderStatus: order.status,

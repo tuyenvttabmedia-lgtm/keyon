@@ -2,7 +2,8 @@ import { getCustomerCloudService } from "@/server/cloudops/access";
 import { cloudOpsReinstallEnabled } from "@/server/cloudops/gates";
 import { mappingOsImages } from "@/server/cloudops/pricing";
 import { prisma } from "@/lib/db";
-import { isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { runCloudNestReinstall } from "@/server/cloudops/cloudnest/lifecycle";
 import { finishCloudOperation } from "@/server/cloudops/operations";
 import { beginLockedCloudOperation, findConflictingCloudOperation } from "@/server/cloudops/resource-lock";
 import type { CustomerActor } from "@/server/org/customer-order-access";
@@ -30,6 +31,9 @@ export async function requestCustomerCloudReinstall(input: {
   if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
   if (!cloudOpsFamilyAllowsVpsWorkflow(service.family)) {
     return { ok: false as const, status: 409, error: "Cài lại máy chỉ áp dụng cho VPS." };
+  }
+  if (service.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID) {
+    return runCloudNestReinstall(service, input.actor, input);
   }
   if (!isOvhCloudAccount(service.providerAccountId)) {
     return { ok: false as const, status: 409, error: "Thao tác này chưa mở cho máy." };

@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/db";
-import { CLOUDOPS_ORDER_SKUS } from "@/lib/cloudops-order";
+import { cloudOpsLiveSkuIn } from "@/lib/cloudops-order";
 import { cloudTermLabel } from "@/storefront/lib/cloud-pdp";
 import { cloudServiceSpecs, portalPlanLabel } from "@/server/cloudops/portal-view";
 
 export async function loadPortalBuyPlans() {
   const variants = await prisma.productVariant.findMany({
-    where: { sku: { in: [...CLOUDOPS_ORDER_SKUS] }, active: true, product: { active: true } },
+    where: { sku: cloudOpsLiveSkuIn(), active: true, product: { active: true } },
     orderBy: { priceVnd: "asc" },
     select: {
       id: true,

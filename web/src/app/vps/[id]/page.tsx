@@ -8,7 +8,14 @@ import { PortalServiceRequest } from "../service-request";
 import { CopyValue } from "../copy-value";
 import { loadPortalBuyPlans } from "@/server/cloudops/portal-buy";
 import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
-import { cloudOpsRenewSkusFor, type CloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { cloudOpsRenewSkusFor } from "@/lib/cloudops-pilot";
+import { prisma } from "@/lib/db";
+import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID } from "@/lib/cloudops-providers";
+import { cloudOpsVnOsFor, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { cloudNestGateOpen, cloudNestProvider, vnDateLabel } from "@/server/cloudops/cloudnest/common";
+import { refreshCloudNestService } from "@/server/cloudops/cloudnest/lifecycle";
+import { cloudNestDeleteAfter, cloudNestRenewalChoices } from "@/server/cloudops/cloudnest/renewal";
+import { VnConsole, VnMetrics, VnOperationWatcher, VnPasswordReset, VnReinstall } from "./vn-actions";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
 import { listCloudOperations } from "@/server/cloudops/operations";
@@ -52,8 +59,13 @@ export default async function VpsPortalDetailPage({
   const { session, storefront } = await requirePortalPage();
   const { id } = await params;
   const actor = { id: session.id, email: session.email };
-  const service = await getCustomerCloudService(actor, id);
+  let service = await getCustomerCloudService(actor, id);
   if (!service) notFound();
+  const vn = service.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID;
+  if (vn) {
+    await refreshCloudNestService(service.id);
+    service = (await getCustomerCloudService(actor, id)) ?? service;
+  }
   if (service.family !== "VPS") {
     const prefix = service.family === "DEDICATED" ? "[Dedicated]" : "[Public Cloud]";
     const [operations, tickets] = await Promise.all([
@@ -102,7 +114,7 @@ export default async function VpsPortalDetailPage({
     );
   }
   const resource = service.resources.find((row) => row.kind === "VPS") ?? service.resources[0];
-  const recovery = resource ? await readCustomerCloudRecovery(actor, service.id) : null;
+  const recovery = resource && !vn ? await readCustomerCloudRecovery(actor, service.id) : null;
   const [operations, vpsTickets] = await Promise.all([
     listCloudOperations({ cloudServiceId: service.id }, 8),
     loadPortalRelatedTickets(actor, { orderId: service.order.id, prefix: "[VPS]" }),
@@ -121,19 +133,39 @@ export default async function VpsPortalDetailPage({
   const ipv6 = resource?.providerResourceId ? await readCustomerCloudIpv6(resource.providerResourceId, resource.providerAccountId) : null;
   const usable = service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now();
   const latestRenewal = service.renewals[0];
-  const graceHours = cloudOpsGraceHours();
+  const graceHours = vn ? 0 : cloudOpsGraceHours();
   const canRenew = cloudRenewalEligible({ status: service.status, renewalStatus: latestRenewal?.status });
-  const backupFee = await readCloudBackupFee(service.sku);
+  const backupFee = vn ? null : await readCloudBackupFee(service.sku);
+  const vnProvider = vn ? await cloudNestProvider() : null;
+  const vnLifecycle = Boolean(vnProvider && cloudNestGateOpen(vnProvider, "lifecycle"));
+  const vnReinstall = Boolean(vnProvider && cloudNestGateOpen(vnProvider, "reinstall"));
+  const vnBusy = vn && operations.some((row) => row.status === "RUNNING" || row.status === "UNKNOWN" || row.status === "PENDING");
+  const vnPlan = vn ? parseCloudOpsVnSku(service.sku) : null;
+  const vnOsGroups = vnPlan
+    ? [...new Set(cloudOpsVnOsFor(vnPlan.plan, vnPlan.family).map((os) => os.group))].map((group) => ({
+        group,
+        items: cloudOpsVnOsFor(vnPlan.plan, vnPlan.family).filter((os) => os.group === group).map((os) => os.label),
+      }))
+    : [];
+  const vnNav: Array<readonly [string, string]> = [
+    ["#overview", "Tổng quan & trạng thái"],
+    ["#power", "Điều khiển máy chủ"],
+    ...(usable ? ([["#metrics", "Tài nguyên"]] as const) : []),
+    ...(usable && vnLifecycle ? ([["#console", "Console"], ["#password", "Đổi mật khẩu"]] as const) : []),
+    ...(usable && vnReinstall ? ([["#reinstall", "Cài lại máy"]] as const) : []),
+    ["#renew", "Gia hạn & thời hạn"],
+    ["#request", "Yêu cầu hỗ trợ"],
+  ];
   const snapshotHistory = operations
     .filter((row) => row.type === "SNAPSHOT_CREATE" || row.type === "SNAPSHOT_REVERT" || row.type === "SNAPSHOT_DELETE")
     .map((row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)} · ${row.createdAt.toLocaleString("vi-VN")}`);
-  const renewSkus = cloudOpsRenewSkusFor(service.sku);
-  const renewPlans = await loadPortalBuyPlans();
-  const renewPrices = Object.fromEntries(
-    renewPlans
-      .filter((plan) => renewSkus.includes(plan.sku as CloudOpsPilotSku))
-      .map((plan) => [plan.sku, plan.priceVnd]),
-  ) as Partial<Record<CloudOpsPilotSku, number>>;
+  const renewSkus: string[] = vn ? (canRenew ? await cloudNestRenewalChoices(service) : []) : cloudOpsRenewSkusFor(service.sku);
+  const renewPlans = vn
+    ? await prisma.productVariant.findMany({ where: { sku: { in: renewSkus }, active: true }, select: { sku: true, priceVnd: true } })
+    : await loadPortalBuyPlans();
+  const renewPrices: Partial<Record<string, number>> = Object.fromEntries(
+    renewPlans.filter((plan) => renewSkus.includes(plan.sku)).map((plan) => [plan.sku, plan.priceVnd]),
+  );
   const daysLeft = Math.ceil((service.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
   const planLabel = portalPlanLabel(service.orderItem.variant.product.name, service.orderItem.variant.name);
 
@@ -163,7 +195,8 @@ export default async function VpsPortalDetailPage({
           <span className={`inline-flex rounded-full bg-sky-50 px-2 py-1 text-sky-700 ${BADGE_CLASS}`}>{stateLabel}</span>
         </div>
       </div>
-      <VpsDetailNav />
+      {vn ? <VpsDetailNav items={vnNav} /> : <VpsDetailNav />}
+      {vn ? <VnOperationWatcher active={vnBusy} /> : null}
       <section id="overview" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Tổng quan máy chủ</h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -173,10 +206,12 @@ export default async function VpsPortalDetailPage({
               <CopyValue value={resource?.ipv4 || "Đang cấp"} label="IPv4" />
             </dd>
           </div>
-          <div>
-            <dt className={FORM_LABEL_CLASS}>IPv6</dt>
-            <dd>{ipv6 ? <CopyValue value={ipv6} label="IPv6" /> : <span className={FIELD_VALUE_CLASS}>IPv6 chưa ghi nhận trên máy</span>}</dd>
-          </div>
+          {vn ? null : (
+            <div>
+              <dt className={FORM_LABEL_CLASS}>IPv6</dt>
+              <dd>{ipv6 ? <CopyValue value={ipv6} label="IPv6" /> : <span className={FIELD_VALUE_CLASS}>IPv6 chưa ghi nhận trên máy</span>}</dd>
+            </div>
+          )}
           <div>
             <dt className={FORM_LABEL_CLASS}>CPU</dt>
             <dd className={FIELD_VALUE_CLASS}>{specs.cpu || "Chưa có trên gói đã mua"}</dd>
@@ -322,7 +357,11 @@ export default async function VpsPortalDetailPage({
           sau khi email đã xác thực.
         </p>
         <p className={`mt-3 ${CARD_META_CLASS}`}>
-          {service.status === "EXPIRED"
+          {vn && service.status === "CANCELLED"
+            ? "Máy đã bị xóa. "
+            : vn && service.expiresAt.getTime() < Date.now()
+              ? `Máy đã hết hạn và đang tạm ngưng. Máy cùng dữ liệu sẽ bị xóa vào khoảng ngày ${vnDateLabel(cloudNestDeleteAfter(service.expiresAt))} nếu chưa gia hạn. `
+              : service.status === "EXPIRED"
             ? "Máy đã hết hạn và được dừng. Thanh toán gia hạn để khôi phục dịch vụ. "
             : service.expiresAt.getTime() - Date.now() <= 7 * 24 * 60 * 60 * 1000
               ? "Máy sắp hết hạn. "
@@ -341,7 +380,14 @@ export default async function VpsPortalDetailPage({
           </p>
         ) : null}
         <div id="renew" className="mt-4">
-          {canRenew ? (
+          {canRenew && vn && renewSkus.length === 0 ? (
+            <p className={CARD_META_CLASS}>
+              Gia hạn trực tuyến cho máy này tạm thời chưa mở.{" "}
+              <a href="#request" className={LINK_ACCENT_CLASS}>
+                Liên hệ hỗ trợ
+              </a>
+            </p>
+          ) : canRenew ? (
             <VpsRenewActions
               serviceId={service.id}
               renewSkus={renewSkus}
@@ -359,6 +405,7 @@ export default async function VpsPortalDetailPage({
           )}
         </div>
       </section>
+      {vn ? null : (
       <section id="network" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Mạng & IP</h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -385,6 +432,7 @@ export default async function VpsPortalDetailPage({
           </Link>
         </div>
       </section>
+      )}
       {service.renewals.length > 0 ? (
         <section className={CARD_PORTAL}>
           <h2 className={CARD_TITLE_CLASS}>Lịch sử gia hạn</h2>
@@ -411,7 +459,9 @@ export default async function VpsPortalDetailPage({
       ) : null}
       <section id="power" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Điều khiển máy</h2>
-        {usable ? (
+        {usable && vn && !vnLifecycle ? (
+          <p className={`mt-2 ${CARD_META_CLASS}`}>Thao tác trên máy đang do KEYON hỗ trợ. Gửi yêu cầu bên dưới khi cần.</p>
+        ) : usable ? (
           <div className="mt-3">
             <VpsPowerActions serviceId={service.id} providerState={resource?.providerState ?? null} requestHref="#request" />
           </div>
@@ -438,6 +488,16 @@ export default async function VpsPortalDetailPage({
           </ul>
         )}
       </section>
+      {vn ? (
+        usable ? (
+          <>
+            <VnMetrics serviceId={service.id} />
+            {vnLifecycle ? <VnConsole serviceId={service.id} disabled={vnBusy || resource?.providerState !== "running"} /> : null}
+            {vnLifecycle ? <VnPasswordReset serviceId={service.id} disabled={vnBusy} /> : null}
+            {vnReinstall ? <VnReinstall serviceId={service.id} current={service.osImage} groups={vnOsGroups} disabled={vnBusy} /> : null}
+          </>
+        ) : null
+      ) : (
       <VpsRecoveryActions
         serviceId={service.id}
         usable={usable}
@@ -448,16 +508,19 @@ export default async function VpsPortalDetailPage({
         restorePoints={recovery?.restorePoints ?? []}
         backupRetention={recovery?.backupRetention ?? null}
         backupFeeNote={
-          backupFee.status === "RECORDED" && backupFee.amountCents != null
+          backupFee?.status === "RECORDED" && backupFee.amountCents != null
             ? `Phí sao lưu đã ghi nhận: ${(backupFee.amountCents / 100).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${backupFee.currency || ""}`.trim()
             : "Phí sao lưu chưa có số liệu xác minh."
         }
         snapshotHistory={snapshotHistory}
       />
+      )}
       <section id="request" className={CARD_PORTAL}>
         <h2 className={CARD_TITLE_CLASS}>Yêu cầu hỗ trợ máy</h2>
         <p className={`mt-2 ${CARD_META_CLASS}`}>
-          Ghi việc cần KEYON xử lý trên máy này, gồm console, ảnh chụp, sao lưu, reverse DNS, tường lửa, chế độ cứu hộ hoặc cài lại hệ điều hành. Cài lại máy sẽ xóa dữ liệu và cần KEYON xác nhận trước khi thực hiện.
+          {vn
+            ? "Ghi việc cần KEYON hỗ trợ trên máy này, ví dụ kết nối, gia hạn hoặc cấu hình."
+            : "Ghi việc cần KEYON xử lý trên máy này, gồm console, ảnh chụp, sao lưu, reverse DNS, tường lửa, chế độ cứu hộ hoặc cài lại hệ điều hành. Cài lại máy sẽ xóa dữ liệu và cần KEYON xác nhận trước khi thực hiện."}
         </p>
         <PortalServiceRequest
           subjectPrefix="[VPS]"
@@ -466,7 +529,7 @@ export default async function VpsPortalDetailPage({
           orders={[{ id: service.order.id, label: `${service.order.code} · ${planLabel} · Mã gói ${service.sku}` }]}
           fields={[
             { name: "machine", label: "Máy", placeholder: machineName, defaultValue: machineName, required: true },
-            { name: "action", label: "Việc cần làm", placeholder: "Console, ảnh chụp, sao lưu, reverse DNS, tường lửa, cứu hộ hoặc cài lại hệ điều hành", required: true },
+            { name: "action", label: "Việc cần làm", placeholder: vn ? "Mô tả ngắn việc cần hỗ trợ" : "Console, ảnh chụp, sao lưu, reverse DNS, tường lửa, cứu hộ hoặc cài lại hệ điều hành", required: true },
             { name: "note", label: "Ghi chú", multiline: true },
           ]}
         />

@@ -20,7 +20,7 @@ import {
 } from "@/storefront/typography";
 import { CARD_PORTAL, HOVER_LINK_ACCENT } from "@/storefront/effects";
 import { customerCanAccessOrder } from "@/server/org/customer-order-access";
-import { cloudOpsSkuExpiryDate, isCloudOpsCustomerSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { cloudOpsSkuExpiryDate, isCloudOpsCustomerSku, isCloudOpsLiveSku } from "@/lib/cloudops-order";
 import { cloudOpsCustomerExpiryLabel, presentCloudCustomerDelivery, presentCustomerDelivery } from "@/lib/cloudops-manual-delivery";
 import { cloudCustomerMayRevealAccess, cloudCustomerResourceVerified } from "@/server/cloudops/provision-view";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
@@ -73,7 +73,7 @@ export default async function AssetDetailPage({
   });
   const emailVerified = Boolean(owner?.emailVerifiedAt) || staff;
 
-  const liveSku = isCloudOpsOrderSku(delivery.orderItem.variant.sku);
+  const liveSku = isCloudOpsLiveSku(delivery.orderItem.variant.sku);
   const vps = isCloudOpsCustomerSku(delivery.orderItem.variant.sku);
   const mayReveal = cloudCustomerMayRevealAccess({
     pilot: liveSku,

@@ -79,8 +79,8 @@ Giữ luồng SePay → Payment → Fulfillment → CloudOps worker. Không đ�
 |---|---|---|
 | 0 | Khảo sát sandbox | Đã xong |
 | 1 | Nền tảng nhà cung cấp | Đã xong. Kiểm thử OVHcloud cũ cho kết quả như trước |
-| 2 | Cấp phát, gia hạn, webhook | Chạy trọn luồng sandbox, không tạo trùng máy |
-| 3 | Sản phẩm và portal | Mua và quản lý được trên máy tính và điện thoại |
+| 2 | Cấp phát, gia hạn, webhook | Đã xong. Chạy trọn luồng sandbox, không tạo trùng máy |
+| 3 | Sản phẩm và portal | Đã xong. Mua và quản lý được trên máy tính và điện thoại |
 | 4 | Thử một máy thật | Giao máy, thao tác và console chạy đúng |
 | 5 | Mở bán | Không có đơn kẹt hoặc lệch tiền |
 
@@ -92,4 +92,23 @@ Giữ luồng SePay → Payment → Fulfillment → CloudOps worker. Không đ�
 - Công tắc `CLOUDOPS_CLOUDNEST_AUTO_PROVISION`, `_LIVE_PROVISION`, `_LIVE_RENEWAL`, `_LIVE_LIFECYCLE`, `_REINSTALL`.
 - Luồng OVHcloud bỏ qua bản ghi thuộc nhà cung cấp khác.
 - `npm run test:cloudops-phase10`.
+
+## Giai đoạn 2 và 3 đã triển khai
+
+- `web/src/server/cloudops/cloudnest/`: kiểm tra trước thanh toán, cấp phát, bàn giao tự động, gia hạn, nhắc hạn, thao tác máy, webhook và đồng bộ định kỳ trong `keyon-worker`.
+- Ngưỡng giá vốn: giá dự kiến cộng `CLOUDOPS_CLOUDNEST_COST_TOLERANCE_PERCENT` (mặc định 5), không vượt điểm hòa vốn.
+- Cảnh báo số dư thấp: `CLOUDOPS_CLOUDNEST_LOW_BALANCE_VND` (mặc định 1.000.000).
+- Webhook `https://keyon.vn/api/webhooks/cloudnest`.
+- Sản phẩm `cloud-vps-viet-nam` và `cloud-vps-windows-viet-nam`, tạo ở trạng thái tắt từ `/admin/cloudops/cloudnest`.
+- Console chạy trong `/api/vps/console-frame` với CSP riêng và khung cách ly.
+- `cloudops-vn-public.ts` giữ phần danh mục dùng ở trình duyệt; giá vốn chỉ nằm trong `cloudops-vn.ts`.
+- `npm run test:cloudops-phase10b`. Đặt `CLOUDNEST_SANDBOX_KEY` để chạy với sandbox thật.
+- Tắt bán một SKU cũng tắt biến thể, nên khách đang dùng SKU đó không gia hạn trực tuyến được.
+
+### Chuẩn bị giai đoạn 4
+
+1. Lưu khóa API thật và khóa ký webhook tại `/admin/cloudops/cloudnest`, rồi kích hoạt kết nối.
+2. Đăng ký URL webhook trên CloudNest.
+3. Tạo danh mục và bật riêng SKU dùng để thử.
+4. Bật các công tắc CloudNest cần thử trên máy chủ.
 

@@ -1,7 +1,16 @@
 import { Prisma } from "@prisma/client";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { CLOUDOPS_OVH_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID, CLOUDOPS_OVH_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { cloudNestGateOpen, cloudNestProvider } from "@/server/cloudops/cloudnest/common";
+import {
+  assertCloudNestRenewalOrder,
+  reconcileCloudNestRenewal,
+  renewPaidCloudNestService,
+  runCloudNestRenewals,
+  sendCloudNestReminders,
+} from "@/server/cloudops/cloudnest/renewal";
 import { AppError } from "@/lib/errors";
 import { cloudOpsRenewDuration } from "@/lib/cloudops-renewal";
 import { cloudOpsSkuSamePlan } from "@/lib/cloudops-pilot";
@@ -275,11 +284,16 @@ export async function createCloudRenewalOrder(input: {
   if (!service) throw new AppError("Không tìm thấy máy", 404, "SERVICE_NOT_FOUND");
   if (service.family !== "VPS") throw new AppError("Gia hạn VPS không áp dụng cho dòng sản phẩm này.", 409, "FAMILY_NOT_VPS");
   if (service.status === "CANCELLED") throw new AppError("Máy đã hủy, không gia hạn được.", 409, "SERVICE_CANCELLED");
-  if (!cloudOpsSkuSamePlan(service.sku, input.sku)) {
-    throw new AppError("Chọn thời hạn của đúng gói VPS đang dùng.", 400, "RENEW_PLAN");
-  }
-  if (!isCloudOpsPilotOs(service.osImage)) {
-    throw new AppError("Máy thiếu hệ điều hành để gia hạn.", 409, "OS_REQUIRED");
+  const cloudNest = service.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID;
+  if (cloudNest) {
+    await assertCloudNestRenewalOrder(service, input.sku);
+  } else {
+    if (!isOvhCloudAccount(service.providerAccountId) || !cloudOpsSkuSamePlan(service.sku, input.sku)) {
+      throw new AppError("Chọn thời hạn của đúng gói VPS đang dùng.", 400, "RENEW_PLAN");
+    }
+    if (!isCloudOpsPilotOs(service.osImage)) {
+      throw new AppError("Máy thiếu hệ điều hành để gia hạn.", 409, "OS_REQUIRED");
+    }
   }
 
   const reused = await prisma.$transaction(async (tx) => {
@@ -326,6 +340,7 @@ export async function createCloudRenewalOrder(input: {
         userId: input.actor.id,
         quantity: 1,
         osImage: service.osImage,
+        cloudRenewal: cloudNest,
       });
       break;
     } catch (error) {
@@ -385,6 +400,10 @@ export async function reconcileCloudRenewal(renewalId: string) {
     where: { id: renewalId },
     include: { cloudService: { include: { resources: { take: 1 } } } },
   });
+  if (renewal?.cloudService.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID) {
+    await reconcileCloudNestRenewal(renewal.id, finishRenewal);
+    return;
+  }
   if (!renewal || !isOvhCloudAccount(renewal.cloudService.providerAccountId)) return;
   const serviceName = renewal.cloudService.resources[0]?.providerResourceId ?? "";
   const credentials = await resolveOvhCredentials();
@@ -423,6 +442,10 @@ export async function renewPaidCloudService(renewalId: string) {
       cloudService: { include: { resources: { take: 1 } } },
     },
   });
+  if (renewal?.cloudService.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID) {
+    await renewPaidCloudNestService(renewal.id, finishRenewal, true);
+    return;
+  }
   if (!renewal || !isOvhCloudAccount(renewal.cloudService.providerAccountId)) return;
   if (!cloudRenewalPaymentValid(renewal.orderItem.order)) return;
   if (renewal.status === "SUCCEEDED") return;
@@ -581,7 +604,11 @@ export async function retryFailedCloudRenewal(renewalId: string) {
   if (renewal.status !== "FAILED" && renewal.status !== "PAID") {
     throw new AppError("Chỉ gửi lại lần gia hạn đã lỗi hoặc đã thanh toán.", 409, "RENEWAL_NOT_RETRYABLE");
   }
-  const blocked = cloudOpsRenewalBlockReason();
+  let blocked = cloudOpsRenewalBlockReason();
+  if (isCloudOpsVnSku(renewal.sku)) {
+    const provider = await cloudNestProvider();
+    blocked = provider && cloudNestGateOpen(provider, "renewal") ? null : "Gia hạn live CloudNest đang tắt";
+  }
   if (blocked) {
     throw new AppError(blocked, 409, "RENEWAL_LIVE_OFF");
   }
@@ -590,6 +617,10 @@ export async function retryFailedCloudRenewal(renewalId: string) {
 }
 
 export async function runPaidCloudRenewals() {
+  const cloudNestStarted = await runCloudNestRenewals(finishRenewal).catch((err) => {
+    log.warn({ err }, "cloudnest renewal sweep failed");
+    return 0;
+  });
   const rows = await prisma.cloudRenewal.findMany({
     where: {
       status: { in: ["PENDING_PAYMENT", "PAID", "RENEWING", "FAILED", "UNKNOWN"] },
@@ -602,7 +633,7 @@ export async function runPaidCloudRenewals() {
     orderBy: { createdAt: "asc" },
     take: 10,
   });
-  let started = 0;
+  let started = cloudNestStarted;
   for (const row of rows) {
     if (!cloudRenewalPaymentValid(row.orderItem.order)) continue;
     if (row.status === "PENDING_PAYMENT") {
@@ -728,10 +759,14 @@ export async function sendCloudRenewalReminders() {
   const now = Date.now();
   const graceMs = cloudOpsGraceMs();
   const graceHours = cloudOpsGraceHours();
-  let sent = 0;
+  let sent = await sendCloudNestReminders(recordRenewalNotice).catch((err) => {
+    log.warn({ err }, "cloudnest reminder sweep failed");
+    return 0;
+  });
 
   const upcoming = await prisma.cloudService.findMany({
     where: {
+      providerAccountId: { not: CLOUDOPS_CLOUDNEST_ACCOUNT_ID },
       family: "VPS",
       status: "ACTIVE",
       expiresAt: { gt: new Date(now), lte: new Date(now + 7 * DAY_MS) },
@@ -760,6 +795,7 @@ export async function sendCloudRenewalReminders() {
   if (graceMs > 0) {
     const inGrace = await prisma.cloudService.findMany({
       where: {
+        providerAccountId: { not: CLOUDOPS_CLOUDNEST_ACCOUNT_ID },
         family: "VPS",
         status: "ACTIVE",
         expiresAt: { lt: new Date(now), gte: new Date(now - graceMs) },
@@ -818,7 +854,7 @@ export async function sendCloudRenewalReminders() {
   }
 
   const expired = await prisma.cloudService.findMany({
-    where: { family: "VPS", status: "EXPIRED" },
+    where: { providerAccountId: { not: CLOUDOPS_CLOUDNEST_ACCOUNT_ID }, family: "VPS", status: "EXPIRED" },
     take: 50,
   });
   for (const service of expired) {

@@ -5,7 +5,7 @@ import {
   type CustomerActor,
 } from "@/server/org/customer-order-access";
 import { PORTAL_PENDING_TAKE, PORTAL_SERVICE_TAKE } from "@/lib/portal-copy";
-import { cloudOpsCustomerSkuPrefixes, cloudOpsOrderSkuIn } from "@/lib/cloudops-order";
+import { cloudOpsCustomerSkuPrefixes, cloudOpsLiveSkuIn } from "@/lib/cloudops-order";
 
 export async function countCustomerCloudServices(
   actor: CustomerActor,
@@ -170,7 +170,7 @@ export async function listCustomerPendingCloudOrders(actor: CustomerActor) {
   const orderWhere = await customerOrderWhere(actor);
   return prisma.orderItem.findMany({
     where: {
-      variant: { sku: cloudOpsOrderSkuIn() },
+      variant: { sku: cloudOpsLiveSkuIn() },
       cloudRenewal: { is: null },
       deliveries: { none: {} },
       order: {
@@ -193,7 +193,7 @@ export async function listCustomerPendingCloudOrders(actor: CustomerActor) {
       cloudService: {
         select: {
           id: true,
-          resources: { select: { status: true, providerState: true, ipv4: true }, take: 1 },
+          resources: { select: { status: true, providerState: true, ipv4: true, providerAccountId: true }, take: 1 },
         },
       },
       variant: { select: { sku: true, name: true, product: { select: { name: true } } } },
@@ -214,7 +214,7 @@ export async function customerHasCloudPortalAccess(actor: CustomerActor) {
         { payments: { some: { status: "SUCCEEDED" } } },
         {
           OR: [
-            { items: { some: { variant: { sku: cloudOpsOrderSkuIn() } } } },
+            { items: { some: { variant: { sku: cloudOpsLiveSkuIn() } } } },
             ...cloudOpsCustomerSkuPrefixes().map((prefix) => ({
               items: { some: { variant: { sku: { startsWith: prefix } } } },
             })),

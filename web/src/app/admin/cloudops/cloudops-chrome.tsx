@@ -26,6 +26,9 @@ export function CloudOpsSectionNav({ section }: { section: CloudOpsAdminSection 
           {label}
         </Link>
       ))}
+      <Link href="/admin/cloudops/cloudnest" className={`rounded-xl border border-border px-3 py-2 ${CARD_META_CLASS}`}>
+        CloudNest
+      </Link>
     </nav>
   );
 }

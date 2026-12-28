@@ -47,7 +47,28 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const consoleFrameCsp = [
+      "default-src 'none'",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'self'",
+      "object-src 'none'",
+      "img-src data: blob:",
+      "style-src 'unsafe-inline'",
+      "script-src 'unsafe-inline' https://sportal.cloudnest.vn",
+      "connect-src wss://sportal.cloudnest.vn",
+      "sandbox allow-scripts",
+    ].join("; ");
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/api/vps/console-frame",
+        headers: [
+          { key: "Content-Security-Policy", value: consoleFrameCsp },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
   },
   async redirects() {
     return [

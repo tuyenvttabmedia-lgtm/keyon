@@ -22,7 +22,8 @@ import {
   presentCustomerDelivery,
 } from "@/lib/cloudops-manual-delivery";
 import { cloudOpsRenewSkusFor } from "@/lib/cloudops-pilot";
-import { cloudOpsSkuExpiryDate, isCloudOpsCustomerSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { cloudOpsVnRenewSkus, isCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { cloudOpsSkuExpiryDate, isCloudOpsCustomerSku, isCloudOpsLiveSku } from "@/lib/cloudops-order";
 import { customerHasCloudPortalAccess, listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
   cloudCustomerMayRevealAccess,
@@ -130,7 +131,7 @@ export default async function AssetsPage() {
       }
     }
     const cloud = cloudByItem.get(d.orderItemId);
-    const liveSku = isCloudOpsOrderSku(d.orderItem.variant.sku);
+    const liveSku = isCloudOpsLiveSku(d.orderItem.variant.sku);
     const vps = isCloudOpsCustomerSku(d.orderItem.variant.sku) || Boolean(rawPayload && isCloudOpsManualPayload(rawPayload));
     const payloadPlain =
       rawPayload &&
@@ -313,7 +314,7 @@ export default async function AssetsPage() {
                   ? `Thời hạn gia hạn thêm sau hạn dùng: ${graceHours} giờ.`
                   : null,
               canRenew: cloudRenewalEligible({ status: service.status, renewalStatus: latest?.status }),
-              renewSkus: cloudOpsRenewSkusFor(service.sku),
+              renewSkus: isCloudOpsVnSku(service.sku) ? cloudOpsVnRenewSkus(service.sku) : cloudOpsRenewSkusFor(service.sku),
               pendingOrderId:
                 latest?.status === "PENDING_PAYMENT" && latest.orderItem.order.status === "PENDING_PAYMENT"
                   ? latest.orderItem.order.id

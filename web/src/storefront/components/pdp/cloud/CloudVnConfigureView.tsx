@@ -1,0 +1,310 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { formatVnd } from "@/storefront/components/shop/shop-utils";
+import type { CloudVnConfigureData, CloudVnConfigurePlan } from "@/storefront/lib/cloud-vn-configure-load";
+import {
+  BADGE_CLASS,
+  BODY_MUTED_CLASS,
+  BREADCRUMB_CLASS,
+  CARD_META_CLASS,
+  CARD_PRICE_CLASS,
+  CARD_TITLE_CLASS,
+  CTA_COMPACT_CLASS,
+  CTA_LABEL_CLASS,
+  FIELD_VALUE_CLASS,
+  FORM_ERROR_CLASS,
+  FORM_LABEL_CLASS,
+  INPUT_TEXT_CLASS,
+  PAGE_LEAD_CLASS,
+  PAGE_TITLE_CLASS,
+  SECTION_LEAD_CLASS,
+  SUBSECTION_TITLE_CLASS,
+  SUMMARY_TOTAL_CLASS,
+} from "@/storefront/typography";
+import { ELEVATION_CTA_HOVER, ELEVATION_NONE, ELEVATION_STICKY_UP, OPACITY_DISABLED, TRANSITION_UI, Z_STICKY } from "@/storefront/effects";
+
+const PANEL = `rounded-2xl border border-border bg-white p-4 sm:p-5 ${ELEVATION_NONE}`;
+const STEPS = ["Cấu hình", "Hệ điều hành", "Xác nhận"] as const;
+
+function choice(pressed: boolean) {
+  return `rounded-xl border px-3 py-3 text-left ${TRANSITION_UI} ${OPACITY_DISABLED} ${
+    pressed ? "border-accent bg-accent-soft" : "border-border bg-white hover:border-accent/50"
+  }`;
+}
+
+function osList(plan: CloudVnConfigurePlan) {
+  return plan.os.flatMap((group) => group.items);
+}
+
+function defaultOs(plan: CloudVnConfigurePlan, family: "linux" | "windows", current?: string) {
+  const list = osList(plan);
+  if (current && list.includes(current)) return current;
+  const preferred = family === "windows" ? "Windows Server 2022" : "Ubuntu 24.04";
+  return list.includes(preferred) ? preferred : (list[0] ?? "");
+}
+
+export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
+  const router = useRouter();
+  const top = useRef<HTMLDivElement>(null);
+  const initial = data.plans.find((plan) => plan.key === data.initialPlan) ?? data.plans[0]!;
+  const [step, setStep] = useState(0);
+  const [planKey, setPlanKey] = useState(initial.key);
+  const [months, setMonths] = useState(initial.terms.find((term) => term.variantId === data.initialVariantId)?.months ?? initial.terms[0]!.months);
+  const [os, setOs] = useState(() => defaultOs(initial, data.family));
+  const [email, setEmail] = useState(data.defaultEmail);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const plan = data.plans.find((item) => item.key === planKey) ?? initial;
+  const term = plan.terms.find((item) => item.months === months) ?? plan.terms[0]!;
+  const monthly = plan.terms.find((item) => item.months === 1);
+  const buyable = term.canBuy && Boolean(os);
+
+  function go(next: number) {
+    setError("");
+    setStep(next);
+    top.current?.scrollIntoView({ block: "start" });
+  }
+
+  function selectPlan(next: CloudVnConfigurePlan) {
+    setPlanKey(next.key);
+    setOs((current) => defaultOs(next, data.family, current));
+    if (!next.terms.some((item) => item.months === months)) setMonths(next.terms[0]!.months);
+  }
+
+  async function checkout() {
+    if (!buyable) return;
+    if (!data.loggedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Vui lòng nhập email hợp lệ để nhận máy.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ variantId: term.variantId, email: email.trim(), quantity: 1, osImage: os, datacenter: "auto" }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.orderId) throw new Error(body.error ?? "Không tạo được đơn.");
+      router.push(`/checkout/${body.orderId}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không tạo được đơn.");
+      setLoading(false);
+    }
+  }
+
+  const action = step < 2 ? "Tiếp tục" : loading ? "Đang tạo đơn…" : "Thanh toán";
+  const onAction = () => (step < 2 ? go(step + 1) : void checkout());
+  const summary: Array<[string, string]> = [
+    ["Gói", plan.key],
+    ["Cấu hình", `${plan.cpu} · ${plan.ram} RAM · ${plan.storage}`],
+    ["Khu vực", "Việt Nam"],
+    ["Hệ điều hành", os || "Chưa chọn"],
+    ["Thời hạn", `${term.months} tháng`],
+  ];
+
+  return (
+    <div className="bg-surface/40 pb-28 lg:pb-12">
+      <div ref={top} className="home-container scroll-mt-24 py-6 md:py-8">
+        <nav aria-label="Breadcrumb" className={`flex flex-wrap items-center gap-2 ${BREADCRUMB_CLASS}`}>
+          <Link href="/" className="hover:text-accent">Trang chủ</Link>
+          <span aria-hidden>/</span>
+          <Link href="/categories/cloud" className="hover:text-accent">VPS & Máy chủ</Link>
+          <span aria-hidden>/</span>
+          <Link href={`/products/${data.slug}`} className="hover:text-accent">{data.name}</Link>
+          <span aria-hidden>/</span>
+          <span className="font-semibold text-navy">Đặt máy</span>
+        </nav>
+        <h1 className={`mt-4 ${PAGE_TITLE_CLASS}`}>Đặt {data.name}</h1>
+        <p className={`mt-2 max-w-3xl ${PAGE_LEAD_CLASS}`}>Chọn cấu hình và hệ điều hành. Máy được khởi tạo tự động sau khi thanh toán.</p>
+
+        <ol className="mt-5 flex flex-wrap gap-2" aria-label="Các bước đặt máy">
+          {STEPS.map((label, index) => (
+            <li key={label}>
+              <button
+                type="button"
+                aria-current={index === step ? "step" : undefined}
+                disabled={index > step}
+                onClick={() => go(index)}
+                className={`rounded-full px-3 py-1.5 ${BADGE_CLASS} ${TRANSITION_UI} ${
+                  index === step ? "bg-accent text-white" : index < step ? "bg-accent-soft text-navy" : "bg-white text-navy/60"
+                }`}
+              >
+                {index + 1}. {label}
+              </button>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,0.8fr)]">
+          <div className="min-w-0 space-y-4">
+            {step === 0 ? (
+              <>
+                <section className={PANEL}>
+                  <h2 className={SUBSECTION_TITLE_CLASS}>Chọn cấu hình</h2>
+                  <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                    {data.plans.map((item) => {
+                      const price = item.terms.find((row) => row.months === months) ?? item.terms[0]!;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          aria-pressed={item.key === plan.key}
+                          disabled={!item.terms.some((row) => row.canBuy)}
+                          onClick={() => selectPlan(item)}
+                          className={choice(item.key === plan.key)}
+                        >
+                          <span className={`block ${CARD_TITLE_CLASS}`}>{item.key}</span>
+                          <span className={`mt-1 block ${CARD_META_CLASS}`}>
+                            {item.cpu} · {item.ram} RAM · {item.storage}
+                          </span>
+                          <span className={`mt-2 block ${CARD_PRICE_CLASS}`}>{formatVnd(price.priceVnd)}</span>
+                          <span className={`block ${CARD_META_CLASS}`}>{price.months} tháng</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {plan.fit ? <p className={`mt-3 ${BODY_MUTED_CLASS}`}>Phù hợp với: {plan.fit}.</p> : null}
+                </section>
+                <section className={PANEL}>
+                  <h2 className={SUBSECTION_TITLE_CLASS}>Thời hạn</h2>
+                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                    {plan.terms.map((item) => {
+                      const saving = monthly && item.months > 1 ? monthly.priceVnd * item.months - item.priceVnd : 0;
+                      return (
+                        <button
+                          key={item.variantId}
+                          type="button"
+                          aria-pressed={item.variantId === term.variantId}
+                          disabled={!item.canBuy}
+                          onClick={() => setMonths(item.months)}
+                          className={choice(item.variantId === term.variantId)}
+                        >
+                          <span className={`block ${CARD_TITLE_CLASS}`}>{item.months} tháng</span>
+                          <span className={`mt-1 block ${CARD_PRICE_CLASS}`}>{formatVnd(item.priceVnd)}</span>
+                          {saving >= 10_000 ? <span className={`mt-1 block ${CARD_META_CLASS}`}>Tiết kiệm {formatVnd(saving)}</span> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </>
+            ) : null}
+
+            {step === 1 ? (
+              <section className={PANEL}>
+                <h2 className={SUBSECTION_TITLE_CLASS}>Hệ điều hành</h2>
+                <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Chỉ hiển thị các phiên bản phù hợp với gói {plan.key}.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {plan.os.map((group) => {
+                    const active = group.items.includes(os);
+                    return (
+                      <div key={group.group} className={`rounded-xl border p-3 ${TRANSITION_UI} ${active ? "border-accent bg-accent-soft" : "border-border bg-white"}`}>
+                        <button type="button" aria-pressed={active} className={`block w-full text-left ${CARD_TITLE_CLASS}`} onClick={() => !active && setOs(group.items[0]!)}>
+                          {group.group}
+                        </button>
+                        <select
+                          aria-label={`Phiên bản ${group.group}`}
+                          className={`mt-2 block h-10 w-full rounded-lg border border-border bg-white px-2 ${INPUT_TEXT_CLASS}`}
+                          value={active ? os : ""}
+                          onChange={(event) => event.target.value && setOs(event.target.value)}
+                        >
+                          {active ? null : <option value="">Chọn phiên bản</option>}
+                          {group.items.map((item) => (
+                            <option key={item} value={item}>
+                              {item}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
+
+            {step === 2 ? (
+              <section className={PANEL}>
+                <h2 className={SUBSECTION_TITLE_CLASS}>Xác nhận đơn</h2>
+                <label className={`mt-3 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-vn-email">
+                  Email nhận thông tin truy cập
+                </label>
+                <input
+                  id="cloud-vn-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  readOnly={data.loggedIn}
+                  onChange={(event) => setEmail(event.target.value)}
+                  className={`mt-1 h-11 w-full rounded-xl border border-border px-3 ${INPUT_TEXT_CLASS}`}
+                />
+                <ul className={`mt-4 list-disc space-y-1 pl-5 ${BODY_MUTED_CLASS}`}>
+                  <li>Máy được khởi tạo tự động sau khi thanh toán được xác nhận.</li>
+                  <li>Máy không tự gia hạn. KEYON nhắc trước khi hết hạn.</li>
+                  <li>Khi hết hạn, máy bị tạm ngưng và được giữ 7 ngày trước khi bị xóa.</li>
+                </ul>
+              </section>
+            ) : null}
+
+            {error ? <p className={FORM_ERROR_CLASS} role="alert">{error}</p> : null}
+            <div className="flex flex-wrap gap-2">
+              {step > 0 ? (
+                <button type="button" onClick={() => go(step - 1)} className={`inline-flex h-11 items-center rounded-xl border border-border bg-white px-4 text-navy ${CTA_COMPACT_CLASS} ${TRANSITION_UI}`}>
+                  Quay lại
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          <aside className={`${PANEL} lg:sticky lg:top-24`} aria-label="Tóm tắt đơn">
+            <p className={FORM_LABEL_CLASS}>Tóm tắt</p>
+            <h2 className={`mt-1 ${SUBSECTION_TITLE_CLASS}`}>{data.name}</h2>
+            <dl className="mt-4">
+              {summary.map(([label, value]) => (
+                <div key={label} className="flex items-start justify-between gap-3 border-b border-border/70 py-1.5">
+                  <dt className={FORM_LABEL_CLASS}>{label}</dt>
+                  <dd className={`text-right ${FIELD_VALUE_CLASS}`}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-4 flex items-baseline justify-between gap-3">
+              <span className={FORM_LABEL_CLASS}>Tổng thanh toán</span>
+              <span className={SUMMARY_TOTAL_CLASS}>{formatVnd(term.priceVnd)}</span>
+            </div>
+            <p className={`mt-1 ${CARD_META_CLASS}`}>Giá đã bao gồm VAT. Mỗi đơn một máy.</p>
+            <button
+              type="button"
+              disabled={!buyable || loading}
+              onClick={onAction}
+              className={`mt-4 hidden h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-white lg:inline-flex ${CTA_LABEL_CLASS} ${TRANSITION_UI} ${ELEVATION_CTA_HOVER} ${OPACITY_DISABLED}`}
+            >
+              {action}
+            </button>
+            {!buyable ? <p className={`mt-2 ${FORM_ERROR_CLASS}`}>Gói này hiện chưa mở bán.</p> : null}
+          </aside>
+        </div>
+      </div>
+
+      <div className={`fixed inset-x-0 bottom-0 flex items-center justify-between gap-3 border-t border-border bg-white px-4 py-3 lg:hidden ${Z_STICKY} ${ELEVATION_STICKY_UP}`}>
+        <div className="min-w-0">
+          <p className={`truncate ${CARD_META_CLASS}`}>{plan.key} · {term.months} tháng</p>
+          <p className={CARD_PRICE_CLASS}>{formatVnd(term.priceVnd)}</p>
+        </div>
+        <button
+          type="button"
+          disabled={!buyable || loading}
+          onClick={onAction}
+          className={`inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-accent px-5 text-white ${CTA_LABEL_CLASS} ${TRANSITION_UI} ${OPACITY_DISABLED}`}
+        >
+          {action}
+        </button>
+      </div>
+    </div>
+  );
+}

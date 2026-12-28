@@ -14,7 +14,8 @@ import {
   latestCommercialRef,
 } from "@/server/admin/commercial-ref";
 import { isManualOpsDistributor } from "@/lib/distributor-po";
-import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { isCloudOpsLiveSku } from "@/lib/cloudops-order";
+import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
 import type { DeliverableType } from "@prisma/client";
 
 function startOfToday() {
@@ -147,7 +148,7 @@ export async function loadInboxWorkspace(): Promise<{
     { status: string; note: string | null; serviceName: string | null; ipv4: string | null }
   >();
   const pilotItemIds = rawJobs
-    .filter((job) => isCloudOpsOrderSku(job.orderItem.variant.sku))
+    .filter((job) => isCloudOpsLiveSku(job.orderItem.variant.sku))
     .map((job) => job.orderItemId);
   const renewalItemIds = new Set<string>();
   if (pilotItemIds.length > 0) {
@@ -217,7 +218,7 @@ export async function loadInboxWorkspace(): Promise<{
       variantName: variant.name,
       variantSku: variant.sku,
       orderTitle: job.orderItem.title,
-      isCloudOpsPilot: isCloudOpsOrderSku(variant.sku),
+      isCloudOpsPilot: isCloudOpsLiveSku(variant.sku),
       isCloudOpsRenewal: renewalItemIds.has(job.orderItemId),
       orderItemId: job.orderItemId,
       provisionStatus: provisionByItem.get(job.orderItemId)?.status ?? null,
@@ -246,7 +247,9 @@ export async function loadInboxWorkspace(): Promise<{
       hasUsageGuide: Boolean(variant.product.usageGuideHtml?.trim()),
       instruction: renewalItemIds.has(job.orderItemId)
         ? "Đơn gia hạn. Máy được gia hạn sau khi thanh toán. Không cấp phát máy mới và không ghi lại mật khẩu."
-        : isCloudOpsOrderSku(variant.sku)
+        : isCloudOpsVnSku(variant.sku)
+          ? "VPS Việt Nam. Hệ thống tự bàn giao khi máy sẵn sàng. Không đưa mật khẩu vào ghi chú."
+          : isCloudOpsLiveSku(variant.sku)
           ? "Bấm cấp phát để đặt đúng một máy. Khi máy có IP, ghi tài khoản và mật khẩu để giao khách. Không đưa mật khẩu vào ghi chú."
           : job.notes,
       notesList: orderNotes.map((n) => ({

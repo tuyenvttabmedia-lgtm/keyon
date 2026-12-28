@@ -13,10 +13,10 @@ const ITEMS = [
   ["#request", "Yêu cầu hỗ trợ"],
 ] as const;
 
-export function VpsDetailNav() {
+export function VpsDetailNav({ items = ITEMS }: { items?: ReadonlyArray<readonly [string, string]> }) {
   return (
     <nav className={`${CARD_PORTAL} flex flex-wrap gap-4`}>
-      {ITEMS.map(([href, label]) => (
+      {items.map(([href, label]) => (
         <a key={href} href={href} className={LINK_ACCENT_CLASS}>
           {label}
         </a>

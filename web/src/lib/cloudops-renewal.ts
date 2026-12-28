@@ -1,4 +1,5 @@
 import { isCloudOpsPilotSku, type CloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { parseCloudOpsVnPublicSku } from "@/lib/cloudops-vn-public";
 
 function renewDuration(sku: CloudOpsPilotSku) {
   if (sku.endsWith("-6M")) return { months: 6, duration: "P6M" };
@@ -26,6 +27,8 @@ export const CLOUDOPS_RENEW_DURATIONS = Object.fromEntries(
 ) as Record<CloudOpsPilotSku, { months: number; duration: string }>;
 
 export function cloudOpsRenewDuration(sku: string | null | undefined) {
+  const vn = parseCloudOpsVnPublicSku(sku);
+  if (vn) return { months: vn.term, duration: vn.term === 12 ? "P1Y" : `P${vn.term}M` };
   if (!isCloudOpsPilotSku(sku)) return null;
   return CLOUDOPS_RENEW_DURATIONS[sku as CloudOpsPilotSku];
 }

@@ -2,12 +2,17 @@ export function cloudCustomerResourceVerified(resource?: {
   status?: string | null;
   providerState?: string | null;
   ipv4?: string | null;
+  providerAccountId?: string | null;
 } | null) {
   const ipv4 = resource?.ipv4?.trim() ?? "";
+  const state = resource?.providerState ?? "";
+  const stateOk =
+    state === "running" ||
+    (resource?.providerAccountId === "cloudops-cloudnest" && ["stopped", "installing", "resetting"].includes(state));
   return Boolean(
     resource &&
       resource.status === "SYNCED" &&
-      resource.providerState === "running" &&
+      stateOk &&
       /^(?:\d{1,3}\.){3}\d{1,3}$/.test(ipv4),
   );
 }

@@ -47,6 +47,7 @@ export async function createCheckoutOrder(input: {
   osImage?: string;
   datacenter?: string;
   domain?: string;
+  cloudRenewal?: boolean;
 }) {
   const qty = input.quantity ?? 1;
   const variant = await prisma.productVariant.findUnique({
@@ -62,6 +63,7 @@ export async function createCheckoutOrder(input: {
     osImage: input.osImage,
     datacenter: input.datacenter,
     domain: input.domain,
+    renewal: input.cloudRenewal === true,
   });
   const cloudOrder = Boolean(cloudOffer) || isCloudOpsOrderSku(variant.sku);
   if (cloudOrder && !cloudOffer) {

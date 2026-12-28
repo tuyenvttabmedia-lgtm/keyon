@@ -85,6 +85,7 @@ function orderBody(input: ProviderOrderInput) {
     term_months: input.termMonths,
     quantity: 1,
     region: input.region || "auto",
+    ...(input.hostname && /^[a-z0-9-]{3,40}$/.test(input.hostname) ? { hostname: input.hostname } : {}),
   };
 }
 
@@ -107,6 +108,29 @@ export function createCloudNestAdapter(credentials: CloudNestCredentials): Cloud
     async balance() {
       const { body } = await get("/api/v1/balance");
       return vnd(body.available_vnd);
+    },
+
+    async plans() {
+      const { body } = await get("/api/v1/plans");
+      const numbers = (value: unknown) =>
+        Object.fromEntries(
+          Object.entries(rec(value)).flatMap(([key, raw]) => {
+            const n = int(raw);
+            return n == null ? [] : [[key, n] as const];
+          }),
+        );
+      return (Array.isArray(body.plans) ? body.plans : []).map((item) => {
+        const row = rec(item);
+        const table = rec(row.term_table);
+        return {
+          code: str(row.code),
+          soldOut: row.sold_out === true,
+          monthly: vnd(row.price_month_vnd),
+          termDiscounts: numbers(row.term_discounts),
+          termPrices: numbers(table.prices),
+          termsOff: Object.entries(rec(table.off)).flatMap(([key, off]) => (off === true ? [key] : [])),
+        };
+      });
     },
 
     async quote(input) {

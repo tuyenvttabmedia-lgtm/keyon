@@ -203,7 +203,7 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
   const validation = useMemo(() => {
     if (!selected) return { ok: false as const, error: "" };
     if (selected.isCloudOpsPilot) {
-      const os = cloudOpsOsFromOrderTitle(selected.orderTitle);
+      const os = cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku);
       if (!os) return { ok: false as const, error: "Đơn chưa có hệ điều hành" };
       if (
         !vps.paymentReceived ||
@@ -290,7 +290,7 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
       return;
     }
     const os = selected.isCloudOpsPilot
-      ? cloudOpsOsFromOrderTitle(selected.orderTitle)
+      ? cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku)
       : null;
     const plainPayload = selected.isCloudOpsPilot
       ? JSON.stringify({
@@ -842,7 +842,7 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
                       <div>
                         <h3 className={BODY_CLASS}>Ghi nhận máy VPS</h3>
                         <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>
-                          Hệ điều hành đơn: {cloudOpsOsFromOrderTitle(selected.orderTitle) ?? "—"} · Datacenter {cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle)}. Cấp phát live chỉ chạy khi đã được bật. Nếu lần cấp phát lỗi hoặc chưa xác định, đối soát trước khi thử lại.
+                          Hệ điều hành đơn: {cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku) ?? "—"} · Datacenter {cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle)}. Cấp phát live chỉ chạy khi đã được bật. Nếu lần cấp phát lỗi hoặc chưa xác định, đối soát trước khi thử lại.
                         </p>
                         {selected.provisionStatus ? (
                           <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>

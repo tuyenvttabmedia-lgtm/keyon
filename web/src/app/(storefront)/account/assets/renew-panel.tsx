@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { cloudOpsRenewTermLabel, type CloudOpsPilotSku } from "@/lib/cloudops-pilot";
+import { cloudOpsRenewTermLabel } from "@/lib/cloudops-pilot";
 import {
   BODY_CLASS,
   CARD_META_CLASS,
@@ -25,7 +25,7 @@ export type CloudRenewPanelService = {
   graceLabel: string | null;
   canRenew: boolean;
   pendingOrderId: string | null;
-  renewSkus: CloudOpsPilotSku[];
+  renewSkus: string[];
   history: { id: string; label: string }[];
 };
 

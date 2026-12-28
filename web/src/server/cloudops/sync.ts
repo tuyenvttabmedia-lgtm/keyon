@@ -259,6 +259,14 @@ export function cloudOpsProviderStateLabel(state: string | null | undefined) {
       return "Đang nâng cấp";
     case "backuping":
       return "Đang sao lưu";
+    case "resetting":
+      return "Đang đổi mật khẩu";
+    case "suspended":
+      return "Tạm ngưng";
+    case "terminated":
+      return "Đã xóa";
+    case "error":
+      return "Cần kiểm tra";
     default:
       return null;
   }

@@ -1,6 +1,7 @@
 export function portalCustomerActionError(error: string | null | undefined) {
   const value = (error ?? "").trim();
   if (!value) return "Chưa thực hiện được thao tác trên máy";
+  if (/cloudnest/i.test(value)) return "KEYON đang xử lý thao tác này. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.";
   if (value === "Unauthorized") return "Phiên đăng nhập đã hết. Đăng nhập lại để tiếp tục.";
   if (value === "Too many requests") return "Bạn thao tác quá nhanh. Thử lại sau ít phút.";
   if (value === "Thao tác vòng đời máy đang tắt") {

@@ -10,6 +10,7 @@ import {
   isCloudOpsPilotOs,
   isCloudOpsPilotSku,
 } from "@/lib/cloudops-pilot";
+import { CLOUDOPS_VN_SKUS, isCloudOpsVnSku } from "@/lib/cloudops-vn-public";
 
 export const CLOUDOPS_WINDOWS_OS = [
   "Windows Server 2025 Standard (Desktop)",
@@ -105,6 +106,15 @@ export function isCloudOpsHostingSku(sku: string | null | undefined): boolean {
 
 export function isCloudOpsOrderSku(sku: string | null | undefined): boolean {
   return Boolean(sku && (CLOUDOPS_ORDER_SKUS as readonly string[]).includes(sku));
+}
+
+/** Cloud SKUs fulfilled through CloudOps on any provider. */
+export function isCloudOpsLiveSku(sku: string | null | undefined): boolean {
+  return isCloudOpsOrderSku(sku) || isCloudOpsVnSku(sku);
+}
+
+export function cloudOpsLiveSkuIn() {
+  return { in: [...CLOUDOPS_ORDER_SKUS, ...CLOUDOPS_VN_SKUS] };
 }
 
 /** Sold cloud SKUs, including earlier VPS, Dedicated, and Hosting plans already delivered to customers. */

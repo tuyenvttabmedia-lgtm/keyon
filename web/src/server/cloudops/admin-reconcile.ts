@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
-import { CLOUDOPS_OVH_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID, CLOUDOPS_OVH_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { cloudNestProvider } from "@/server/cloudops/cloudnest/common";
+import { syncCloudNestService } from "@/server/cloudops/cloudnest/sync";
 import { AppError } from "@/lib/errors";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { ovhGet, ovhRecoveryCall, OvhHttpError } from "@/server/cloudops/ovh-client";
@@ -147,7 +149,13 @@ export async function reconcileAdminCloudOperation(operationId: string) {
       where: { id: operation.cloudServiceId },
       select: { providerAccountId: true },
     });
-    if (owner && !isOvhCloudAccount(owner.providerAccountId)) {
+    if (owner?.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID && operation.type !== "PROVISION" && operation.type !== "RENEW") {
+      const provider = await cloudNestProvider();
+      if (!provider || !operation.cloudResourceId) throw new AppError("Tài khoản CloudNest chưa sẵn sàng", 409, "PROVIDER_NOT_READY");
+      await syncCloudNestService(operation.cloudResourceId, provider);
+      return prisma.cloudOperation.findUniqueOrThrow({ where: { id: operation.id } });
+    }
+    if (owner && owner.providerAccountId !== CLOUDOPS_CLOUDNEST_ACCOUNT_ID && !isOvhCloudAccount(owner.providerAccountId)) {
       throw new AppError("Đối soát cho nhà cung cấp này chưa mở", 409, "PROVIDER_NOT_READY");
     }
   }

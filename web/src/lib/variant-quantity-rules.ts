@@ -5,7 +5,7 @@
  * price band; each band has its own min/max. Checkout re-validates server-side.
  */
 
-import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { isCloudOpsLiveSku } from "@/lib/cloudops-order";
 
 export type QuantityRule = { min: number; max: number };
 
@@ -44,11 +44,11 @@ const RULES: Record<string, QuantityRule> = {
 };
 
 export function hasQuantityRule(sku: string | null | undefined): boolean {
-  return Boolean(sku && (RULES[sku] || isCloudOpsOrderSku(sku)));
+  return Boolean(sku && (RULES[sku] || isCloudOpsLiveSku(sku)));
 }
 
 export function quantityRuleForSku(sku: string | null | undefined): QuantityRule {
-  if (isCloudOpsOrderSku(sku)) return { min: 1, max: 1 };
+  if (isCloudOpsLiveSku(sku)) return { min: 1, max: 1 };
   return (sku && RULES[sku]) || DEFAULT_QUANTITY_RULE;
 }
 

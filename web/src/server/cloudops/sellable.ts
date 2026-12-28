@@ -20,6 +20,8 @@ import {
   normalizeCloudOpsVpsDatacenter,
 } from "@/lib/cloudops-regions";
 import { mappingOsImages } from "@/server/cloudops/pricing";
+import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { assertCloudNestCheckout, cloudNestSkuSellable, readCloudNestOffer } from "@/server/cloudops/cloudnest/checkout";
 import {
   assertDedicatedDatacenterAvailable,
   assertVpsDatacenterAvailable,
@@ -41,6 +43,7 @@ function expectedFamily(sku: string) {
 }
 
 export async function cloudOpsSkuSellable(sku: string | null | undefined) {
+  if (sku && isCloudOpsVnSku(sku)) return cloudNestSkuSellable(sku);
   if (!isCloudOpsOrderSku(sku) || !sku) return false;
   const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku } });
   const family = expectedFamily(sku);
@@ -67,9 +70,11 @@ export async function assertCloudOpsCheckout(input: {
   osImage?: string;
   datacenter?: string;
   domain?: string;
+  renewal?: boolean;
 }): Promise<CloudOpsCheckoutOffer | null> {
   const cloudPrefix = /^(KYN-CS-|KYN-VPSW-|KYN-DS-|KYN-HOST-)/.test(input.sku);
   if (!cloudPrefix) return null;
+  if (isCloudOpsVnSku(input.sku)) return assertCloudNestCheckout(input);
   if (!isCloudOpsOrderSku(input.sku)) {
     throw new AppError("Sản phẩm cloud này chưa mở bán.", 400, "CLOUD_NOT_FOR_SALE");
   }
@@ -163,6 +168,7 @@ export async function assertCloudOpsCheckout(input: {
 
 export async function readCloudOpsOffer(sku: string | null | undefined) {
   if (!(await cloudOpsSkuSellable(sku)) || !sku) return null;
+  if (isCloudOpsVnSku(sku)) return readCloudNestOffer(sku);
   const family = cloudOpsOrderFamily(sku);
   const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku } });
   if (!family || !mapping) return null;
