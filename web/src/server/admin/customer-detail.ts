@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
+import { customerOwnedOrderWhere } from "@/lib/admin-customer-orders";
 import { receiveFromDeliverable } from "@/storefront/lib/customer-labels";
 import type { DeliverableType } from "@prisma/client";
 
@@ -104,6 +105,8 @@ export async function loadCustomerWorkspace(
   });
   if (!user || user.role !== "CUSTOMER") return null;
 
+  const ownedOrders = customerOwnedOrderWhere(user);
+
   const [
     lastSession,
     tickets,
@@ -133,7 +136,7 @@ export async function loadCustomerWorkspace(
       },
     }),
     prisma.order.findMany({
-      where: { userId: id },
+      where: ownedOrders,
       orderBy: { createdAt: "desc" },
       take: 50,
       include: {
@@ -153,35 +156,41 @@ export async function loadCustomerWorkspace(
         },
       },
     }),
-    prisma.order.count({ where: { userId: id } }),
-    prisma.order.count({ where: { userId: id, status: "COMPLETED" } }),
+    prisma.order.count({ where: ownedOrders }),
+    prisma.order.count({ where: { AND: [ownedOrders, { status: "COMPLETED" }] } }),
     prisma.order.count({
       where: {
-        userId: id,
-        OR: [
-          { status: { in: ["PENDING_PAYMENT", "PAID", "FULFILLING"] } },
+        AND: [
+          ownedOrders,
           {
-            fulfillmentJobs: {
-              some: {
-                status: {
-                  in: [
-                    "WAITING_HUMAN",
-                    "WAITING_STOCK",
-                    "FAILED",
-                    "QUEUED",
-                    "PROCESSING",
-                  ],
+            OR: [
+              { status: { in: ["PENDING_PAYMENT", "PAID", "FULFILLING"] } },
+              {
+                fulfillmentJobs: {
+                  some: {
+                    status: {
+                      in: [
+                        "WAITING_HUMAN",
+                        "WAITING_STOCK",
+                        "FAILED",
+                        "QUEUED",
+                        "PROCESSING",
+                      ],
+                    },
+                  },
                 },
               },
-            },
+            ],
           },
         ],
       },
     }),
     prisma.order.aggregate({
       where: {
-        userId: id,
-        status: { in: ["COMPLETED", "PAID", "FULFILLING"] },
+        AND: [
+          ownedOrders,
+          { status: { in: ["COMPLETED", "PAID", "FULFILLING"] } },
+        ],
       },
       _sum: { totalVnd: true },
       _avg: { totalVnd: true },

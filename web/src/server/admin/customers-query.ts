@@ -7,6 +7,7 @@ import {
   type AdminCustomerListRow,
   type CustomersListQuery,
 } from "@/lib/admin-customers";
+import { normalizeCustomerEmail } from "@/lib/admin-customer-orders";
 
 const NEW_CUSTOMER_DAYS = 7;
 
@@ -34,7 +35,10 @@ function parseYmd(s: string | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function buildWhere(input: CustomersListQuery): Prisma.UserWhereInput {
+function buildWhere(
+  input: CustomersListQuery,
+  awaitingUser?: Prisma.UserWhereInput,
+): Prisma.UserWhereInput {
   const parts: Prisma.UserWhereInput[] = [{ role: "CUSTOMER" }];
   const q = (input.q ?? "").trim();
   if (q) {
@@ -74,46 +78,10 @@ function buildWhere(input: CustomersListQuery): Prisma.UserWhereInput {
     });
   }
 
-  if (input.awaiting === "yes") {
-    parts.push({
-      orders: {
-        some: {
-          OR: [
-            { status: { in: [...AWAITING_ORDER_STATUSES] } },
-            {
-              fulfillmentJobs: {
-                some: {
-                  status: {
-                    in: ["WAITING_HUMAN", "WAITING_STOCK", "FAILED", "QUEUED", "PROCESSING"],
-                  },
-                },
-              },
-            },
-          ],
-        },
-      },
-    });
-  } else if (input.awaiting === "no") {
-    parts.push({
-      NOT: {
-        orders: {
-          some: {
-            OR: [
-              { status: { in: [...AWAITING_ORDER_STATUSES] } },
-              {
-                fulfillmentJobs: {
-                  some: {
-                    status: {
-                      in: ["WAITING_HUMAN", "WAITING_STOCK", "FAILED"],
-                    },
-                  },
-                },
-              },
-            ],
-          },
-        },
-      },
-    });
+  if (input.awaiting === "yes" && awaitingUser) {
+    parts.push(awaitingUser);
+  } else if (input.awaiting === "no" && awaitingUser) {
+    parts.push({ NOT: awaitingUser });
   }
 
   if (input.ticket === "yes") {
@@ -136,7 +104,44 @@ export async function queryAdminCustomers(input: CustomersListQuery): Promise<{
   rows: AdminCustomerListRow[];
   totalMatched: number;
 }> {
-  const where = buildWhere(input);
+  const awaitingOrders = await prisma.order.findMany({
+    where: {
+      OR: [
+        { status: { in: [...AWAITING_ORDER_STATUSES] } },
+        {
+          fulfillmentJobs: {
+            some: {
+              status: {
+                in: ["WAITING_HUMAN", "WAITING_STOCK", "FAILED", "QUEUED", "PROCESSING"],
+              },
+            },
+          },
+        },
+      ],
+    },
+    select: { userId: true, email: true },
+  });
+  const awaitingIds = [...new Set(awaitingOrders.map((o) => o.userId).filter(Boolean))] as string[];
+  const awaitingEmails = [
+    ...new Set(
+      awaitingOrders
+        .filter((o) => !o.userId)
+        .map((o) => normalizeCustomerEmail(o.email)),
+    ),
+  ];
+  const awaitingUser: Prisma.UserWhereInput = {
+    OR: [
+      ...(awaitingIds.length ? [{ id: { in: awaitingIds } }] : []),
+      ...awaitingEmails.map((email) => ({
+        email: { equals: email, mode: "insensitive" as const },
+      })),
+    ],
+  };
+  if (awaitingUser.OR && awaitingUser.OR.length === 0) {
+    awaitingUser.OR = [{ id: "__none__" }];
+  }
+
+  const where = buildWhere(input, awaitingUser);
   const users = await prisma.user.findMany({
     where,
     orderBy: { createdAt: "desc" },
@@ -149,12 +154,6 @@ export async function queryAdminCustomers(input: CustomersListQuery): Promise<{
       createdAt: true,
       emailVerifiedAt: true,
       totpEnabledAt: true,
-      _count: { select: { orders: true } },
-      orders: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: { id: true, code: true, createdAt: true, status: true },
-      },
       tickets: {
         where: { status: { in: ["OPEN", "IN_PROGRESS"] } },
         select: { id: true },
@@ -170,54 +169,64 @@ export async function queryAdminCustomers(input: CustomersListQuery): Promise<{
   });
 
   const ids = users.map((u) => u.id);
-  const spendRows =
+  const ownedOrders =
     ids.length === 0
       ? []
-      : await prisma.order.groupBy({
-          by: ["userId"],
+      : await prisma.order.findMany({
           where: {
-            userId: { in: ids },
-            status: { in: ["COMPLETED", "PAID", "FULFILLING"] },
+            OR: [
+              { userId: { in: ids } },
+              { userId: null },
+            ],
           },
-          _sum: { totalVnd: true },
-        });
-  const spendMap = new Map(
-    spendRows
-      .filter((r) => r.userId)
-      .map((r) => [r.userId!, r._sum.totalVnd ?? 0]),
-  );
-
-  const awaitingFlags = new Map<string, boolean>();
-  if (ids.length > 0) {
-    const awaitingOrders = await prisma.order.findMany({
-      where: {
-        userId: { in: ids },
-        OR: [
-          { status: { in: [...AWAITING_ORDER_STATUSES] } },
-          {
+          orderBy: { createdAt: "desc" },
+          select: {
+            userId: true,
+            email: true,
+            code: true,
+            status: true,
+            totalVnd: true,
+            createdAt: true,
             fulfillmentJobs: {
-              some: {
+              where: {
                 status: {
                   in: ["WAITING_HUMAN", "WAITING_STOCK", "FAILED", "QUEUED", "PROCESSING"],
                 },
               },
+              select: { id: true },
+              take: 1,
             },
           },
-        ],
-      },
-      select: { userId: true },
-      distinct: ["userId"],
-    });
-    for (const o of awaitingOrders) {
-      if (o.userId) awaitingFlags.set(o.userId, true);
-    }
+        });
+
+  const ordersByUser = new Map<string, typeof ownedOrders>();
+  const userIdByEmail = new Map(
+    users.map((u) => [normalizeCustomerEmail(u.email), u.id]),
+  );
+  for (const order of ownedOrders) {
+    const ownerId =
+      order.userId ?? userIdByEmail.get(normalizeCustomerEmail(order.email));
+    if (!ownerId) continue;
+    const list = ordersByUser.get(ownerId) ?? [];
+    list.push(order);
+    ordersByUser.set(ownerId, list);
   }
 
   const minSpend = parseVndBound(input.minSpend);
   const maxSpend = parseVndBound(input.maxSpend);
 
   let rows: AdminCustomerListRow[] = users.map((u) => {
-    const last = u.orders[0];
+    const orders = ordersByUser.get(u.id) ?? [];
+    const last = orders[0];
+    const paid = orders.filter((o) =>
+      ["COMPLETED", "PAID", "FULFILLING"].includes(o.status),
+    );
+    const totalSpendVnd = paid.reduce((sum, o) => sum + o.totalVnd, 0);
+    const hasAwaiting = orders.some(
+      (o) =>
+        (AWAITING_ORDER_STATUSES as readonly string[]).includes(o.status) ||
+        o.fulfillmentJobs.length > 0,
+    );
     return {
       id: u.id,
       name: u.name,
@@ -226,11 +235,11 @@ export async function queryAdminCustomers(input: CustomersListQuery): Promise<{
       createdAt: u.createdAt.toISOString(),
       emailVerified: Boolean(u.emailVerifiedAt),
       totpEnabled: Boolean(u.totpEnabledAt),
-      orderCount: u._count.orders,
-      totalSpendVnd: spendMap.get(u.id) ?? 0,
+      orderCount: orders.length,
+      totalSpendVnd,
       lastOrderAt: last?.createdAt.toISOString() ?? null,
       lastOrderCode: last?.code ?? null,
-      hasAwaiting: awaitingFlags.get(u.id) ?? false,
+      hasAwaiting,
       openTicketCount: u.tickets.length,
       lastSeenAt: u.authSessions[0]?.lastSeenAt.toISOString() ?? null,
     };
