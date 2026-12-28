@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import {
   deriveInboxPriority,
   INBOX_OVERDUE_MS,
+  type InboxCompletedRow,
   type InboxJobRow,
   type InboxKpi,
   waitingLabelFromMs,
@@ -31,13 +32,14 @@ function isPax8Job(strategy: string, supplierName: string | null) {
 export async function loadInboxWorkspace(): Promise<{
   jobs: InboxJobRow[];
   kpi: InboxKpi;
+  completed: InboxCompletedRow[];
 }> {
   const now = Date.now();
   const todayStart = startOfToday();
 
   // Keep include shallow — notes fetched separately (avoids nested-relation
   // validation issues on stale Prisma singletons during Next.dev HMR).
-  const [rawJobs, completedToday] = await Promise.all([
+  const [rawJobs, completedToday, completedJobs] = await Promise.all([
     prisma.fulfillmentJob.findMany({
       where: {
         status: {
@@ -69,7 +71,39 @@ export async function loadInboxWorkspace(): Promise<{
         finishedAt: { gte: todayStart },
       },
     }),
+    prisma.fulfillmentJob.findMany({
+      where: {
+        status: "SUCCEEDED",
+        finishedAt: { gte: todayStart },
+      },
+      orderBy: { finishedAt: "desc" },
+      take: 30,
+      include: {
+        order: { select: { id: true, code: true, email: true } },
+        orderItem: {
+          select: {
+            title: true,
+            variant: { select: { product: { select: { name: true } } } },
+            deliveries: {
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: { customerNote: true },
+            },
+          },
+        },
+      },
+    }),
   ]);
+
+  const completed: InboxCompletedRow[] = completedJobs.map((job) => ({
+    jobId: job.id,
+    orderId: job.order.id,
+    orderCode: job.order.code,
+    orderEmail: job.order.email,
+    productName: job.orderItem.variant.product.name || job.orderItem.title,
+    finishedAt: (job.finishedAt ?? job.updatedAt).toISOString(),
+    hasCustomerNote: Boolean(job.orderItem.deliveries[0]?.customerNote?.trim()),
+  }));
 
   const orderIds = [...new Set(rawJobs.map((j) => j.orderId))];
   const notesByOrder = new Map<
@@ -240,5 +274,5 @@ export async function loadInboxWorkspace(): Promise<{
     completedToday,
   };
 
-  return { jobs, kpi };
+  return { jobs, kpi, completed };
 }

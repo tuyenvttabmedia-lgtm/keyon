@@ -9,6 +9,7 @@ import {
   priorityLabel,
   validateDeliverablePayload,
   type InboxAgeBucket,
+  type InboxCompletedRow,
   type InboxJobRow,
   type InboxKpi,
   type InboxPriority,
@@ -43,6 +44,7 @@ import { jobStatusVi } from "@/lib/admin-glossary";
 type Props = {
   jobs: InboxJobRow[];
   kpi: InboxKpi;
+  completed: InboxCompletedRow[];
   staffLabel: string;
 };
 
@@ -62,7 +64,7 @@ function priorityClass(p: InboxPriority) {
   return "bg-amber-50 text-amber-800 ring-1 ring-amber-200";
 }
 
-export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
+export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -541,7 +543,9 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
         <div className="overflow-hidden rounded-2xl border border-border bg-card lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto">
           {filtered.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-muted">
-              Không có job phù hợp.
+              {jobs.length === 0
+                ? "Không còn đơn chờ giao."
+                : "Không có job phù hợp."}
             </p>
           ) : (
             <ul className="divide-y divide-border">
@@ -613,7 +617,9 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
         <div className="min-w-0 space-y-3">
           {!selected ? (
             <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center text-sm text-muted">
-              Chọn một job bên trái để giao hàng.
+              {jobs.length === 0
+                ? "Hàng chờ trống. Các đơn đã giao hôm nay nằm bên dưới."
+                : "Chọn một job bên trái để giao hàng."}
             </div>
           ) : (
             <>
@@ -1040,6 +1046,37 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
           )}
         </div>
       </div>
+
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <h2 className="text-sm font-semibold text-navy">Đã giao hôm nay</h2>
+        {completed.length === 0 ? (
+          <p className="mt-3 text-sm text-muted">Chưa có đơn nào được giao trong hôm nay.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-border">
+            {completed.map((row) => (
+              <li key={row.jobId} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
+                <div className="min-w-0">
+                  <p className="font-semibold text-navy">{row.orderCode}</p>
+                  <p className="truncate text-sm text-navy/90">{row.productName}</p>
+                  <p className="truncate text-xs text-muted">{row.orderEmail}</p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {row.hasCustomerNote ? "Đã gửi kèm lưu ý cho khách" : "Không có lưu ý riêng"}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="text-xs text-muted">{fmtTime(row.finishedAt)}</p>
+                  <Link
+                    href={`/admin/orders/${row.orderId}`}
+                    className="text-sm font-medium text-accent hover:underline"
+                  >
+                    Mở đơn
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

@@ -67,6 +67,16 @@ export type InboxKpi = {
   completedToday: number;
 };
 
+export type InboxCompletedRow = {
+  jobId: string;
+  orderId: string;
+  orderCode: string;
+  orderEmail: string;
+  productName: string;
+  finishedAt: string;
+  hasCustomerNote: boolean;
+};
+
 export function deriveInboxPriority(input: {
   status: string;
   waitingMs: number;

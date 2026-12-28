@@ -11,7 +11,7 @@ export default async function AdminInboxPage() {
   const session = await readSession();
   if (!session || !isStaff(session.role)) redirect("/login");
 
-  const { jobs, kpi } = await loadInboxWorkspace();
+  const { jobs, kpi, completed } = await loadInboxWorkspace();
 
   return (
     <div className="space-y-4">
@@ -29,6 +29,7 @@ export default async function AdminInboxPage() {
         <InboxWorkspace
           jobs={jobs}
           kpi={kpi}
+          completed={completed}
           staffLabel={`${session.email} · ${session.role}`}
         />
       </Suspense>
