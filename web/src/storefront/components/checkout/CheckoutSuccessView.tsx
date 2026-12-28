@@ -137,8 +137,8 @@ export function CheckoutSuccessView({
     ? {
         badge: paid ? cloud.statusLabel : "Chờ thanh toán",
         detail: paid
-          ? "Thanh toán thành công chưa có nghĩa là máy đã sẵn sàng. KEYON cập nhật trạng thái cấp phát trên đơn hàng."
-          : "Hoàn tất thanh toán để KEYON bắt đầu cấp phát máy.",
+          ? "KEYON cập nhật trạng thái xử lý dịch vụ trên đơn hàng."
+          : "Hoàn tất thanh toán để KEYON bắt đầu xử lý dịch vụ.",
         tone: cloud.ready ? ("ready" as const) : paid ? ("wait" as const) : ("hold" as const),
       }
     : successStatus(fulfillment.phase, paid);
@@ -227,7 +227,7 @@ export function CheckoutSuccessView({
 
             {/* License */}
             <section id="license-cua-ban" className={CARD}>
-              <h2 className={SUBSECTION_TITLE_CLASS}>{cloud ? "Máy VPS" : "License của bạn"}</h2>
+              <h2 className={SUBSECTION_TITLE_CLASS}>{cloud ? "Dịch vụ cloud" : "License của bạn"}</h2>
               {item && licenseTitle ? (
                 <div className="mt-4 flex gap-3">
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-surface">
@@ -253,9 +253,9 @@ export function CheckoutSuccessView({
                       <p className={`mt-0.5 ${CARD_META_CLASS}`}>{licenseTitle.sub}</p>
                     ) : null}
                     <p className={`mt-1 ${CARD_META_CLASS}`}>
-                      {[fulfillment.modelLabel, fulfillment.qtyLabel]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      {cloud
+                        ? item.productName
+                        : [fulfillment.modelLabel, fulfillment.qtyLabel].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                 </div>
@@ -453,13 +453,13 @@ export function CheckoutSuccessView({
                 <p className={`mt-1 ${CARD_META_CLASS}`}>
                   {cloud
                     ? paid
-                      ? "Theo dõi máy, hạn dùng và thao tác trên trang quản lý VPS."
-                      : "Trang quản lý VPS mở sau khi đơn được thanh toán thành công."
+                      ? "Theo dõi dịch vụ, hạn dùng và thao tác trên Cloud Portal."
+                      : "Cloud Portal mở sau khi đơn được thanh toán thành công."
                     : "Xem lại, gửi lại và quản lý giấy phép đã nhận."}
                 </p>
                 {cloud && paid ? (
                   <a href="/portal/vps" className={`mt-4 ${BTN_PRIMARY} w-full`}>
-                    Mở trang quản lý VPS
+                    Mở Cloud Portal
                   </a>
                 ) : cloud ? (
                   <Link href="/account/orders" className={`mt-4 ${BTN_PRIMARY} w-full`}>
@@ -516,8 +516,8 @@ export function CheckoutSuccessView({
           {(cloud
             ? [
                 { id: "t1", label: "Thanh toán rõ ràng", sub: "VietQR / chuyển khoản" },
-                { id: "t2", label: "Cấp phát sau thanh toán", sub: "Máy sẵn sàng được tách khỏi thanh toán" },
-                { id: "t3", label: "Thông tin truy cập", sub: "Chỉ hiện khi máy đã sẵn sàng" },
+                { id: "t2", label: "Xử lý sau thanh toán", sub: "Theo dõi trạng thái trên đơn hàng" },
+                { id: "t3", label: "Thông tin truy cập", sub: "Chỉ hiện khi dịch vụ đã sẵn sàng" },
                 { id: "t4", label: "Hỗ trợ tiếng Việt", sub: "Trong giờ làm việc" },
               ]
             : SUCCESS_TRUST

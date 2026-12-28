@@ -20,7 +20,7 @@ export async function cloudNestSkuSellable(sku: string) {
   const mapping = await readMappedVnPlan(sku);
   if (!mapping?.enabled) return false;
   const provider = await cloudNestProvider();
-  return Boolean(provider && cloudNestGateOpen(provider, "provision"));
+  return Boolean(provider && cloudNestGateOpen(provider, "provision") && cloudNestGateOpen(provider, "auto_provision"));
 }
 
 export async function readCloudNestOffer(sku: string) {
@@ -48,7 +48,7 @@ export async function assertCloudNestCheckout(input: {
   const mapping = await readMappedVnPlan(input.sku);
   const provider = await cloudNestProvider();
   if (!parsed || !mapping || !provider) throw new AppError("Gói cloud này hiện chưa mở bán.", 400, "CLOUD_SKU_DISABLED");
-  const open = input.renewal ? cloudNestGateOpen(provider, "renewal") : mapping.enabled && cloudNestGateOpen(provider, "provision");
+  const open = input.renewal ? cloudNestGateOpen(provider, "renewal") : mapping.enabled && cloudNestGateOpen(provider, "provision") && cloudNestGateOpen(provider, "auto_provision");
   if (!open) throw new AppError("Gói cloud này hiện chưa mở bán.", 400, "CLOUD_SKU_DISABLED");
 
   const osImage = input.osImage?.trim() ?? "";

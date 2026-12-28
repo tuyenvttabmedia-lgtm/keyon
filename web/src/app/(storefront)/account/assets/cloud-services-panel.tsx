@@ -27,13 +27,13 @@ export function CloudServicesPanel({ services }: { services: CloudServiceCard[] 
   return (
     <section className="space-y-3">
       <div className={CARD_PORTAL}>
-        <h2 className={BODY_CLASS}>Quản lý VPS</h2>
+        <h2 className={BODY_CLASS}>Quản lý dịch vụ cloud</h2>
         <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>
-          VPS, Dedicated Server và Web Hosting của tài khoản được theo dõi trên trang quản lý. Ở đó bạn xem máy, hạn dùng, console, ảnh chụp và sao lưu.
+          VPS, Dedicated Server và Web Hosting của tài khoản được theo dõi trên trang quản lý. Ở đó bạn xem dịch vụ, hạn dùng và các thao tác quản lý.
         </p>
         <p className="mt-3">
           <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-            Mở trang quản lý VPS
+            Mở Cloud Portal
           </a>
         </p>
       </div>

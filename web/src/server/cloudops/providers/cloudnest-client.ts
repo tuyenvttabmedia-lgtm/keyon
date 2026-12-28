@@ -30,7 +30,7 @@ export class CloudNestHttpError extends Error {
 
   /** The provider may have executed the request. */
   get outcomeUnknown() {
-    return this.status === 0 || this.status === 500 || this.status === 502 || this.status === 504 ||
+    return this.status === 0 || this.status === 408 || (this.status >= 500 && (this.status !== 503 || this.code === "http_error")) ||
       this.code === "order_already_charged" || this.code === "idempotency_key_in_progress";
   }
 }

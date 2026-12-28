@@ -10,7 +10,7 @@ import {
   PORTAL_TICKET_TAKE,
   portalTicketStatusLabel,
 } from "@/lib/portal-copy";
-import { cloudOpsLiveSkuIn } from "@/lib/cloudops-order";
+import { cloudOpsHostingDomainFromTitle, cloudOpsLiveSkuIn, isCloudOpsHostingSku } from "@/lib/cloudops-order";
 
 export type PortalPurchaseRow = {
   id: string;
@@ -178,7 +178,7 @@ export async function loadPortalCloudOrders(actor: CustomerActor) {
   const orderWhere = await customerOrderWhere(actor);
   const orders = await prisma.order.findMany({
     where: {
-      ...orderWhere,
+      AND: [orderWhere],
       status: { notIn: ["CANCELLED", "DRAFT"] },
       OR: [
         { items: { some: { cloudService: { isNot: null } } } },
@@ -238,7 +238,7 @@ async function countPurchases(
   return prisma.orderItem.count({
     where: {
       order: {
-        ...orderWhere,
+        AND: [orderWhere],
         status: { notIn: ["CANCELLED", "DRAFT"] },
         ...(paid === true
           ? { OR: [{ paidAt: { not: null } }, { status: { in: ["PAID", "COMPLETED", "FULFILLING"] } }] }
@@ -349,6 +349,27 @@ export async function sumPortalPaidBilling(actor: CustomerActor) {
 
 export async function loadPortalHostingPurchases(actor: CustomerActor) {
   return loadPurchases(actor, matchesHosting, HOSTING_PRODUCT_WHERE);
+}
+
+/** Domain and service details for hosting purchases already scoped to the customer. */
+export async function loadPortalHostingDetails(rows: Array<{ id: string; sku: string }>) {
+  const ids = rows.filter((row) => isCloudOpsHostingSku(row.sku)).map((row) => row.id);
+  if (ids.length === 0) return new Map<string, { domain: string | null; service: { id: string; status: string; expiresAt: Date } | null }>();
+  const items = await prisma.orderItem.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, title: true, cloudService: { select: { id: true, status: true, expiresAt: true, osImage: true } } },
+  });
+  return new Map(
+    items.map((item) => [
+      item.id,
+      {
+        domain: item.cloudService?.osImage || cloudOpsHostingDomainFromTitle(item.title),
+        service: item.cloudService
+          ? { id: item.cloudService.id, status: item.cloudService.status, expiresAt: item.cloudService.expiresAt }
+          : null,
+      },
+    ]),
+  );
 }
 
 export async function loadPortalDomainPurchases(actor: CustomerActor) {

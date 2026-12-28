@@ -9,9 +9,10 @@ import {
   serializeCloudOpsManualRecord,
   type CloudOpsManualRecord,
 } from "@/lib/cloudops-manual-delivery";
-import { CLOUDOPS_VN_REGION_LABEL } from "@/lib/cloudops-vn";
-import { cloudNestHostname, vnDate } from "@/server/cloudops/cloudnest/common";
-import type { ProviderAccess } from "@/server/cloudops/providers/types";
+import { CLOUDOPS_VN_DELETE_AFTER_DAYS, CLOUDOPS_VN_REGION_LABEL } from "@/lib/cloudops-vn";
+import { DAY_MS, cloudNestHostname, syncCloudNestResource, vnDate, vnDateLabel } from "@/server/cloudops/cloudnest/common";
+import { notifyCloudCustomer } from "@/server/cloudops/customer-notice";
+import type { ProviderAccess, ProviderMachine } from "@/server/cloudops/providers/types";
 import { refreshOrderCompletion } from "@/server/fulfillment/engine";
 import { emailDeliveryReady } from "@/server/mail/templates";
 import { enqueueEmail } from "@/server/queue";
@@ -105,4 +106,23 @@ export async function updateCloudNestDelivery(orderItemId: string, patch: Partia
     data: { payloadEnc: encryptPayload(serializeCloudOpsManualRecord(next)), displayHint: cloudOpsManualDisplayHint(next) },
   });
   return true;
+}
+
+/** Stores the machine state and applies the side effects of a state change. */
+export async function applyCloudNestMachineState(resourceId: string, machine: ProviderMachine) {
+  const before = await prisma.cloudResource.findUniqueOrThrow({ where: { id: resourceId }, include: { cloudService: true } });
+  const service = before.cloudService;
+  if (machine.ipv4 && machine.ipv4 !== before.ipv4) await updateCloudNestDelivery(service.orderItemId, { ipv4: machine.ipv4 });
+  const row = await syncCloudNestResource(resourceId, machine);
+  if (machine.state === "suspended" && before.providerState !== "suspended") {
+    const deleteOn = machine.deleteAfter ?? new Date(service.expiresAt.getTime() + CLOUDOPS_VN_DELETE_AFTER_DAYS * DAY_MS);
+    await notifyCloudCustomer({
+      userId: service.userId,
+      email: service.customerEmail,
+      title: `Máy VPS đã tạm ngưng — ${before.hostname || before.ipv4}`,
+      body: `Máy VPS của bạn đang tạm ngưng. Máy và dữ liệu sẽ bị xóa vào khoảng ngày ${vnDateLabel(deleteOn)} nếu chưa được khôi phục.`,
+      href: `/account/assets#suspended-${service.id}-${service.expiresAt.getTime()}`,
+    });
+  }
+  return row;
 }

@@ -78,7 +78,7 @@ export async function readCloudOpsConnection(): Promise<{
 export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
   const credentials = await resolveOvhCredentials();
   const resources = await prisma.cloudResource.findMany({
-    where: { providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID, kind: "VPS" },
+    where: { providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID, kind: { in: ["VPS", "DEDICATED_SERVER", "HOSTING"] } },
     include: { cloudService: true },
   });
 
@@ -132,6 +132,60 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
 
   for (const resource of resources) {
     const name = resource.providerResourceId;
+    if (resource.kind !== "VPS") {
+      try {
+        const hosting = resource.kind === "HOSTING";
+        const base = hosting ? "/hosting/web" : "/dedicated/server";
+        const detail = asRecord(await ovhGet(credentials, `${base}/${name}`));
+        const infos = asRecord(await ovhGet(credentials, `${base}/${name}/serviceInfos`));
+        const raw = asString(detail?.state);
+        const ips = (hosting ? [asString(detail?.hostingIp), asString(detail?.clusterIp)] : [asString(detail?.ip)])
+          .filter((ip) => /^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip));
+        const ipv4 = ips.includes(resource.ipv4) ? resource.ipv4 : ips[0] || resource.ipv4;
+        const providerState =
+          raw === "ok" || raw === "active"
+            ? "running"
+            : raw === "maintenance"
+              ? "maintenance"
+              : raw
+                ? hosting ? "suspended" : "error"
+                : null;
+        const expiresAt = expiryFromDate(asString(infos?.expiration).slice(0, 10));
+        const providerMismatch =
+          Boolean(expiresAt) &&
+          Math.abs(expiresAt!.getTime() - resource.cloudService.expiresAt.getTime()) > 2 * 24 * 60 * 60 * 1000;
+        await prisma.cloudResource.update({
+          where: { id: resource.id },
+          data: {
+            ipv4,
+            hostname: asString(detail?.name) || asString(detail?.serviceName) || resource.hostname,
+            providerState,
+            providerExpiresAt: expiresAt,
+            status: "SYNCED",
+            lastSyncedAt: now,
+            syncNote: providerState !== "running"
+              ? note(`Trạng thái OVHcloud: ${raw || "chưa rõ"}`)
+              : providerMismatch
+                ? note("Hạn OVHcloud lệch hạn KEYON")
+                : null,
+          },
+        });
+        synced += 1;
+      } catch (error) {
+        const status = error instanceof OvhHttpError ? error.status : 0;
+        await prisma.cloudResource.update({
+          where: { id: resource.id },
+          data: {
+            status: status === 404 ? "MISSING" : "UNKNOWN",
+            lastSyncedAt: now,
+            syncNote: note(status === 404 ? "Không thấy dịch vụ trên tài khoản OVHcloud" : "Chưa đọc được trạng thái dịch vụ"),
+          },
+        });
+        if (status === 404) missing += 1;
+        else unknown += 1;
+      }
+      continue;
+    }
     if (!providerSet.has(name)) {
       await prisma.cloudResource.update({
         where: { id: resource.id },
@@ -237,6 +291,18 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
     missing,
     unknown,
   };
+}
+
+/** Queued sweeps run often; the full read-only sync follows CLOUDOPS_SYNC_MS. */
+export async function syncCloudOpsResourcesIfDue() {
+  const everyMs = Number(process.env.CLOUDOPS_SYNC_MS ?? 300_000);
+  if (!Number.isFinite(everyMs) || everyMs <= 0) return null;
+  const account = await prisma.cloudProviderAccount.findUnique({
+    where: { id: CLOUDOPS_PROVIDER_ACCOUNT_ID },
+    select: { lastSyncAt: true },
+  });
+  if (account?.lastSyncAt && Date.now() - account.lastSyncAt.getTime() < everyMs) return null;
+  return syncCloudOpsResources();
 }
 
 export function cloudOpsProviderStateLabel(state: string | null | undefined) {

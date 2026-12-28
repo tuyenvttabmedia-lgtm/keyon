@@ -11,9 +11,8 @@ import {
   cloudNestOutcomeUnknown,
   cloudNestProvider,
   cloudNestResourceState,
-  syncCloudNestResource,
 } from "@/server/cloudops/cloudnest/common";
-import { readCloudNestDelivery, updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
+import { applyCloudNestMachineState, readCloudNestDelivery, updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
 import { notifyCloudCustomer } from "@/server/cloudops/customer-notice";
 import { finishCloudOperation } from "@/server/cloudops/operations";
 import { beginLockedCloudOperation, cloudOpsIdempotencyKey, findConflictingCloudOperation } from "@/server/cloudops/resource-lock";
@@ -104,7 +103,7 @@ async function prepare(service: Service, gate: "lifecycle" | "reinstall") {
   } catch {
     return fail(502, "Chưa đọc được trạng thái máy");
   }
-  await syncCloudNestResource(ctx.resource.id, machine);
+  await applyCloudNestMachineState(ctx.resource.id, machine);
   await settleOpen(service, ctx.resource, ctx.provider, machine);
   if (await findConflictingCloudOperation(service.id)) return fail(409, "Máy đang có thao tác chưa xong.");
   if (machine.resetting || (machine.state !== "running" && machine.state !== "stopped")) {
@@ -160,7 +159,7 @@ export async function runCloudNestPower(service: Service, actor: CustomerActor, 
   const error = await send(started.operation, () => provider.power(resource.providerResourceId, action));
   if (error) return error;
   const after = await provider.readMachine(resource.providerResourceId).catch(() => machine);
-  await syncCloudNestResource(resource.id, after);
+  await applyCloudNestMachineState(resource.id, after);
   await settleCloudNestOperation(started.operation, service, resource, provider, after);
   return { ok: true as const, status: 200, state: cloudNestResourceState(after), action };
 }
@@ -391,7 +390,7 @@ export async function refreshCloudNestService(serviceId: string) {
   if (!provider) return;
   try {
     const machine = await provider.readMachine(resource.providerResourceId);
-    await syncCloudNestResource(resource.id, machine);
+    await applyCloudNestMachineState(resource.id, machine);
     if (open && LIFECYCLE_TYPES.includes(open.type)) await settleCloudNestOperation(open, service, resource, provider, machine);
   } catch {
     // Keep the last known state.

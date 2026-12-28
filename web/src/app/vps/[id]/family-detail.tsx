@@ -105,14 +105,17 @@ export function CloudFamilyDetail({
   const grouped = (kind: string) => resources.filter((row) => row.kind === kind);
   const recorded = "Chưa có trên dịch vụ đã ghi nhận";
   const daysLeft = Math.ceil((expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+  const hosting = family === "HOSTING";
+  const familyName = cloudFamilyLabel(family);
+  const requestTarget = family === "DEDICATED" ? dedicated?.hostname || dedicated?.ipv4 || sku : hosting ? osImage || sku : projectRef || sku;
 
   return (
     <div className="space-y-6">
       <div>
-        <Link href={family === "DEDICATED" ? "/dedicated" : "/public-cloud"} className={LINK_ACCENT_CLASS}>
-          {family === "DEDICATED" ? "Dedicated Server" : "Public Cloud"}
+        <Link href={family === "DEDICATED" ? "/dedicated" : hosting ? "/hosting" : "/public-cloud"} className={LINK_ACCENT_CLASS}>
+          {familyName}
         </Link>
-        <h1 className={`mt-3 ${SECTION_TITLE_CLASS}`}>{cloudFamilyLabel(family)}</h1>
+        <h1 className={`mt-3 break-words ${SECTION_TITLE_CLASS}`}>{hosting && osImage ? osImage : familyName}</h1>
         <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
           Đơn{" "}
           <a href={orderPaid ? `${storefront}/account/orders/${orderId}` : `${storefront}/checkout/${orderId}`} className={LINK_ACCENT_CLASS}>
@@ -134,10 +137,19 @@ export function CloudFamilyDetail({
             <dt className={FORM_LABEL_CLASS}>Gói</dt>
             <dd className={FIELD_VALUE_CLASS}>{planLabel}</dd>
           </div>
-          <div>
-            <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
-            <dd className={FIELD_VALUE_CLASS}>{cloudOpsDatacenterLabel(datacenter) || datacenter}</dd>
-          </div>
+          {hosting ? (
+            <div>
+              <dt className={FORM_LABEL_CLASS}>Tên miền</dt>
+              <dd>
+                <CopyValue value={osImage || recorded} label="tên miền" />
+              </dd>
+            </div>
+          ) : (
+            <div>
+              <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
+              <dd className={FIELD_VALUE_CLASS}>{cloudOpsDatacenterLabel(datacenter) || datacenter}</dd>
+            </div>
+          )}
           <div>
             <dt className={FORM_LABEL_CLASS}>Ngày bắt đầu</dt>
             <dd className={FIELD_VALUE_CLASS}>{startsAt.toLocaleDateString("vi-VN")}</dd>
@@ -166,7 +178,7 @@ export function CloudFamilyDetail({
           <div>
             <dt className={FORM_LABEL_CLASS}>Đồng bộ gần nhất</dt>
             <dd className={FIELD_VALUE_CLASS}>
-              {dedicated?.lastSyncedAt ? dedicated.lastSyncedAt.toLocaleString("vi-VN") : "Chưa đồng bộ trạng thái máy"}
+              {dedicated?.lastSyncedAt ? dedicated.lastSyncedAt.toLocaleString("vi-VN") : "Chưa đồng bộ trạng thái"}
             </dd>
           </div>
           {family === "DEDICATED" ? (
@@ -232,6 +244,21 @@ export function CloudFamilyDetail({
                 <dd className={FIELD_VALUE_CLASS}>{cloudDedicatedStatusLabel(spec?.installationStatus)}</dd>
               </div>
             </>
+          ) : hosting ? (
+            <>
+              <div>
+                <dt className={FORM_LABEL_CLASS}>IPv4 trỏ tên miền</dt>
+                <dd>
+                  <CopyValue value={dedicated?.ipv4 || "Đang cấp"} label="IPv4" />
+                </dd>
+              </div>
+              <div>
+                <dt className={FORM_LABEL_CLASS}>Trạng thái Hosting</dt>
+                <dd className={FIELD_VALUE_CLASS}>
+                  {cloudOpsProviderStateLabel(dedicated?.providerState) ?? cloudResourceStatusLabel(dedicated?.status)}
+                </dd>
+              </div>
+            </>
           ) : (
             <>
               <div>
@@ -245,6 +272,15 @@ export function CloudFamilyDetail({
             </>
           )}
         </dl>
+        {hosting || family === "DEDICATED" ? (
+          <p className={`mt-4 ${CARD_META_CLASS}`}>
+            Thông tin truy cập xem trong{" "}
+            <a href={`${storefront}/account/assets`} className={LINK_ACCENT_CLASS}>
+              Tài khoản KEYON
+            </a>
+            . Để gia hạn dịch vụ này, gửi yêu cầu hỗ trợ bên dưới.
+          </p>
+        ) : null}
       </section>
       {family === "PUBLIC_CLOUD"
         ? (["INSTANCE", "VOLUME", "NETWORK", "PUBLIC_IP", "SNAPSHOT", "BACKUP"] as const).map((kind) => {
@@ -312,26 +348,35 @@ export function CloudFamilyDetail({
           Ghi việc cần KEYON xử lý trên dịch vụ này. KEYON phản hồi trong giờ làm việc.
         </p>
         <PortalServiceRequest
-          subjectPrefix={family === "DEDICATED" ? "[Dedicated]" : "[Public Cloud]"}
-          defaultSubject={family === "DEDICATED" ? `Yêu cầu Dedicated ${sku}` : `Yêu cầu Public Cloud ${sku}`}
+          subjectPrefix={family === "DEDICATED" ? "[Dedicated]" : hosting ? "[Hosting]" : "[Public Cloud]"}
+          defaultSubject={family === "DEDICATED" ? `Yêu cầu Dedicated ${sku}` : hosting ? `Yêu cầu Hosting ${sku}` : `Yêu cầu Public Cloud ${sku}`}
           submitLabel="Gửi yêu cầu hỗ trợ"
           orders={[{ id: orderId, label: `${orderCode} · ${planLabel} · Mã gói ${sku}` }]}
           fields={[
             {
               name: "machine",
-              label: family === "DEDICATED" ? "Máy hoặc IP" : "Dự án hoặc mã dịch vụ",
-              placeholder: family === "DEDICATED" ? dedicated?.hostname || dedicated?.ipv4 || sku : projectRef || sku,
-              defaultValue: family === "DEDICATED" ? dedicated?.hostname || dedicated?.ipv4 || sku : projectRef || sku,
+              label: family === "DEDICATED" ? "Máy hoặc IP" : hosting ? "Tên miền" : "Dự án hoặc mã dịch vụ",
+              placeholder: requestTarget,
+              defaultValue: requestTarget,
               required: true,
             },
-            { name: "action", label: "Việc cần làm", placeholder: family === "DEDICATED" ? "Khởi động lại, mạng hoặc hỗ trợ phần cứng" : "Instance, mạng, IP hoặc hỗ trợ dự án", required: true },
+            {
+              name: "action",
+              label: "Việc cần làm",
+              placeholder: family === "DEDICATED"
+                ? "Khởi động lại, mạng hoặc hỗ trợ phần cứng"
+                : hosting
+                  ? "Cài website, SSL, email, cơ sở dữ liệu hoặc gia hạn"
+                  : "Instance, mạng, IP hoặc hỗ trợ dự án",
+              required: true,
+            },
             { name: "note", label: "Ghi chú", multiline: true },
           ]}
         />
       </section>
       {tickets.length > 0 ? (
         <PortalRequestHistory
-          title={family === "DEDICATED" ? "Yêu cầu Dedicated của tôi" : "Yêu cầu Public Cloud của tôi"}
+          title={family === "DEDICATED" ? "Yêu cầu Dedicated của tôi" : hosting ? "Yêu cầu Hosting của tôi" : "Yêu cầu Public Cloud của tôi"}
           tickets={tickets}
           storefront={storefront}
           orders={[{ id: orderId, code: orderCode, paid: orderPaid }]}

@@ -119,7 +119,7 @@ async function main() {
   assert(cloudResourceStatusLabel("MISSING") === "Không thấy trên nhà cung cấp", "nhãn tài nguyên");
 
   const license = await prisma.productVariant.findFirst({
-    where: { active: true, sku: { not: { startsWith: "KYN-CS-" } }, salesMotion: "SELF_SERVE" },
+    where: { active: true, sku: { not: { startsWith: "KYN-" } }, salesMotion: "SELF_SERVE", fulfillmentStrategy: "MANUAL", product: { active: true } },
   });
   assert(license, "cần một SKU license để kiểm tra checkout hiện có");
   const licenseOrder = await createCheckoutOrder({

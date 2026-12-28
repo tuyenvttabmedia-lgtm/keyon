@@ -222,7 +222,7 @@ export function OrdersView({
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
               Đơn VPS, Dedicated Server và Hosting được theo dõi tiếp tại{" "}
               <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-                trang quản lý VPS
+                Cloud Portal
               </a>
               . Lịch sử đơn trên trang này dùng để xem thanh toán và bàn giao.
             </p>

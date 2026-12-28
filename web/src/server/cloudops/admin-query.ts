@@ -5,9 +5,10 @@ import { cloudFxProviderStatus, readLatestCloudFx } from "@/server/cloudops/fx";
 import { mappingOsImages } from "@/server/cloudops/pricing";
 import { isCloudProductFamily } from "@/server/cloudops/family";
 import { CLOUDOPS_CAPABILITIES } from "@/server/cloudops/capabilities";
+import { cloudOpsCustomerSkuPrefixes } from "@/lib/cloudops-order";
 
 export const CLOUDOPS_ADMIN_PAGE_SIZE = 25;
-const CLOUD_SKU_PREFIX = "KYN-CS-";
+const CLOUD_VARIANT_WHERE: Prisma.ProductVariantWhereInput = { OR: cloudOpsCustomerSkuPrefixes().map((prefix) => ({ sku: { startsWith: prefix } })) };
 const STALE_SYNC_MS = 15 * 60 * 1000;
 const EXPIRING_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -107,7 +108,7 @@ export async function loadCloudOpsOverview() {
       where: {
         status: "WAITING_HUMAN",
         orderItem: {
-          variant: { sku: { startsWith: CLOUD_SKU_PREFIX } },
+          variant: CLOUD_VARIANT_WHERE,
           cloudRenewal: { is: null },
         },
       },
@@ -203,7 +204,7 @@ export async function loadCloudOpsOrders(query: CloudOpsAdminQuery) {
     : [];
   const where: Prisma.OrderItemWhereInput = {
     AND: [
-      { variant: { sku: { startsWith: CLOUD_SKU_PREFIX } } },
+      { variant: CLOUD_VARIANT_WHERE },
       query.q
         ? {
             OR: [
@@ -455,7 +456,7 @@ export async function loadCloudOpsPricing() {
     readLatestCloudFx(),
     prisma.cloudCostSnapshot.findMany({ orderBy: { createdAt: "desc" }, take: 30 }),
     prisma.productVariant.findMany({
-      where: { sku: { startsWith: CLOUD_SKU_PREFIX } },
+      where: CLOUD_VARIANT_WHERE,
       select: { sku: true, name: true, priceVnd: true, costVnd: true, active: true },
       orderBy: { sku: "asc" },
     }),

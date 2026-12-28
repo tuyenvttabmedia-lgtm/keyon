@@ -20,12 +20,11 @@ import {
   cloudNestOutcomeUnknown,
   cloudNestProvider,
   readCloudNestPlan,
-  syncCloudNestResource,
   vnDate,
   vnDateLabel,
   vndCost,
 } from "@/server/cloudops/cloudnest/common";
-import { updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
+import { applyCloudNestMachineState, updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
 import { beginCloudOperation, finishCloudOperation } from "@/server/cloudops/operations";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { recordCloudCostSnapshot } from "@/server/cloudops/pricing";
@@ -157,7 +156,7 @@ async function complete(renewal: Loaded, until: Date, finish: FinishRenewal, pro
   const resource = renewal.cloudService.resources[0];
   if (resource) {
     const machine = await provider.readMachine(resource.providerResourceId).catch(() => null);
-    if (machine) await syncCloudNestResource(resource.id, machine);
+    if (machine) await applyCloudNestMachineState(resource.id, machine);
   }
   const fresh = await prisma.cloudRenewal.findUnique({ where: { id: renewal.id }, select: { amountCents: true } });
   await recordCloudCostSnapshot({
@@ -285,7 +284,7 @@ export async function runCloudNestRenewals(finish: FinishRenewal) {
     },
     include: { orderItem: { include: { order: { include: { payments: { select: { status: true } } } } } } },
     orderBy: { updatedAt: "asc" },
-    take: 10,
+    take: 30,
   });
   for (const row of rows) {
     if (!cloudOpsPaymentVerified(row.orderItem.order)) continue;
@@ -301,16 +300,25 @@ export async function runCloudNestRenewals(finish: FinishRenewal) {
 
 export async function sendCloudNestReminders(notice: Notice) {
   const now = Date.now();
-  const services = await prisma.cloudService.findMany({
-    where: {
-      providerAccountId: CLOUDNEST_ID,
-      status: { in: ["ACTIVE", "EXPIRED"] },
-      expiresAt: { gt: new Date(now - CLOUDOPS_VN_DELETE_AFTER_DAYS * DAY_MS), lte: new Date(now + 7 * DAY_MS) },
-      renewals: { none: { status: { in: ["PAID", "RENEWING", "UNKNOWN"] } } },
-    },
-    include: { resources: { take: 1 } },
-    take: 100,
-  });
+  const where = {
+    providerAccountId: CLOUDNEST_ID,
+    status: { in: ["ACTIVE" as const, "EXPIRED" as const] },
+    expiresAt: { gt: new Date(now - CLOUDOPS_VN_DELETE_AFTER_DAYS * DAY_MS), lte: new Date(now + 7 * DAY_MS) },
+    renewals: { none: { status: { in: ["PAID" as const, "RENEWING" as const, "UNKNOWN" as const] } } },
+  };
+  const load = (cursor?: string) =>
+    prisma.cloudService.findMany({
+      where,
+      include: { resources: { take: 1 }, notices: { select: { kind: true, expiresAt: true } } },
+      orderBy: { id: "asc" },
+      take: 200,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+  const services = await load();
+  for (let page = services; page.length === 200; ) {
+    page = await load(page[page.length - 1]!.id);
+    services.push(...page);
+  }
   let sent = 0;
   for (const service of services) {
     if (service.resources[0]?.status === "MISSING") continue;
@@ -330,6 +338,7 @@ export async function sendCloudNestReminders(notice: Notice) {
       subject = kind === "EXPIRED" ? `[KEYON] Máy VPS đã tạm ngưng` : `[KEYON] Máy VPS sắp bị xóa ngày ${deleteOn}`;
       text = `Máy VPS của bạn đã hết hạn ngày ${until} và đang tạm ngưng. Máy cùng dữ liệu sẽ bị xóa vào khoảng ngày ${deleteOn} nếu chưa gia hạn.`;
     }
+    if (service.notices.some((row) => row.kind === kind && row.expiresAt.getTime() === service.expiresAt.getTime())) continue;
     const ok = await notice({
       cloudServiceId: service.id,
       userId: service.userId,

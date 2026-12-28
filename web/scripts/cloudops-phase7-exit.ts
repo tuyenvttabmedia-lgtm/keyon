@@ -21,6 +21,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 }
 
 async function main() {
+  process.env.CLOUDOPS_LIVE_LIFECYCLE = "1";
   const databaseUrl = process.env.DATABASE_URL ?? "";
   const localDb =
     databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1");

@@ -90,6 +90,7 @@ export function CloudOpsFilterForm({
           <option value="VPS">VPS</option>
           <option value="DEDICATED">Dedicated Server</option>
           <option value="PUBLIC_CLOUD">Public Cloud</option>
+          <option value="HOSTING">Hosting</option>
         </select>
       </label>
       {typeOptions ? (

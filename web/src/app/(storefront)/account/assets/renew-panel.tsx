@@ -26,6 +26,7 @@ export type CloudRenewPanelService = {
   canRenew: boolean;
   pendingOrderId: string | null;
   renewSkus: string[];
+  renewPrices?: Record<string, number>;
   history: { id: string; label: string }[];
 };
 
@@ -100,6 +101,7 @@ export function CloudRenewPanel({ services }: { services: CloudRenewPanelService
                     {service.renewSkus.map((sku) => (
                       <option key={sku} value={sku}>
                         {cloudOpsRenewTermLabel(sku)}
+                        {typeof service.renewPrices?.[sku] === "number" ? ` · ${service.renewPrices[sku]!.toLocaleString("vi-VN")} ₫` : ""}
                       </option>
                     ))}
                   </select>
@@ -113,6 +115,13 @@ export function CloudRenewPanel({ services }: { services: CloudRenewPanelService
                   {pending === service.id ? "Đang tạo đơn…" : "Gia hạn"}
                 </button>
               </div>
+            ) : service.canRenew ? (
+              <p className={`mt-2 ${CARD_META_CLASS}`}>
+                Gia hạn trực tuyến cho máy này tạm thời chưa mở.{" "}
+                <a href="/account/tickets" className={LINK_ACCENT_CLASS}>
+                  Liên hệ hỗ trợ
+                </a>
+              </p>
             ) : null}
             {service.history.length > 0 ? (
               <ul className="mt-3 space-y-1">

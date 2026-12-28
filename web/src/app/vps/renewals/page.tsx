@@ -31,6 +31,7 @@ export default async function VpsRenewalsPage({
   const unpaidRenewals = cloudOrders.filter(
     (order) =>
       !order.paid &&
+      order.status === "PENDING_PAYMENT" &&
       order.kind.startsWith("Gia hạn VPS") &&
       portalQueryMatch(query, order.code, order.kind, order.createdLabel),
   );

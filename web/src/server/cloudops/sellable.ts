@@ -20,6 +20,7 @@ import {
   normalizeCloudOpsVpsDatacenter,
 } from "@/lib/cloudops-regions";
 import { mappingOsImages } from "@/server/cloudops/pricing";
+import { cloudOpsRenewalBlockReason } from "@/server/cloudops/gates";
 import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
 import { assertCloudNestCheckout, cloudNestSkuSellable, readCloudNestOffer } from "@/server/cloudops/cloudnest/checkout";
 import {
@@ -81,6 +82,27 @@ export async function assertCloudOpsCheckout(input: {
   if (input.quantity !== 1) {
     throw new AppError("Mỗi đơn cloud mua một dịch vụ.", 400, "QUANTITY_RULE");
   }
+  if (input.renewal) {
+    const family = cloudOpsOrderFamily(input.sku);
+    const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: input.sku } });
+    const osImage = input.osImage?.trim() ?? "";
+    if ((family !== "linux" && family !== "windows") || !mapping || !isOvhCloudAccount(mapping.providerAccountId) ||
+      mapping.planCode !== cloudOpsOrderPlanCode(input.sku) || cloudOpsRenewalBlockReason()) {
+      throw new AppError("Gia hạn trực tuyến cho máy này chưa mở. Vui lòng liên hệ hỗ trợ.", 409, "RENEW_CLOSED");
+    }
+    if (!cloudOpsOrderOsAllowed(input.sku, osImage)) throw new AppError("Chọn hệ điều hành cho máy chủ.", 400, "OS_REQUIRED");
+    const requested = normalizeCloudOpsVpsDatacenter(input.datacenter);
+    const datacenter = isCloudOpsVpsDatacenter(requested) ? requested : CLOUDOPS_PILOT_DATACENTER;
+    return {
+      family,
+      osImage,
+      datacenter,
+      datacenterLabel: cloudOpsRegionLabel(datacenter),
+      domain: "",
+      osImages: [osImage],
+      regions: [],
+    };
+  }
   if (!(await cloudOpsSkuSellable(input.sku))) {
     throw new AppError("Gói cloud này hiện chưa mở bán.", 400, "CLOUD_SKU_DISABLED");
   }
@@ -114,7 +136,7 @@ export async function assertCloudOpsCheckout(input: {
   if (family === "dedicated") {
     const requested = (input.datacenter ?? "").trim().toLowerCase();
     const offer = await readDedicatedPlanRegions(cloudOpsOrderPlanCode(input.sku) ?? "");
-    const selected = offer.regions.find((item) => item.code === requested) ?? pickDefaultRegion(offer.regions);
+    const selected = requested ? offer.regions.find((item) => item.code === requested) : pickDefaultRegion(offer.regions);
     if (!selected || !cloudOpsDedicatedPlanCode(input.sku, selected.code)) {
       throw new AppError("Chọn khu vực đặt máy chủ.", 400, "DATACENTER_REQUIRED");
     }

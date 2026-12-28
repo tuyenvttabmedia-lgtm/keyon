@@ -21,9 +21,14 @@ import {
   presentCloudCustomerDelivery,
   presentCustomerDelivery,
 } from "@/lib/cloudops-manual-delivery";
-import { cloudOpsRenewSkusFor } from "@/lib/cloudops-pilot";
-import { cloudOpsVnRenewSkus, isCloudOpsVnSku } from "@/lib/cloudops-vn";
-import { cloudOpsSkuExpiryDate, isCloudOpsCustomerSku, isCloudOpsLiveSku } from "@/lib/cloudops-order";
+import { cloudRenewalOffers } from "@/server/cloudops/renewal";
+import {
+  cloudOpsSkuExpiryDate,
+  isCloudOpsCustomerSku,
+  isCloudOpsDedicatedSku,
+  isCloudOpsHostingSku,
+  isCloudOpsLiveSku,
+} from "@/lib/cloudops-order";
 import { customerHasCloudPortalAccess, listCustomerCloudServices, listCustomerPendingCloudOrders } from "@/server/cloudops/access";
 import {
   cloudCustomerMayRevealAccess,
@@ -89,6 +94,7 @@ export default async function AssetsPage() {
         orderItem: {
           include: {
             order: true,
+            cloudRenewal: { select: { id: true, renewedUntil: true } },
             variant: { include: { product: { include: { brand: true } } } },
             consumedLicenses: {
               orderBy: { consumedAt: "desc" },
@@ -112,6 +118,18 @@ export default async function AssetsPage() {
 
   const cloudByItem = new Map(
     cloudServices.map((service) => [service.orderItemId, service]),
+  );
+
+  const renewableServices = cloudServices.filter((service) => service.family === "VPS");
+  const renewOffers = new Map(
+    await Promise.all(
+      renewableServices.map(async (service) => [
+        service.id,
+        cloudRenewalEligible({ status: service.status, renewalStatus: service.renewals[0]?.status })
+          ? await cloudRenewalOffers(service)
+          : [],
+      ] as const),
+    ),
   );
 
   const items: LicenseListItem[] = deliveries.map((d) => {
@@ -139,6 +157,7 @@ export default async function AssetsPage() {
         pilot: liveSku,
         hasDelivery: true,
         resourceReady: cloudCustomerResourceVerified(cloud?.resources[0]),
+        renewal: Boolean(d.orderItem.cloudRenewal),
       })
         ? vps
           ? presentCloudCustomerDelivery(rawPayload)
@@ -148,7 +167,9 @@ export default async function AssetsPage() {
           : rawPayload
             ? presentCustomerDelivery(rawPayload)
             : null;
-    const legacyExpiry = !cloud && vps ? cloudOpsSkuExpiryDate(d.orderItem.variant.sku, d.orderItem.order.paidAt ?? d.createdAt) : null;
+    const legacyExpiry = !cloud && vps
+      ? d.orderItem.cloudRenewal?.renewedUntil ?? cloudOpsSkuExpiryDate(d.orderItem.variant.sku, d.orderItem.order.paidAt ?? d.createdAt)
+      : null;
     const vpsExpiry = cloud
       ? cloud.expiresAt.toLocaleDateString("vi-VN")
       : cloudOpsCustomerExpiryLabel(rawPayload) ?? (legacyExpiry ? legacyExpiry.toLocaleDateString("vi-VN") : null);
@@ -173,7 +194,9 @@ export default async function AssetsPage() {
       payloadPlain,
       receiveLabel: vps ? "Thông tin truy cập" : receive.label,
       secretLabel: vps ? "Thông tin truy cập" : undefined,
-      quantityLabel: vps ? "VPS" : undefined,
+      quantityLabel: vps
+        ? isCloudOpsHostingSku(d.orderItem.variant.sku) ? "Hosting" : isCloudOpsDedicatedSku(d.orderItem.variant.sku) ? "Máy chủ" : "VPS"
+        : undefined,
       activatedLabel: vps ? "Nhận thông tin" : undefined,
       lockedText: vps
         ? "Thông tin truy cập đã giao — xác thực email để xem."
@@ -199,7 +222,7 @@ export default async function AssetsPage() {
     <div className="space-y-4">
       {pendingCloudOrders.length > 0 ? (
         <section className="space-y-2">
-          <p className={SECTION_LEAD_CLASS}>Đơn VPS đang xử lý</p>
+          <p className={SECTION_LEAD_CLASS}>Đơn cloud đang xử lý</p>
           {pendingCloudOrders.map((item) => (
             <p key={item.id} className={SECTION_LEAD_CLASS}>
               <a href={`/account/orders/${item.order.id}`} className={LINK_ACCENT_CLASS}>
@@ -227,7 +250,7 @@ export default async function AssetsPage() {
                 <>
                   {" · "}
                   <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-                    Mở trang quản lý VPS
+                    Mở Cloud Portal
                   </a>
                 </>
               ) : null}
@@ -246,7 +269,9 @@ export default async function AssetsPage() {
           return {
             id: service.id,
             familyLabel: cloudFamilyLabel(service.family),
-            title: resource?.hostname || resource?.ipv4 || service.osImage || service.planCode,
+            title: service.family === "HOSTING"
+              ? service.osImage || resource?.hostname || service.sku
+              : resource?.hostname || resource?.ipv4 || service.osImage || service.planCode,
             resourceLabel: cloudResourceStatusLabel(resource?.status),
             lifecycleLabel:
               service.family === "VPS"
@@ -269,7 +294,11 @@ export default async function AssetsPage() {
             paymentLabel: latest
               ? cloudOrderPaymentLabel(latest.orderItem.order.status, latest.orderItem.order.paidAt)
               : cloudOrderPaymentLabel(service.order.status, service.order.paidAt),
-            expiryNotice: soon ? "Dịch vụ sắp hết hạn hoặc đã tới hạn. Gia hạn trên KEYON trước khi máy bị dừng." : null,
+            expiryNotice: soon
+              ? service.family === "VPS"
+                ? "Dịch vụ sắp hết hạn hoặc đã tới hạn. Gia hạn trên KEYON trước khi máy bị dừng."
+                : "Dịch vụ sắp hết hạn hoặc đã tới hạn. Liên hệ hỗ trợ KEYON để gia hạn."
+              : null,
             operations: service.operations.map(
               (row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)}`,
             ),
@@ -283,9 +312,9 @@ export default async function AssetsPage() {
         })}
       />
       ) : null}
-      {cloudServices.length > 0 ? (
+      {renewableServices.length > 0 ? (
         <CloudRenewPanel
-          services={cloudServices.map((service) => {
+          services={renewableServices.map((service) => {
             const latest = service.renewals[0];
             const graceHours = cloudOpsGraceHours();
             const inGrace = cloudServiceInGrace({ status: service.status, expiresAt: service.expiresAt });
@@ -314,7 +343,8 @@ export default async function AssetsPage() {
                   ? `Thời hạn gia hạn thêm sau hạn dùng: ${graceHours} giờ.`
                   : null,
               canRenew: cloudRenewalEligible({ status: service.status, renewalStatus: latest?.status }),
-              renewSkus: isCloudOpsVnSku(service.sku) ? cloudOpsVnRenewSkus(service.sku) : cloudOpsRenewSkusFor(service.sku),
+              renewSkus: (renewOffers.get(service.id) ?? []).map((offer) => offer.sku),
+              renewPrices: Object.fromEntries((renewOffers.get(service.id) ?? []).map((offer) => [offer.sku, offer.priceVnd])),
               pendingOrderId:
                 latest?.status === "PENDING_PAYMENT" && latest.orderItem.order.status === "PENDING_PAYMENT"
                   ? latest.orderItem.order.id

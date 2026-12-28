@@ -7,6 +7,9 @@ import { loadCloudOpsOrderDetail } from "@/server/cloudops/admin-query";
 import { CloudOpsProvisionButton } from "../../provision-button";
 import { CloudOpsProvisionReconcileButton } from "../../cloudops-actions";
 import { cloudOpsLiveProvisionEnabled } from "@/server/cloudops/gates";
+import { isCloudOpsCustomerSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { cloudNestGateOpen, cloudNestProvider } from "@/server/cloudops/cloudnest/common";
 import { cloudOpsPaymentBlockReason } from "@/server/cloudops/payment-gate";
 import { listCloudOperations } from "@/server/cloudops/operations";
 import { formatWhen, moneyVnd } from "../../cloudops-chrome";
@@ -19,7 +22,12 @@ export default async function CloudOpsOrderDetailPage({ params }: { params: Prom
   const session = await readSession();
   const canOperate = session ? staffHasCapability(session.role, "fulfillment") : false;
   const item = await loadCloudOpsOrderDetail(id);
-  if (!item || !item.variant.sku.startsWith("KYN-CS-")) notFound();
+  if (!item || !isCloudOpsCustomerSku(item.variant.sku)) notFound();
+  const vietnam = isCloudOpsVnSku(item.variant.sku);
+  const cloudNest = vietnam ? await cloudNestProvider() : null;
+  const liveProvision = vietnam
+    ? Boolean(cloudNest && cloudNestGateOpen(cloudNest, "provision"))
+    : isCloudOpsOrderSku(item.variant.sku) && cloudOpsLiveProvisionEnabled();
   const job = item.fulfillmentJobs[0];
   const paymentBlock = cloudOpsPaymentBlockReason({
     status: item.order.status,
@@ -85,7 +93,7 @@ export default async function CloudOpsOrderDetailPage({ params }: { params: Prom
             {item.cloudProvisionAttempt.cost ? (
               <p className={CARD_META_CLASS}>Phí đã ghi {item.cloudProvisionAttempt.cost.priceText}</p>
             ) : (
-              <p className={CARD_META_CLASS}>Chưa có báo giá OVHcloud trên lần cấp phát này.</p>
+              <p className={CARD_META_CLASS}>Chưa có báo giá nhà cung cấp trên lần cấp phát này.</p>
             )}
           </>
         ) : (
@@ -101,7 +109,7 @@ export default async function CloudOpsOrderDetailPage({ params }: { params: Prom
         </p>
       ) : null}
       {paymentBlock ? <p className={BODY_CLASS}>{paymentBlock}. Không cấp phát.</p> : null}
-      {!cloudOpsLiveProvisionEnabled() && !item.cloudRenewal ? (
+      {!liveProvision && !item.cloudRenewal ? (
         <p className={BODY_CLASS}>Cấp phát live đang tắt. Không gửi lệnh đặt máy.</p>
       ) : null}
       {canOperate && job && !item.cloudRenewal && !paymentBlock && needsReconcile ? (
@@ -111,7 +119,7 @@ export default async function CloudOpsOrderDetailPage({ params }: { params: Prom
       job?.status === "WAITING_HUMAN" &&
       !item.cloudRenewal &&
       !paymentBlock &&
-      cloudOpsLiveProvisionEnabled() &&
+      liveProvision &&
       !needsReconcile &&
       item.cloudProvisionAttempt?.status !== "SUCCEEDED" ? (
         <CloudOpsProvisionButton jobId={job.id} />
@@ -139,7 +147,11 @@ export default async function CloudOpsOrderDetailPage({ params }: { params: Prom
           .
         </p>
       ) : null}
-      <p className={CARD_META_CLASS}>Mật khẩu máy được ghi trên Inbox sau khi máy đã sẵn sàng. Màn hình này không hiện mật khẩu.</p>
+      <p className={CARD_META_CLASS}>
+        {vietnam
+          ? "Thông tin truy cập được giao tự động khi máy sẵn sàng. Màn hình này không hiện mật khẩu."
+          : "Thông tin truy cập được ghi trên Inbox sau khi dịch vụ đã sẵn sàng. Màn hình này không hiện mật khẩu."}
+      </p>
     </div>
   );
 }

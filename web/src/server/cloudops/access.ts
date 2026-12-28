@@ -96,6 +96,13 @@ export async function listCustomerCloudOperations(actor: CustomerActor, take = 8
   });
 }
 
+const CUSTOMER_RENEWALS = {
+  NOT: {
+    status: { in: ["PENDING_PAYMENT" as const, "FAILED" as const] },
+    orderItem: { order: { status: { in: ["CANCELLED" as const, "PAYMENT_FAILED" as const] }, paidAt: null } },
+  },
+};
+
 export async function listCustomerCloudServices(actor: CustomerActor) {
   const orderWhere = await customerOrderWhere(actor);
   return prisma.cloudService.findMany({
@@ -114,6 +121,7 @@ export async function listCustomerCloudServices(actor: CustomerActor) {
         select: { id: true, type: true, status: true },
       },
       renewals: {
+        where: CUSTOMER_RENEWALS,
         take: 8,
         orderBy: { createdAt: "desc" },
         include: {
@@ -140,6 +148,7 @@ export async function getCustomerCloudService(actor: CustomerActor, id: string) 
       order: { select: { id: true, userId: true, email: true, code: true, status: true, paidAt: true } },
       orderItem: { select: { variant: { select: { planSpecs: true, name: true, product: { select: { name: true } } } } } },
       renewals: {
+        where: CUSTOMER_RENEWALS,
         take: 12,
         orderBy: { createdAt: "desc" },
         include: {

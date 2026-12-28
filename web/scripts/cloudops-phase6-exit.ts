@@ -55,7 +55,7 @@ async function main() {
 
   await prisma.order.updateMany({
     where: {
-      email: { startsWith: "cloudops-p" },
+      email: { startsWith: "cloudops-", endsWith: "@example.com" },
       status: { in: ["PAID", "FULFILLING", "COMPLETED"] },
     },
     data: { status: "CANCELLED" },
@@ -92,6 +92,20 @@ async function main() {
         userId: user.id,
         status: input.status,
         totalVnd: input.unitPriceVnd,
+        ...(input.status === "FULFILLING"
+          ? {
+              paidAt: new Date(),
+              payments: {
+                create: {
+                  provider: "stub",
+                  paymentReference: `pay-p6-${input.suffix}-${stamp}`,
+                  amountVnd: input.unitPriceVnd,
+                  status: "SUCCEEDED" as const,
+                  succeededAt: new Date(),
+                },
+              },
+            }
+          : {}),
         items: {
           create: {
             variantId: input.variantId,
@@ -129,6 +143,10 @@ async function main() {
       return jsonResponse({ cartId: `cart-p6-${stamp}` });
     }
     if (method === "POST" && url.endsWith("/assign")) return jsonResponse(null);
+    if (method === "GET" && url.includes("/vps/options?planCode=")) {
+      return jsonResponse([{ family: "storage", mandatory: true, planCode: "option-storage-local-2027-model2", prices: [{ duration: "P1M", pricingMode: "default", price: { value: 0 } }] }]);
+    }
+    if (method === "POST" && url.endsWith("/vps/options")) return jsonResponse({ itemId: 43 });
     if (method === "GET" && url.endsWith("/vps") && url.includes("/order/cart/")) {
       return jsonResponse([
         {
@@ -201,7 +219,7 @@ async function main() {
     where: { orderItemId: otherJob.item.id },
   });
   assert(first.started >= 1, "đơn đã thanh toán chưa được cấp phát");
-  assert(paidAttempt?.status === "SUCCEEDED", `paid ${paidAttempt?.status}`);
+  assert(paidAttempt?.status === "SUCCEEDED", `paid ${paidAttempt?.status} ${paidAttempt?.errorNote ?? ""}`);
   assert(!unpaidAttempt, "đơn chưa thanh toán bị cấp phát");
   assert(!otherAttempt, "SKU ngoài pilot bị cấp phát");
   assert(checkoutCount.value === 1, `checkout count ${checkoutCount.value}`);

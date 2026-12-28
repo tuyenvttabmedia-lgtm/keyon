@@ -118,6 +118,7 @@ async function main() {
   const calls: string[] = [];
   let timeoutNextPower = false;
   let timeoutNextRestore = false;
+  let restoreTaskState = "doing";
 
   setOvhTransportForTest(async (input, init) => {
     const url = String(input);
@@ -181,6 +182,9 @@ async function main() {
     }
     if (method === "POST" && url.endsWith(`/vps/${serviceName}/snapshot/revert`)) {
       return jsonResponse({ id: 3, state: "todo" });
+    }
+    if (method === "GET" && url.endsWith(`/vps/${serviceName}/tasks/4`)) {
+      return jsonResponse({ id: 4, state: restoreTaskState });
     }
     if (method === "POST" && url.endsWith(`/vps/${serviceName}/automatedBackup/restore`)) {
       if (timeoutNextRestore) {
@@ -352,6 +356,9 @@ async function main() {
   });
   const restoreReconcile = await reconcileAdminCloudOperation(restoreOp.id);
   assert(restoreReconcile.status !== "SUCCEEDED", "đối soát khôi phục báo xong chỉ vì máy đang chạy");
+  restoreTaskState = "done";
+  const restoreDone = await reconcileAdminCloudOperation(restoreOp.id);
+  assert(restoreDone.status === "SUCCEEDED", "task khôi phục xong nhưng chưa đóng thao tác");
   timeoutNextRestore = true;
   const restoreTimeout = await restoreCustomerCloudBackup({
     actor: actorA,
@@ -382,6 +389,7 @@ async function main() {
   });
   const restoreTimeoutReconcile = await reconcileAdminCloudOperation(unknownRestore.id);
   assert(restoreTimeoutReconcile.status !== "SUCCEEDED", "đối soát timeout khôi phục báo xong khi chưa có bằng chứng task");
+  await prisma.cloudOperation.update({ where: { id: unknownRestore.id }, data: { status: "FAILED", finishedAt: new Date() } });
   console.log("PASS backup restore cần xác nhận, khóa thao tác và không retry khi timeout");
 
   const reinstallOff = await requestCustomerCloudReinstall({

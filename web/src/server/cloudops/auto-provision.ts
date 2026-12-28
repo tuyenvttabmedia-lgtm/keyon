@@ -13,14 +13,21 @@ import { enqueueCloudOpsSweep } from "@/server/queue";
 
 const log = childLogger("cloudops-auto");
 const RETRY_FAILED_MS = 60_000;
+const RETRY_MAX_MS = 30 * 60_000;
 
 export { cloudOpsAutoProvisionEnabled };
 
-function canAutoStart(attempt: { status: string; checkoutStartedAt: Date | null; updatedAt: Date } | null) {
+/** Backs off as a failure ages, up to one retry every 30 minutes. */
+function retryDelay(attempt: { createdAt: Date; updatedAt: Date }) {
+  const age = attempt.updatedAt.getTime() - attempt.createdAt.getTime();
+  return Math.min(RETRY_MAX_MS, Math.max(RETRY_FAILED_MS, age));
+}
+
+function canAutoStart(attempt: { status: string; checkoutStartedAt: Date | null; createdAt: Date; updatedAt: Date } | null) {
   if (!attempt) return true;
   if (attempt.status === "QUEUED") return true;
   if (attempt.status === "FAILED" && !attempt.checkoutStartedAt) {
-    return Date.now() - attempt.updatedAt.getTime() >= RETRY_FAILED_MS;
+    return Date.now() - attempt.updatedAt.getTime() >= retryDelay(attempt);
   }
   return false;
 }
@@ -37,6 +44,19 @@ export async function runPaidCloudAutoProvisions() {
       orderItem: {
         quantity: 1,
         variant: { sku: { in: [...CLOUDOPS_ORDER_SKUS] } },
+        cloudRenewal: { is: null },
+        cloudService: { is: null },
+        OR: [
+          { cloudProvisionAttempt: { is: null } },
+          { cloudProvisionAttempt: { status: "QUEUED", checkoutStartedAt: null } },
+          {
+            cloudProvisionAttempt: {
+              status: "FAILED",
+              checkoutStartedAt: null,
+              updatedAt: { lt: new Date(Date.now() - RETRY_FAILED_MS) },
+            },
+          },
+        ],
       },
     },
     include: {
@@ -58,11 +78,12 @@ export async function runPaidCloudAutoProvisions() {
       },
     },
     orderBy: { createdAt: "asc" },
-    take: 10,
+    take: 100,
   });
 
   let started = 0;
   for (const job of jobs) {
+    if (started >= 10) break;
     const item = job.orderItem;
     if (!isCloudOpsOrderSku(item.variant.sku) || item.quantity !== 1) continue;
     if (item.cloudRenewal) continue;
@@ -87,12 +108,25 @@ export async function runPaidCloudAutoProvisions() {
     try {
       const result = await provisionPaidCloudOrder(item.id);
       started += 1;
+      if (result.status === "FAILED") {
+        // A failure before the attempt was claimed must still back off.
+        await prisma.cloudProvisionAttempt.updateMany({
+          where: { orderItemId: item.id, status: { in: ["QUEUED", "FAILED"] }, checkoutStartedAt: null },
+          data: { status: "FAILED", errorNote: result.note?.slice(0, 180) ?? null },
+        });
+      }
       await audit("cloudops.auto_provision", "FulfillmentJob", job.id, null, {
         status: result.status,
         serviceName: result.serviceName,
         ipv4: result.ipv4,
       });
     } catch (error) {
+      await prisma.cloudProvisionAttempt
+        .updateMany({
+          where: { orderItemId: item.id, status: { in: ["QUEUED", "FAILED"] }, checkoutStartedAt: null },
+          data: { status: "FAILED", errorNote: (error instanceof Error ? error.message : "Cấp phát lỗi").slice(0, 180) },
+        })
+        .catch(() => undefined);
       log.warn(
         { err: error instanceof Error ? error.message : "auto provision failed", orderItemId: item.id },
         "cloudops auto provision failed",
@@ -107,16 +141,25 @@ export function startCloudOpsAutoProvisionSweeper() {
   const everyMs = Number(process.env.CLOUDOPS_AUTO_PROVISION_MS ?? 30_000);
   if (!Number.isFinite(everyMs) || everyMs <= 0) return () => {};
 
+  let running = false;
   const tick = () => {
     void enqueueCloudOpsSweep().catch((err) => log.warn({ err }, "cloudops queue enqueue failed"));
+    if (running) return;
+    running = true;
+    const warn = (err: unknown) => log.warn({ err }, "cloudops auto provision sweep failed");
     void reconcileOpenCloudProvisions()
+      .catch(warn)
       .then(() => queuePaidCloudProvisionIntents())
+      .catch(warn)
       .then(() => runPaidCloudAutoProvisions())
       .then((result) => {
         if (!result.enabled || result.started === 0) return;
         log.info({ started: result.started }, "cloudops auto provision");
       })
-      .catch((err) => log.warn({ err }, "cloudops auto provision sweep failed"));
+      .catch(warn)
+      .finally(() => {
+        running = false;
+      });
   };
 
   tick();

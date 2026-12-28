@@ -6,7 +6,8 @@ import {
   findOpenCloudOperation,
   finishCloudOperation,
 } from "@/server/cloudops/operations";
-import { beginLockedCloudOperation, cloudOpsIdempotencyKey } from "@/server/cloudops/resource-lock";
+import { beginLockedCloudOperation, cloudOpsIdempotencyKey, findConflictingCloudOperation } from "@/server/cloudops/resource-lock";
+import { ovhTaskState, readOvhTask, rememberOvhTask, storedOvhTask } from "@/server/cloudops/ovh-task";
 import { cloudOpsFamilyAllowsVpsWorkflow } from "@/server/cloudops/family";
 import { cloudOpsLifecycleBlockReason } from "@/server/cloudops/gates";
 import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
@@ -61,6 +62,20 @@ export async function reconcileCustomerCloudPower(input: {
   try {
     const state = await readState(serviceName);
     const action = open.type === "STOP" ? "stop" : open.type === "START" ? "start" : "reboot";
+    const taskId = storedOvhTask(open.providerReference);
+    if (taskId) {
+      const credentials = await resolveOvhCredentials();
+      const task = credentials ? await readOvhTask(credentials, serviceName, taskId) : "unknown";
+      if (task === "failed") {
+        return finishCloudOperation(open.id, {
+          status: "FAILED",
+          safeErrorCode: "PROVIDER_ERROR",
+          safeErrorMessage: "Chưa thực hiện được thao tác trên máy",
+          retryEligible: true,
+        });
+      }
+      if (task === "running") return open;
+    }
     if (state && state === desiredState(action)) {
       if (service.resources[0]) {
         await prisma.cloudResource.update({
@@ -114,28 +129,23 @@ export async function runCustomerCloudPower(input: {
     return { ok: false as const, status: 409, error: "Máy chưa sẵn sàng" };
   }
 
-  const open = await findOpenCloudOperation({ cloudServiceId: service.id });
-  if (open?.status === "UNKNOWN") {
-    if (POWER_TYPES.includes(open.type)) {
-      const reconciled = await reconcileCustomerCloudPower({ actor: input.actor, serviceId: service.id });
-      if (reconciled?.status === "SUCCEEDED") {
-        return { ok: true as const, status: 200, state: desiredState(input.action), action: input.action };
-      }
+  const open = await findConflictingCloudOperation(service.id);
+  if (open) {
+    const reconciled = POWER_TYPES.includes(open.type)
+      ? await reconcileCustomerCloudPower({ actor: input.actor, serviceId: service.id })
+      : open;
+    if (reconciled?.status === "SUCCEEDED" && open.type === operationType(input.action)) {
+      return { ok: true as const, status: 200, state: desiredState(input.action), action: input.action };
     }
-    return {
-      ok: false as const,
-      status: 409,
-      error: "Lệnh trước chưa xác định kết quả. Hệ thống đang đối soát, chưa gửi lại.",
-    };
-  }
-  if (open && (open.status === "RUNNING" || open.status === "PENDING")) {
-    if (POWER_TYPES.includes(open.type)) {
-      const reconciled = await reconcileCustomerCloudPower({ actor: input.actor, serviceId: service.id });
-      if (reconciled?.status === "SUCCEEDED") {
-        return { ok: true as const, status: 200, state: desiredState(input.action), action: input.action };
-      }
+    if (reconciled && reconciled.status !== "SUCCEEDED" && reconciled.status !== "FAILED") {
+      return {
+        ok: false as const,
+        status: 409,
+        error: reconciled.status === "UNKNOWN"
+          ? "Lệnh trước chưa xác định kết quả. Hệ thống đang đối soát, chưa gửi lại."
+          : "Máy đang có thao tác chưa xong.",
+      };
     }
-    return { ok: false as const, status: 409, error: "Máy đang có thao tác chưa xong." };
   }
 
   const credentials = await resolveOvhCredentials();
@@ -205,26 +215,9 @@ export async function runCustomerCloudPower(input: {
     };
   }
 
+  let response: unknown;
   try {
-    await ovhPowerCall(credentials, `/vps/${serviceName}/${input.action}`);
-    const detail = asRecord(await ovhGet(credentials, `/vps/${serviceName}`));
-    const state = typeof detail?.state === "string" ? detail.state : null;
-    if (state) {
-      await prisma.cloudResource.update({
-        where: { id: resource.id },
-        data: { providerState: state, lastSyncedAt: new Date() },
-      });
-    }
-    if (state === desiredState(input.action)) {
-      await finishCloudOperation(operation.id, { status: "SUCCEEDED", reconciliationNote: state });
-      return { ok: true as const, status: 200, state, action: input.action };
-    }
-    return {
-      ok: true as const,
-      status: 200,
-      state,
-      action: input.action,
-    };
+    response = await ovhPowerCall(credentials, `/vps/${serviceName}/${input.action}`);
   } catch (error) {
     const timedOut = error instanceof OvhHttpError && error.status === 0;
     await finishCloudOperation(operation.id, {
@@ -242,5 +235,31 @@ export async function runCustomerCloudPower(input: {
         ? "Chưa xác định kết quả. Hệ thống sẽ đối soát trước khi gửi lại."
         : "Chưa thực hiện được thao tác trên máy",
     };
+  }
+
+  try {
+    const taskId = await rememberOvhTask(operation.id, response);
+    const detail = asRecord(await ovhGet(credentials, `/vps/${serviceName}`));
+    const state = typeof detail?.state === "string" ? detail.state : null;
+    if (state) {
+      await prisma.cloudResource.update({
+        where: { id: resource.id },
+        data: { providerState: state, lastSyncedAt: new Date() },
+      });
+    }
+    const taskPending = Boolean(taskId) && ovhTaskState(response) === "running";
+    if (state === desiredState(input.action) && !(taskPending && input.action === "reboot")) {
+      await finishCloudOperation(operation.id, { status: "SUCCEEDED", reconciliationNote: state });
+      return { ok: true as const, status: 200, state, action: input.action };
+    }
+    return {
+      ok: true as const,
+      status: 200,
+      state,
+      action: input.action,
+    };
+  } catch {
+    // The command was accepted; the sweep settles it.
+    return { ok: true as const, status: 200, state: null, action: input.action };
   }
 }

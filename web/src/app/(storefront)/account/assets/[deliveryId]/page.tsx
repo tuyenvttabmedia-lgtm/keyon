@@ -48,6 +48,7 @@ export default async function AssetDetailPage({
           include: {
             variant: { include: { product: { include: { brand: true } } } },
             cloudService: { include: { resources: { take: 1 } } },
+            cloudRenewal: { select: { id: true, renewedUntil: true } },
             order: { include: { payments: { select: { status: true } } } },
           },
         },
@@ -79,6 +80,7 @@ export default async function AssetDetailPage({
     pilot: liveSku,
     hasDelivery: true,
     resourceReady: cloudCustomerResourceVerified(delivery.orderItem.cloudService?.resources[0]),
+    renewal: Boolean(delivery.orderItem.cloudRenewal),
   });
   let revealed: string | null = null;
   if (emailVerified && mayReveal) {
@@ -106,7 +108,7 @@ export default async function AssetDetailPage({
     usageGuideHtml: product.usageGuideHtml,
   });
   const secretLabel = vps ? "Thông tin truy cập" : cms.licensesKeyLabel;
-  const serviceExpiry = delivery.orderItem.cloudService?.expiresAt ?? null;
+  const serviceExpiry = delivery.orderItem.cloudService?.expiresAt ?? delivery.orderItem.cloudRenewal?.renewedUntil ?? null;
   const payloadExpiry = revealed ? cloudOpsCustomerExpiryLabel(revealed) : null;
   const legacyExpiry = vps && !serviceExpiry
     ? cloudOpsSkuExpiryDate(delivery.orderItem.variant.sku, order.paidAt ?? delivery.createdAt)
@@ -186,9 +188,9 @@ export default async function AssetDetailPage({
         </p>
         {portalOpen ? (
           <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>
-            Quản lý máy và hạn dùng tại{" "}
+            Quản lý dịch vụ và hạn dùng tại{" "}
             <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-              trang quản lý VPS
+              Cloud Portal
             </a>
             .
           </p>

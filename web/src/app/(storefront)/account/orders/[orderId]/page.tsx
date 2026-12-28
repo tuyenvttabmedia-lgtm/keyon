@@ -158,7 +158,7 @@ export default async function OrderDetailPage({
           return {
             ...s,
             title: "Chờ thanh toán",
-            detail: "Đơn VPS chưa có thanh toán được xác nhận.",
+            detail: "Đơn chưa có thanh toán được xác nhận.",
             state: "current",
           };
         }
@@ -172,7 +172,7 @@ export default async function OrderDetailPage({
         if (cloudOrder) {
           return {
             ...s,
-            title: cloudRenewalOrder ? "Gia hạn máy" : "Cấp phát máy",
+            title: cloudRenewalOrder ? "Gia hạn máy" : "Cấp phát dịch vụ",
             detail: cloudRenewalOrder
               ? hasDelivery
                 ? "Máy đã được gia hạn."
@@ -180,10 +180,10 @@ export default async function OrderDetailPage({
                   ? "KEYON đang xử lý gia hạn máy."
                   : "Máy sẽ được gia hạn sau khi thanh toán được xác nhận."
               : cloudReady
-                ? "Máy đã được xác minh. Thông tin truy cập hiện bên trên hoặc trong Tài sản."
+                ? "Dịch vụ đã được xác minh. Thông tin truy cập hiện bên trên hoặc trong Tài sản."
                 : paid
-                  ? "KEYON đang cấp phát và xác minh máy. Thông tin truy cập chưa được giao."
-                  : "Máy sẽ được cấp phát sau khi thanh toán được xác nhận.",
+                  ? "KEYON đang cấp phát và xác minh dịch vụ. Thông tin truy cập chưa được giao."
+                  : "Dịch vụ sẽ được cấp phát sau khi thanh toán được xác nhận.",
             state: paid ? s.state : ("pending" as const),
           };
         }
@@ -204,8 +204,8 @@ export default async function OrderDetailPage({
             ? paid
               ? cloudRenewalOrder
                 ? "Đơn sẽ hoàn tất khi máy đã được gia hạn."
-                : "Đơn sẽ hoàn tất khi máy đã được xác minh và thông tin truy cập đã giao."
-              : "Đơn sẽ hoàn tất sau khi thanh toán được xác nhận và máy đã sẵn sàng."
+                : "Đơn sẽ hoàn tất khi dịch vụ đã được xác minh và thông tin truy cập đã giao."
+              : "Đơn sẽ hoàn tất sau khi thanh toán được xác nhận và dịch vụ đã sẵn sàng."
             : "Đơn sẽ hoàn tất khi license đã giao.",
       };
     });
@@ -251,6 +251,7 @@ export default async function OrderDetailPage({
       pilot: liveSku,
       hasDelivery: Boolean(delivery),
       resourceReady,
+      renewal: Boolean(item.cloudRenewal),
     });
     let licensePlain: string | null = null;
     if (delivery && canRevealLicense && mayReveal) {

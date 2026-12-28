@@ -26,6 +26,7 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 async function main() {
+  process.env.CLOUDOPS_LIVE_LIFECYCLE = "1";
   const databaseUrl = process.env.DATABASE_URL ?? "";
   const localDb = databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1");
   if (!localDb) {
@@ -138,6 +139,9 @@ async function main() {
     if (method === "DELETE" && url.endsWith(`/vps/${serviceName}/snapshot`)) {
       snapshot = null;
       return jsonResponse({ id: 3, state: "todo", type: "deleteSnapshot" });
+    }
+    if (method === "GET" && url.includes(`/vps/${serviceName}/tasks/`)) {
+      return jsonResponse({ id: Number(url.split("/").pop()), state: "done" });
     }
     if (method === "POST" && url.endsWith(`/vps/${serviceName}/automatedBackup/restore`)) {
       return jsonResponse({ id: 4, state: "todo", type: "restoreVps" });

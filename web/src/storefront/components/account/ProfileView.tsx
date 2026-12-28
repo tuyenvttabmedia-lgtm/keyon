@@ -187,7 +187,7 @@ export function ProfileView({
             <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
               VPS, Dedicated Server và Web Hosting được quản lý tại{" "}
               <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-                trang quản lý VPS
+                Cloud Portal
               </a>
               .
             </p>

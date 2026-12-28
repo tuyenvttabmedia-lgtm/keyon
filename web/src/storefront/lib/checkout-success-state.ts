@@ -198,7 +198,7 @@ export function activationGuide(input: {
   }
   if (
     profile === "INFRASTRUCTURE" ||
-    /vps|dedicated|cloud server|máy chủ/.test(blob)
+    /vps|dedicated|cloud server|máy chủ|hosting/.test(blob)
   ) {
     return { title: "Thông tin dịch vụ", steps: INFRA_STEPS };
   }

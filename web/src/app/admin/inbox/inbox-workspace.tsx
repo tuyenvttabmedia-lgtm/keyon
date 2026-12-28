@@ -33,6 +33,8 @@ import {
   cloudOpsOsFromOrderTitle,
   suggestedCloudOpsExpiry,
 } from "@/lib/cloudops-manual-delivery";
+import { cloudOpsHostingDomainFromTitle, isCloudOpsDedicatedSku, isCloudOpsHostingSku } from "@/lib/cloudops-order";
+import { isCloudOpsVnSku } from "@/lib/cloudops-vn-public";
 import { CloudOpsProvisionButton } from "@/app/admin/cloudops/provision-button";
 import {
   ListPaginationBar,
@@ -87,6 +89,7 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
   const [vps, setVps] = useState({
     serviceName: "",
     ipv4: "",
+    accessHost: "",
     username: "",
     password: "",
     expiresOn: "",
@@ -149,6 +152,7 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
   const selectedId = searchParams.get("job");
   const selected =
     filtered.find((j) => j.id === selectedId) ?? filtered[0] ?? null;
+  const hostingJob = Boolean(selected && isCloudOpsHostingSku(selected.variantSku));
 
   const setSelected = useCallback(
     (jobId: string | null) => {
@@ -186,6 +190,7 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
     setVps({
       serviceName: selected.provisionServiceName ?? "",
       ipv4: selected.provisionIpv4 ?? "",
+      accessHost: "",
       username: "",
       password: "",
       expiresOn: selected.isCloudOpsPilot
@@ -203,8 +208,13 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
   const validation = useMemo(() => {
     if (!selected) return { ok: false as const, error: "" };
     if (selected.isCloudOpsPilot) {
-      const os = cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku);
-      if (!os) return { ok: false as const, error: "Đơn chưa có hệ điều hành" };
+      if (isCloudOpsVnSku(selected.variantSku)) return { ok: false as const, error: "VPS Việt Nam được bàn giao tự động" };
+      const hosting = isCloudOpsHostingSku(selected.variantSku);
+      const os = hosting
+        ? cloudOpsHostingDomainFromTitle(selected.orderTitle)
+        : cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku);
+      if (!os) return { ok: false as const, error: hosting ? "Đơn Hosting chưa có tên miền" : "Đơn chưa có hệ điều hành" };
+      if (hosting && !vps.accessHost.trim()) return { ok: false as const, error: "Nhập địa chỉ FTP hoặc trang quản trị" };
       if (
         !vps.paymentReceived ||
         !vps.machineCreated ||
@@ -289,16 +299,19 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
       setError(check.error);
       return;
     }
-    const os = selected.isCloudOpsPilot
-      ? cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku)
-      : null;
+    const hosting = isCloudOpsHostingSku(selected.variantSku);
+    const os = hosting
+      ? cloudOpsHostingDomainFromTitle(selected.orderTitle)
+      : selected.isCloudOpsPilot
+        ? cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku)
+        : null;
     const plainPayload = selected.isCloudOpsPilot
       ? JSON.stringify({
           kind: CLOUDOPS_MANUAL_KIND,
           serviceName: vps.serviceName.trim(),
           ipv4: vps.ipv4.trim(),
           os,
-          datacenter: cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle),
+          datacenter: hosting ? vps.accessHost.trim() : cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle),
           username: vps.username.trim(),
           password: vps.password,
           expiresOn: vps.expiresOn,
@@ -840,9 +853,14 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
                   ) : selected.isCloudOpsPilot ? (
                     <div className="space-y-3">
                       <div>
-                        <h3 className={BODY_CLASS}>Ghi nhận máy VPS</h3>
+                        <h3 className={BODY_CLASS}>
+                          {hostingJob ? "Ghi nhận Hosting" : isCloudOpsDedicatedSku(selected.variantSku) ? "Ghi nhận máy chủ riêng" : "Ghi nhận máy VPS"}
+                        </h3>
                         <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>
-                          Hệ điều hành đơn: {cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku) ?? "—"} · Datacenter {cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle)}. Cấp phát live chỉ chạy khi đã được bật. Nếu lần cấp phát lỗi hoặc chưa xác định, đối soát trước khi thử lại.
+                          {hostingJob
+                            ? `Tên miền: ${cloudOpsHostingDomainFromTitle(selected.orderTitle) ?? "—"}.`
+                            : `Hệ điều hành đơn: ${cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku) ?? "—"} · Datacenter ${cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle)}.`}{" "}
+                          Cấp phát live chỉ chạy khi đã được bật. Nếu lần cấp phát lỗi hoặc chưa xác định, đối soát trước khi thử lại.
                         </p>
                         {selected.provisionStatus ? (
                           <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>
@@ -854,15 +872,27 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
                           <CloudOpsProvisionButton jobId={selected.id} />
                         </div>
                       </div>
+                      {isCloudOpsVnSku(selected.variantSku) ? (
+                        <p className={FIELD_CAPTION_CLASS}>VPS Việt Nam được bàn giao tự động khi máy sẵn sàng.</p>
+                      ) : (
+                      <>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        {(
-                          [
-                            ["serviceName", "Tên máy", "text"],
-                            ["ipv4", "IPv4", "text"],
-                            ["username", "Tài khoản", "text"],
-                            ["password", "Mật khẩu", "password"],
-                            ["expiresOn", "Hạn dùng", "date"],
-                          ] as const
+                        {(hostingJob
+                          ? ([
+                              ["serviceName", "Tên dịch vụ Hosting", "text"],
+                              ["ipv4", "IPv4 Hosting", "text"],
+                              ["accessHost", "Địa chỉ FTP hoặc trang quản trị", "text"],
+                              ["username", "Tài khoản", "text"],
+                              ["password", "Mật khẩu", "password"],
+                              ["expiresOn", "Hạn dùng", "date"],
+                            ] as const)
+                          : ([
+                              ["serviceName", "Tên máy", "text"],
+                              ["ipv4", "IPv4", "text"],
+                              ["username", "Tài khoản", "text"],
+                              ["password", "Mật khẩu", "password"],
+                              ["expiresOn", "Hạn dùng", "date"],
+                            ] as const)
                         ).map(([key, label, type]) => (
                           <label key={key} className="block">
                             <span className={FORM_LABEL_CLASS}>{label}</span>
@@ -895,9 +925,9 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
                         {(
                           [
                             ["paymentReceived", "Đơn đã thanh toán"],
-                            ["machineCreated", "Đã tạo máy trên OVHcloud"],
-                            ["oneMachine", "Đúng một máy cho đơn này"],
-                            ["osMatchesOrder", "Hệ điều hành khớp đơn"],
+                            ["machineCreated", hostingJob ? "Đã tạo Hosting trên OVHcloud" : "Đã tạo máy trên OVHcloud"],
+                            ["oneMachine", hostingJob ? "Đúng một gói Hosting cho đơn này" : "Đúng một máy cho đơn này"],
+                            ["osMatchesOrder", hostingJob ? "Tên miền khớp đơn" : "Hệ điều hành khớp đơn"],
                           ] as const
                         ).map(([key, label]) => (
                           <label key={key} className={`flex items-center gap-2 ${BODY_CLASS}`}>
@@ -916,6 +946,8 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
                       {!validation.ok ? (
                         <p className="text-xs text-danger">{validation.error}</p>
                       ) : null}
+                      </>
+                      )}
                     </div>
                   ) : (
                     <>

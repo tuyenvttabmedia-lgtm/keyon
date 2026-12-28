@@ -113,6 +113,10 @@ async function main() {
       return jsonResponse({ cartId: `cart-${stamp}` });
     }
     if (method === "POST" && url.endsWith("/assign")) return jsonResponse(null);
+    if (method === "GET" && url.includes("/vps/options?planCode=")) {
+      return jsonResponse([{ family: "storage", mandatory: true, planCode: "option-storage-local-2027-model2", prices: [{ duration: "P1M", pricingMode: "default", price: { value: 0 } }] }]);
+    }
+    if (method === "POST" && url.endsWith("/vps/options")) return jsonResponse({ itemId: 43 });
     if (method === "GET" && url.endsWith("/vps") && url.includes("/order/cart/")) {
       return jsonResponse([
         {

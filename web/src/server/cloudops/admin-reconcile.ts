@@ -6,6 +6,7 @@ import { AppError } from "@/lib/errors";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { ovhGet, ovhRecoveryCall, OvhHttpError } from "@/server/cloudops/ovh-client";
 import { finishCloudOperation } from "@/server/cloudops/operations";
+import { readOvhTask, storedOvhTask, type OvhTaskState } from "@/server/cloudops/ovh-task";
 import { reconcileCloudProvision } from "@/server/cloudops/provision";
 import { reconcileCloudRenewal } from "@/server/cloudops/renewal";
 import type { CloudOperationType } from "@prisma/client";
@@ -107,8 +108,36 @@ async function readSnapshot(serviceName: string) {
   }
 }
 
+const POWER_SETTLE_MS = 30 * 60_000;
+const RECOVERY_SETTLE_MS = 2 * 60 * 60_000;
+
+function operationAge(operation: { startedAt: Date | null; createdAt: Date }) {
+  return Date.now() - (operation.startedAt ?? operation.createdAt).getTime();
+}
+
+async function taskOf(operation: { providerReference: string | null }, serviceName: string): Promise<OvhTaskState | null> {
+  const taskId = storedOvhTask(operation.providerReference);
+  if (!taskId) return null;
+  const credentials = await resolveOvhCredentials();
+  return credentials ? readOvhTask(credentials, serviceName, taskId) : "unknown";
+}
+
+function failTask(operationId: string, message: string) {
+  return finishCloudOperation(operationId, {
+    status: "FAILED",
+    safeErrorCode: "PROVIDER_ERROR",
+    safeErrorMessage: message,
+    reconciliationNote: message,
+    retryEligible: true,
+  });
+}
+
 async function reconcilePower(operationId: string, type: CloudOperationType, serviceName: string, resourceId: string | null) {
   try {
+    const operation = await prisma.cloudOperation.findUniqueOrThrow({ where: { id: operationId } });
+    const task = await taskOf(operation, serviceName);
+    if (task === "failed") return failTask(operationId, "OVHcloud báo lệnh điều khiển máy thất bại");
+    if (task === "running" && operationAge(operation) < POWER_SETTLE_MS) return operation;
     const state = await readMachineState(serviceName);
     if (state && state === desiredPowerState(type)) {
       if (resourceId) {
@@ -123,6 +152,9 @@ async function reconcilePower(operationId: string, type: CloudOperationType, ser
       });
     }
     const current = await prisma.cloudOperation.findUnique({ where: { id: operationId } });
+    if (state && operationAge(operation) >= POWER_SETTLE_MS && ["running", "stopped"].includes(state)) {
+      return failTask(operationId, `Máy vẫn ${state} sau lệnh điều khiển`);
+    }
     if (current?.status === "RUNNING" && state && ["stopping", "rebooting", "starting"].includes(state)) {
       return current;
     }
@@ -238,6 +270,9 @@ export async function reconcileAdminCloudOperation(operationId: string) {
         reconciliationNote: "Chưa có mã máy để đối soát ảnh chụp",
       });
     }
+    const task = await taskOf(operation, serviceName);
+    if (task === "failed") return failTask(operation.id, "OVHcloud báo thao tác ảnh chụp thất bại");
+    if (task === "running" && operationAge(operation) < RECOVERY_SETTLE_MS) return operation;
     const snapshot = await readSnapshot(serviceName);
     if (!snapshot.readable) {
       return finishCloudOperation(operation.id, {
@@ -258,12 +293,14 @@ export async function reconcileAdminCloudOperation(operationId: string) {
       });
     }
     if (operation.type === "SNAPSHOT_CREATE" && !snapshot.present) {
+      if (task && task !== "done" && operationAge(operation) < 10 * 60_000) return operation;
       return finishCloudOperation(operation.id, {
         status: "FAILED",
         retryEligible: true,
         reconciliationNote: "Đối soát không thấy ảnh chụp. Có thể gửi lại lệnh tạo.",
       });
     }
+    if (operationAge(operation) >= RECOVERY_SETTLE_MS) return failTask(operation.id, "Ảnh chụp vẫn còn sau lệnh xóa");
     return finishCloudOperation(operation.id, {
       status: "UNKNOWN",
       reconciliationNote: "Ảnh chụp vẫn còn trên máy. Chưa gửi lại lệnh xóa.",
@@ -278,8 +315,20 @@ export async function reconcileAdminCloudOperation(operationId: string) {
       });
     }
     try {
+      const task = await taskOf(operation, serviceName);
+      if (task === "failed") return failTask(operation.id, "OVHcloud báo lệnh khôi phục thất bại");
+      if (task === "running" && operationAge(operation) < RECOVERY_SETTLE_MS) return operation;
       const credentials = await resolveOvhCredentials();
       const state = await readMachineState(serviceName);
+      if (task === "done" || (task === "gone" && state === "running" && operationAge(operation) >= 2 * 60_000)) {
+        if (operation.cloudResourceId && state) {
+          await prisma.cloudResource.update({ where: { id: operation.cloudResourceId }, data: { providerState: state, lastSyncedAt: new Date() } });
+        }
+        return finishCloudOperation(operation.id, {
+          status: "SUCCEEDED",
+          reconciliationNote: "Task khôi phục trên OVHcloud đã kết thúc",
+        });
+      }
       const evidence = credentials
         ? await readRestoreTaskEvidence(credentials, serviceName, operation.type, operation.startedAt)
         : null;
@@ -294,7 +343,7 @@ export async function reconcileAdminCloudOperation(operationId: string) {
         : state
           ? `Máy đang ${state}. Chưa có bằng chứng task khôi phục thành công. Không gửi lại lệnh.`
           : "Chưa đọc được trạng thái máy sau lệnh khôi phục. Không gửi lại lệnh.";
-      if (operation.status === "RUNNING") {
+      if (operation.status === "RUNNING" && operationAge(operation) < RECOVERY_SETTLE_MS) {
         await prisma.cloudOperation.update({
           where: { id: operation.id },
           data: { reconciliationNote: note.slice(0, 240) },
@@ -340,16 +389,21 @@ export async function reconcileStaleCloudResourceOperations() {
     where: {
       status: { in: ["RUNNING", "UNKNOWN"] },
       type: {
-        in: ["START", "STOP", "REBOOT", "SNAPSHOT_CREATE", "SNAPSHOT_DELETE", "SNAPSHOT_REVERT", "BACKUP_RESTORE"],
+        in: ["START", "STOP", "REBOOT", "EXPIRE_STOP", "CONSOLE", "SNAPSHOT_CREATE", "SNAPSHOT_DELETE", "SNAPSHOT_REVERT", "BACKUP_RESTORE"],
       },
       startedAt: { lt: new Date(Date.now() - 30_000) },
       OR: [{ cloudServiceId: null }, { cloudService: { providerAccountId: CLOUDOPS_OVH_ACCOUNT_ID } }],
     },
-    take: 20,
-    orderBy: { createdAt: "asc" },
+    take: 50,
+    orderBy: { updatedAt: "asc" },
   });
   for (const row of rows) {
-    await reconcileAdminCloudOperation(row.id).catch(() => undefined);
+    const result = await reconcileAdminCloudOperation(row.id).catch(() => null);
+    if (!result || result.updatedAt.getTime() === row.updatedAt.getTime()) {
+      await prisma.cloudOperation
+        .updateMany({ where: { id: row.id, status: { in: ["RUNNING", "UNKNOWN"] } }, data: { updatedAt: new Date() } })
+        .catch(() => undefined);
+    }
   }
   return rows.length;
 }

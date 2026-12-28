@@ -37,5 +37,5 @@ export function cloudRenewalEligible(input: {
 }) {
   if (input.status === "CANCELLED") return false;
   if (!input.renewalStatus) return true;
-  return input.renewalStatus === "SUCCEEDED" || input.renewalStatus === "FAILED";
+  return input.renewalStatus === "SUCCEEDED";
 }

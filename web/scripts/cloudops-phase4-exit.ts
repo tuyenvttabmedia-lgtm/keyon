@@ -75,6 +75,7 @@ async function main() {
     select: { cloudServiceId: true, cloudService: { select: { orderId: true, userId: true, orderItemId: true } } },
   });
   for (const row of stale) {
+    await prisma.cloudResource.deleteMany({ where: { cloudServiceId: row.cloudServiceId } });
     await prisma.cloudService.deleteMany({ where: { id: row.cloudServiceId } });
     await prisma.orderItem.deleteMany({ where: { id: row.cloudService.orderItemId } });
     await prisma.order.deleteMany({ where: { id: row.cloudService.orderId } });
@@ -215,7 +216,7 @@ async function main() {
   const afterTimeout = await prisma.cloudResource.findFirst({
     where: { providerResourceId: serviceName },
   });
-  assert(timed.unknown === 1, "timeout đếm UNKNOWN");
+  assert(timed.unknown === synced.unknown + 1, "timeout đếm UNKNOWN");
   assert(afterTimeout?.status === "UNKNOWN", "timeout giữ UNKNOWN");
   assert(afterTimeout?.ipv4 === "203.0.113.10", "timeout giữ IP");
   console.log("PASS timeout UNKNOWN");
@@ -230,6 +231,7 @@ async function main() {
   console.log("PASS máy MISSING");
 
   setOvhTransportForTest(null);
+  await prisma.cloudResource.deleteMany({ where: { cloudService: { orderItemId } } });
   await prisma.cloudService.deleteMany({ where: { orderItemId } });
   await prisma.orderItem.deleteMany({ where: { orderId: order.id } });
   await prisma.order.delete({ where: { id: order.id } });

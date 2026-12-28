@@ -109,7 +109,7 @@ export default async function VpsPortalHomePage() {
       {pendingOrders.length > 0 ? (
         <section className={CARD_PORTAL}>
           <div className="flex items-center justify-between gap-3">
-            <h2 className={CARD_TITLE_CLASS}>Đơn VPS đang xử lý</h2>
+            <h2 className={CARD_TITLE_CLASS}>Đơn cloud đang xử lý</h2>
             <Link href="/billing" className={LINK_ACCENT_CLASS}>
               Xem đơn
             </Link>
@@ -177,7 +177,7 @@ export default async function VpsPortalHomePage() {
       {pendingRenewals.length > 0 ? (
         <section className={CARD_PORTAL}>
           <div className="flex items-center justify-between gap-3">
-            <h2 className={CARD_TITLE_CLASS}>Đơn VPS hoặc gia hạn chờ thanh toán</h2>
+            <h2 className={CARD_TITLE_CLASS}>Đơn cloud hoặc gia hạn chờ thanh toán</h2>
             <Link href="/billing?view=unpaid" className={LINK_ACCENT_CLASS}>
               Xem đơn
             </Link>

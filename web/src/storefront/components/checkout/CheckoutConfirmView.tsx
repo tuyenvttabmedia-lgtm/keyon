@@ -182,11 +182,11 @@ export function CheckoutConfirmView({
             Đang chờ thanh toán
           </p>
           <h1 className={`mt-3 ${SECTION_TITLE_CLASS}`}>
-            {item?.cloudOrder ? "Hoàn tất thanh toán để KEYON cấp phát máy" : "Hoàn tất thanh toán để nhận thông tin kích hoạt"}
+            {item?.cloudOrder ? "Hoàn tất thanh toán để KEYON xử lý dịch vụ" : "Hoàn tất thanh toán để nhận thông tin kích hoạt"}
           </h1>
           <p className={`mx-auto mt-2 max-w-2xl ${SECTION_LEAD_CLASS}`}>
             {item?.cloudOrder
-              ? `Quét mã VietQR bên dưới để thanh toán ${payLabel}. Thanh toán thành công chưa có nghĩa là máy đã sẵn sàng.`
+              ? `Quét mã VietQR bên dưới để thanh toán ${payLabel}. KEYON xử lý dịch vụ sau khi xác nhận thanh toán.`
               : `Quét mã VietQR bên dưới để thanh toán ${payLabel}. Hệ thống sẽ tự động xác nhận giao dịch và gửi thông tin kích hoạt sau khi nhận được thanh toán.`}
           </p>
           {payment.notice ? (
@@ -285,7 +285,7 @@ export function CheckoutConfirmView({
                 <div>
                   <dt className={FIELD_CAPTION_CLASS}>Nội dung gửi</dt>
                   <dd className={`mt-0.5 ${FIELD_VALUE_CLASS}`}>
-                    {item?.cloudOrder ? "Thông tin truy cập khi máy sẵn sàng" : item ? receiveLine(item) : "Thông tin kích hoạt"}
+                    {item?.cloudOrder ? "Trạng thái dịch vụ và thông tin truy cập" : item ? receiveLine(item) : "Thông tin kích hoạt"}
                   </dd>
                 </div>
                 <div>
@@ -417,7 +417,7 @@ export function CheckoutConfirmView({
                     <p className={`mt-3 ${CARD_TITLE_CLASS}`}>{s.title}</p>
                     <p className={`mt-1.5 flex-1 ${CARD_META_CLASS} leading-relaxed`}>
                       {(item?.cloudOrder && s.id === "s3"
-                        ? "KEYON kiểm tra thanh toán. Máy được cấp phát sau khi thanh toán được xác nhận."
+                        ? "KEYON kiểm tra thanh toán. Dịch vụ được xử lý sau khi thanh toán được xác nhận."
                         : s.description
                       ).replace(/\{\{amount\}\}/g, payLabel)}
                     </p>
@@ -427,7 +427,7 @@ export function CheckoutConfirmView({
             </ol>
             <p className={`mt-auto border-t border-border pt-4 ${SECTION_LEAD_CLASS}`}>
               {item?.cloudOrder
-                ? "Sau khi nhận được thanh toán, KEYON cấp phát máy và chỉ giao thông tin truy cập khi máy đã sẵn sàng."
+                ? "Sau khi nhận được thanh toán, KEYON xử lý dịch vụ và cập nhật trạng thái trên đơn hàng."
                 : "Sau khi nhận được thanh toán, KEYON sẽ tự động xử lý đơn hàng và gửi thông tin kích hoạt theo sản phẩm."}
             </p>
           </section>

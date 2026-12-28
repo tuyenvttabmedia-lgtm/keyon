@@ -60,6 +60,7 @@ export async function beginCloudOperation(input: CloudOperationInput) {
         finishedAt: null,
         actorId: input.actorId ?? existing.actorId,
         actorSource: input.actorSource,
+        providerReference: existing.providerReference?.startsWith("task:") ? (input.providerReference ?? null) : undefined,
       },
     });
   }

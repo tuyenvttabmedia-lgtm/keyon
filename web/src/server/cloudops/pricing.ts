@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import { CLOUDOPS_PILOT_OS, isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { estimateCostVnd, readLatestCloudFx } from "@/server/cloudops/fx";
 import { cloudOpsVnCostWithVatVnd } from "@/lib/cloudops-vn";
+import { CLOUDOPS_ORDER_SKUS } from "@/lib/cloudops-order";
+import { CLOUDOPS_OVH_ACCOUNT_ID } from "@/lib/cloudops-providers";
 
 export function cloudOpsDurationForSku(sku: string) {
   if (sku.endsWith("-1Y")) return "P1Y";
@@ -97,10 +99,10 @@ export async function recordCloudCostSnapshot(input: {
 
 export async function refreshCloudCostSnapshotsFromCatalog() {
   const [mappings, catalog, variants] = await Promise.all([
-    prisma.cloudPlanMapping.findMany(),
+    prisma.cloudPlanMapping.findMany({ where: { providerAccountId: CLOUDOPS_OVH_ACCOUNT_ID } }),
     prisma.cloudCatalogPlan.findMany(),
     prisma.productVariant.findMany({
-      where: { sku: { startsWith: "KYN-CS-" } },
+      where: { sku: { in: [...CLOUDOPS_ORDER_SKUS] } },
       select: { sku: true, priceVnd: true },
     }),
   ]);

@@ -28,6 +28,7 @@ import {
 } from "@/storefront/typography";
 import { CARD_PORTAL, CTA_PRIMARY_EFFECT, ELEVATION_NONE, TRANSITION_COLORS } from "@/storefront/effects";
 import { readPortalHostingDraft, writePortalHostingDraft } from "@/lib/portal-hosting-draft";
+import { isCloudOpsHostingDomain, normalizeCloudOpsHostingDomain } from "@/lib/cloudops-order";
 
 type PlanChoice = {
   product: HostingCatalogProduct;
@@ -71,7 +72,9 @@ export function HostingCreate({
   const [domain, setDomain] = useState("");
   const [compareOpen, setCompareOpen] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
-  const canContinue = Boolean(selected && variant);
+  const hostingDomain = normalizeCloudOpsHostingDomain(domain);
+  const domainValid = isCloudOpsHostingDomain(hostingDomain);
+  const canContinue = Boolean(selected && variant) && (step !== 2 || domainValid);
 
   useEffect(() => {
     const draft = readPortalHostingDraft();
@@ -256,9 +259,9 @@ export function HostingCreate({
           {step === 2 ? (
             <section className={CARD_PORTAL}>
               <h2 className={CARD_TITLE_CLASS}>Thông tin website</h2>
-              <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Ghi tên website và tên miền dự kiến để đối chiếu khi đặt hàng. KEYON xác nhận thông tin website sau khi đơn được thanh toán.</p>
+              <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>Nhập tên miền sẽ gắn vào gói Hosting. Tên miền này được chuyển sang bước đặt hàng.</p>
               <label className="mt-4 block">
-                <span className={FORM_LABEL_CLASS}>Tên website</span>
+                <span className={FORM_LABEL_CLASS}>Tên website (không bắt buộc)</span>
                 <input
                   value={siteName}
                   onChange={(event) => setSiteName(event.target.value)}
@@ -267,14 +270,19 @@ export function HostingCreate({
                 />
               </label>
               <label className="mt-3 block">
-                <span className={FORM_LABEL_CLASS}>Tên miền dự kiến</span>
+                <span className={FORM_LABEL_CLASS}>Tên miền</span>
                 <input
                   value={domain}
                   onChange={(event) => setDomain(event.target.value)}
                   placeholder="tenmien.vn"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   className={`mt-1 h-10 w-full rounded-xl border border-border px-3 ${INPUT_TEXT_CLASS}`}
                 />
               </label>
+              {hostingDomain && !domainValid ? (
+                <p className={`mt-2 ${CARD_META_CLASS}`}>Nhập tên miền hợp lệ, ví dụ tenmien.vn, không kèm http:// hoặc đường dẫn.</p>
+              ) : null}
             </section>
           ) : null}
 
@@ -287,18 +295,14 @@ export function HostingCreate({
                   <Row label="Mã gói" value={variant.sku || "Chưa có"} />
                   <Row label="Thời hạn" value={variant.termLabel} />
                   <Row label="Giá gói" value={formatVnd(variant.priceVnd)} price />
-                  <Row label="Tên website" value={siteName.trim() || "Chưa nhập"} />
-                  <Row label="Tên miền dự kiến" value={domain.trim() || "Chưa nhập"} />
+                  {siteName.trim() ? <Row label="Tên website" value={siteName.trim()} /> : null}
+                  <Row label="Tên miền" value={hostingDomain} />
                 </dl>
               ) : (
                 <p className={`mt-3 ${EMPTY_BODY_CLASS}`}>Chưa có gói Hosting để đặt hàng.</p>
               )}
               <p className={`mt-4 ${SECTION_LEAD_CLASS}`}>
-                Đặt hàng và thanh toán trên trang sản phẩm KEYON. Tên website và tên miền dự kiến chưa gắn vào đơn. Sau khi thanh toán, trang{" "}
-                <Link href="/hosting/websites" className={LINK_ACCENT_CLASS}>
-                  Website của tôi
-                </Link>{" "}
-                sẽ điền sẵn thông tin này để bạn gửi yêu cầu cho KEYON đối chiếu.
+                Xác nhận gói và tên miền trên trang đặt hàng KEYON, sau đó thanh toán. KEYON cấp phát Hosting sau khi nhận thanh toán.
               </p>
             </section>
           ) : null}
@@ -315,7 +319,7 @@ export function HostingCreate({
               selected={selected}
               variantId={variant?.id ?? ""}
               storefront={storefront}
-              domain={domain}
+              domain={hostingDomain}
               onNext={goNext}
             />
           </div>
@@ -358,7 +362,7 @@ export function HostingCreate({
                 selected={selected}
                 variantId={variant?.id ?? ""}
                 storefront={storefront}
-                domain={domain}
+                domain={hostingDomain}
                 onNext={goNext}
                 wide
               />

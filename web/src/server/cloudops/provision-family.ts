@@ -8,6 +8,7 @@ import {
   cloudOpsProviderDuration,
 } from "@/lib/cloudops-order";
 import { cloudOpsDatacenterCodeFromOrderTitle } from "@/lib/cloudops-manual-delivery";
+import { assertOvhCostWithinSale, createOvhCart, ovhCheckoutPrice } from "@/server/cloudops/ovh-cart";
 import {
   CLOUDOPS_PROVIDER_ACCOUNT_ID,
   OvhHttpError,
@@ -53,7 +54,8 @@ function configValue(required: unknown, label: string, wanted: string) {
   const row = required.map(asRecord).find((item) => asString(item?.label) === label);
   const fields = Array.isArray(row?.fields) ? row.fields.map(asString).filter(Boolean) : [];
   const match = fields.find((field) => field.toLowerCase() === wanted.toLowerCase());
-  return match || fields[0] || wanted;
+  if (!match && fields.length > 0) throw new Error(`OVHcloud không nhận giá trị ${label} của đơn`);
+  return match || wanted;
 }
 
 function pickOffer(offers: unknown, planCode: string, duration: string) {
@@ -78,19 +80,6 @@ function orderIdFromCheckout(value: unknown) {
   return order?.orderId == null ? "" : String(order.orderId);
 }
 
-export async function findFamilyServiceName(credentials: OvhCredentials, orderId: string) {
-  const details = await ovhProvisionCall(credentials, "GET", `/me/order/${orderId}/details`);
-  if (!Array.isArray(details)) return "";
-  for (const detailId of details) {
-    const detail = asRecord(
-      await ovhProvisionCall(credentials, "GET", `/me/order/${orderId}/details/${String(detailId)}`),
-    );
-    const domain = asString(detail?.domain);
-    if (/^[A-Za-z0-9._-]+$/.test(domain)) return domain;
-  }
-  return "";
-}
-
 export async function readFamilyResource(credentials: OvhCredentials, family: "dedicated" | "hosting", serviceName: string) {
   try {
     if (family === "dedicated") {
@@ -106,11 +95,13 @@ export async function readFamilyResource(credentials: OvhCredentials, family: "d
     }
     const detail = asRecord(await ovhProvisionCall(credentials, "GET", `/hosting/web/${serviceName}`));
     const infos = asRecord(await ovhProvisionCall(credentials, "GET", `/hosting/web/${serviceName}/serviceInfos`));
+    const ip = asString(detail?.hostingIp) || asString(detail?.clusterIp);
+    const state = asString(detail?.state);
     return {
-      ipv4: "",
-      state: asString(detail?.state) || asString(detail?.serviceName),
+      ipv4: /^(?:\d{1,3}\.){3}\d{1,3}$/.test(ip) ? ip : "",
+      state,
       expiration: asString(infos?.expiration).slice(0, 10),
-      ready: Boolean(detail?.serviceName || detail?.state),
+      ready: state === "active",
     };
   } catch (error) {
     if (error instanceof OvhHttpError && (error.status === 404 || error.status === 0)) return null;
@@ -149,9 +140,12 @@ export async function recordFamilyService(input: {
   const family = input.family === "dedicated" ? "DEDICATED" : "HOSTING";
   const kind = input.family === "dedicated" ? "DEDICATED_SERVER" : "HOSTING";
   if (item.cloudService) {
+    await prisma.cloudService.update({ where: { id: item.cloudService.id }, data: { family } });
     await prisma.cloudResource.updateMany({
       where: { cloudServiceId: item.cloudService.id },
       data: {
+        kind,
+        providerExpiresAt: expiresAt,
         providerResourceId: input.serviceName,
         ipv4: input.ipv4,
         osImage: input.osImage,
@@ -191,6 +185,7 @@ export async function recordFamilyService(input: {
           hostname: input.serviceName,
           status: "SYNCED",
           providerState: "running",
+          providerExpiresAt: expiresAt,
           lastSyncedAt: new Date(),
         },
       },
@@ -204,6 +199,7 @@ export async function checkoutFamilyCart(input: {
   sku: string;
   title: string;
   durationMonths: number;
+  salePriceVnd: number;
   attempt: AttemptState;
   hooks: FamilyProvisionHooks;
 }): Promise<{ status: "WAITING_MACHINE" | "UNKNOWN" | "FAILED"; orderId: string; note: string | null; checkoutStarted: boolean }> {
@@ -214,20 +210,8 @@ export async function checkoutFamilyCart(input: {
 
   let checkoutStarted = false;
   try {
-    let cartId = input.attempt.cartId ?? "";
-    if (!cartId) {
-      const cart = asRecord(
-        await ovhProvisionCall(input.credentials, "POST", "/order/cart", {
-          ovhSubsidiary: "WE",
-          description: input.attempt.idempotencyKey,
-        }),
-      );
-      cartId = asString(cart?.cartId);
-      if (!cartId) throw new Error("OVHcloud không trả mã giỏ");
-      await input.hooks.markAttempt(input.attempt.id, { status: "RUNNING", cartId });
-    }
-
-    await ovhProvisionCall(input.credentials, "POST", `/order/cart/${cartId}/assign`, {});
+    const cartId = await createOvhCart(input.credentials, input.attempt.idempotencyKey);
+    await input.hooks.markAttempt(input.attempt.id, { status: "RUNNING", cartId, providerItemId: null });
     const cartPath = family === "dedicated" ? "eco" : "webHosting";
     const planCode =
       family === "dedicated"
@@ -240,20 +224,17 @@ export async function checkoutFamilyCart(input: {
     const offer = pickOffer(offers, planCode, duration);
     if (!offer) throw new Error("Giỏ OVHcloud không có đúng plan và thời hạn");
 
-    let itemId = input.attempt.providerItemId ?? "";
-    if (!itemId) {
-      const created = asRecord(
-        await ovhProvisionCall(input.credentials, "POST", `/order/cart/${cartId}/${cartPath}`, {
-          planCode: offer.planCode,
-          duration: offer.duration,
-          pricingMode: offer.pricingMode,
-          quantity: 1,
-        }),
-      );
-      itemId = created?.itemId == null ? "" : String(created.itemId);
-      if (!itemId) throw new Error("OVHcloud không trả mã dòng giỏ");
-      await input.hooks.markAttempt(input.attempt.id, { status: "RUNNING", providerItemId: itemId });
-    }
+    const created = asRecord(
+      await ovhProvisionCall(input.credentials, "POST", `/order/cart/${cartId}/${cartPath}`, {
+        planCode: offer.planCode,
+        duration: offer.duration,
+        pricingMode: offer.pricingMode,
+        quantity: 1,
+      }),
+    );
+    const itemId = created?.itemId == null ? "" : String(created.itemId);
+    if (!itemId) throw new Error("OVHcloud không trả mã dòng giỏ");
+    await input.hooks.markAttempt(input.attempt.id, { status: "RUNNING", providerItemId: itemId });
 
     const required = await ovhProvisionCall(
       input.credentials,
@@ -285,13 +266,19 @@ export async function checkoutFamilyCart(input: {
 
     const preview = await ovhProvisionCall(input.credentials, "GET", `/order/cart/${cartId}/checkout`);
     await input.hooks.saveCost(input.attempt.id, input.orderItemId, preview);
-    await input.hooks.markAttempt(input.attempt.id, { status: "RUNNING", checkoutStartedAt: new Date() });
+    await assertOvhCostWithinSale(ovhCheckoutPrice(preview), input.salePriceVnd);
+    const starting = await prisma.cloudProvisionAttempt.updateMany({
+      where: { id: input.attempt.id, status: "RUNNING", checkoutStartedAt: null, cartId },
+      data: { checkoutStartedAt: new Date() },
+    });
+    if (starting.count !== 1) {
+      return { status: "FAILED", orderId: "", note: "Lần cấp phát đã bị gián đoạn trước khi đặt", checkoutStarted };
+    }
     checkoutStarted = true;
     const checkedOut = await ovhProvisionCall(input.credentials, "POST", `/order/cart/${cartId}/checkout`, {
       autoPayWithPreferredPaymentMethod: true,
       waiveRetractationPeriod: true,
     });
-    await input.hooks.saveCost(input.attempt.id, input.orderItemId, checkedOut);
     const orderId = orderIdFromCheckout(checkedOut);
     if (!orderId) {
       await input.hooks.markAttempt(input.attempt.id, {
@@ -301,6 +288,7 @@ export async function checkoutFamilyCart(input: {
       return { status: "UNKNOWN", orderId: "", note: "Checkout không trả mã đơn OVHcloud", checkoutStarted };
     }
     await input.hooks.markAttempt(input.attempt.id, { status: "WAITING_MACHINE", providerOrderId: orderId });
+    await input.hooks.saveCost(input.attempt.id, input.orderItemId, checkedOut).catch(() => undefined);
     return { status: "WAITING_MACHINE", orderId, note: null, checkoutStarted };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Không cấp phát được";

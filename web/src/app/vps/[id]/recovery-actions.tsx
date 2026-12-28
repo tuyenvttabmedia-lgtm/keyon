@@ -27,6 +27,7 @@ export function VpsRecoveryActions({
   backupRetention,
   backupFeeNote,
   snapshotHistory,
+  snapshotAvailable = true,
 }: {
   serviceId: string;
   usable: boolean;
@@ -38,6 +39,7 @@ export function VpsRecoveryActions({
   backupRetention: string | null;
   backupFeeNote: string;
   snapshotHistory: string[];
+  snapshotAvailable?: boolean;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
@@ -134,9 +136,11 @@ export function VpsRecoveryActions({
             ? "Chưa đọc được ảnh chụp của máy. KEYON hỗ trợ trong giờ làm việc."
             : snapshot
               ? `Ảnh chụp lúc ${new Date(snapshot.createdAt).toLocaleString("vi-VN")}${snapshot.description ? ` · ${snapshot.description}` : ""}. Mỗi máy giữ một ảnh chụp.`
-              : "Máy chưa có ảnh chụp. Mỗi máy giữ một ảnh chụp."}
+              : !snapshotAvailable
+                ? "Gói máy hiện tại chưa bao gồm ảnh chụp. Dùng sao lưu tự động để khôi phục dữ liệu."
+                : "Máy chưa có ảnh chụp. Mỗi máy giữ một ảnh chụp."}
         </p>
-        {usable && readable ? (
+        {usable && readable && (snapshot || snapshotAvailable) ? (
           <div className="mt-3 space-y-3">
             {!snapshot ? (
               <div className="space-y-3">

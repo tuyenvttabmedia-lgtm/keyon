@@ -51,6 +51,7 @@ export default async function CheckoutSuccessPage({
             deliveries: { orderBy: { createdAt: "desc" }, take: 1 },
             fulfillmentJobs: { orderBy: { createdAt: "desc" }, take: 1 },
             cloudProvisionAttempt: { select: { status: true } },
+            cloudRenewal: { select: { id: true } },
             cloudService: {
               select: {
                 id: true,
@@ -98,6 +99,7 @@ export default async function CheckoutSuccessPage({
       pilot: pilotReveal,
       hasDelivery: Boolean(deliveryRow),
       resourceReady,
+      renewal: Boolean(line?.cloudRenewal),
     });
     if (allowed && deliveryRow && mayReveal) {
       try {
@@ -204,12 +206,13 @@ export default async function CheckoutSuccessPage({
                 jobStatus: line.fulfillmentJobs[0]?.status,
                 attemptStatus: line.cloudProvisionAttempt?.status,
                 hasService: Boolean(line.cloudService),
-                hasDelivery: Boolean(deliveryRow) && cloudCustomerResourceVerified(line.cloudService?.resources[0]),
+                renewal: Boolean(line.cloudRenewal),
+                hasDelivery: Boolean(deliveryRow) && (Boolean(line.cloudRenewal) || cloudCustomerResourceVerified(line.cloudService?.resources[0])),
                 resourceReady: cloudCustomerResourceVerified(line.cloudService?.resources[0]),
               }),
               ready:
                 Boolean(deliveryRow) &&
-                cloudCustomerResourceVerified(line.cloudService?.resources[0]) &&
+                (Boolean(line.cloudRenewal) || cloudCustomerResourceVerified(line.cloudService?.resources[0])) &&
                 licenseAccess === "ok",
             }
           : null

@@ -34,6 +34,7 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 async function main() {
+  process.env.CLOUDOPS_LIVE_RENEWAL = "1";
   const databaseUrl = process.env.DATABASE_URL ?? "";
   const localDb = databaseUrl.includes("localhost") || databaseUrl.includes("127.0.0.1");
   if (!localDb) {
@@ -139,7 +140,7 @@ async function main() {
     if (method === "GET" && url.endsWith(`/vps/${serviceName}/serviceInfos`)) {
       return jsonResponse({ serviceId: 99, expiration, renew: { automatic: false } });
     }
-    if (method === "GET" && url.endsWith("/service/99/renew")) {
+    if (method === "GET" && url.split("?")[0]!.endsWith("/service/99/renew")) {
       return jsonResponse([{ renewPeriod: "P1M", strategies: [{ services: [99] }] }]);
     }
     if (method === "POST" && url.endsWith("/service/99/renew")) {
@@ -251,6 +252,8 @@ async function main() {
     where: { id: timeoutRenewal.id },
     data: { status: "FAILED", renewStartedAt: null, errorNote: "closed for expiry test" },
   });
+  await prisma.order.update({ where: { id: timeoutOrder.orderId }, data: { status: "CANCELLED" } });
+  process.env.CLOUDOPS_LIVE_LIFECYCLE = "1";
   await prisma.cloudService.update({
     where: { id: service.id },
     data: { expiresAt: new Date(Date.now() - 60_000), status: "ACTIVE" },

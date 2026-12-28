@@ -7,7 +7,7 @@ import {
   type EmailJobData,
   type CloudOpsJobData,
 } from "./index";
-import { syncCloudOpsResources } from "@/server/cloudops/sync";
+import { syncCloudOpsResourcesIfDue } from "@/server/cloudops/sync";
 import { queuePaidCloudProvisionIntents, reconcileOpenCloudProvisions } from "@/server/cloudops/provision";
 import { runPaidCloudAutoProvisions } from "@/server/cloudops/auto-provision";
 import {
@@ -56,16 +56,25 @@ export function startWorkers() {
   const cloudOpsWorker = new Worker<CloudOpsJobData>(
     QUEUE_NAMES.cloudops,
     async () => {
-      await reconcileOpenCloudProvisions();
-      await queuePaidCloudProvisionIntents();
-      await runPaidCloudAutoProvisions();
-      await syncCloudOpsResources();
-      await reconcileStaleCloudResourceOperations();
-      await runPaidCloudRenewals();
-      await expireOverdueCloudServices();
-      await sendCloudRenewalReminders();
-      await reconcileCloudExpiry();
-      await refreshCloudFxSnapshot();
+      const steps: Array<[string, () => Promise<unknown>]> = [
+        ["reconcile", reconcileOpenCloudProvisions],
+        ["intents", queuePaidCloudProvisionIntents],
+        ["provision", runPaidCloudAutoProvisions],
+        ["sync", syncCloudOpsResourcesIfDue],
+        ["operations", reconcileStaleCloudResourceOperations],
+        ["renewals", runPaidCloudRenewals],
+        ["expire", expireOverdueCloudServices],
+        ["reminders", sendCloudRenewalReminders],
+        ["expiry", reconcileCloudExpiry],
+        ["fx", refreshCloudFxSnapshot],
+      ];
+      for (const [step, run] of steps) {
+        try {
+          await run();
+        } catch (err) {
+          log.warn({ step, err }, "cloudops sweep step failed");
+        }
+      }
     },
     { connection: bullConnection(), concurrency: 1 },
   );

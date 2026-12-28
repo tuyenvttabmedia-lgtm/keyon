@@ -483,7 +483,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
 
             {cta.primaryKind === "BUY" ? (
               <section className={PANEL}>
-                <h2 className={SUBSECTION_TITLE_CLASS}>Email nhận máy</h2>
+                <h2 className={SUBSECTION_TITLE_CLASS}>Email nhận thông tin dịch vụ</h2>
                 <label className={`mt-3 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-configure-email">
                   Email nhận thông tin truy cập
                 </label>

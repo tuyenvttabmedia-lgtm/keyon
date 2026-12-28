@@ -10,7 +10,7 @@ import { childLogger } from "@/lib/logger";
 import { randomBytes } from "crypto";
 import { variantAllowsCheckout } from "@/lib/variant-checkout";
 import { quantityRuleViolation } from "@/lib/variant-quantity-rules";
-import { cloudOpsOrderTitle, isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { cloudOpsOrderTitle, isCloudOpsLiveSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { assertCloudOpsCheckout } from "@/server/cloudops/sellable";
 import { resolveSupplierApi } from "@/server/supplier/config";
 import { resolvePayment } from "@/server/payment/config";
@@ -54,7 +54,8 @@ export async function createCheckoutOrder(input: {
     where: { id: input.variantId },
     include: { product: true },
   });
-  if (!variant || !variant.active) throw new AppError("Variant not available", 404);
+  const renewalOfClosedPlan = input.cloudRenewal === true && isCloudOpsLiveSku(variant?.sku);
+  if (!variant || (!variant.active && !renewalOfClosedPlan)) throw new AppError("Variant not available", 404);
   const quantityError = quantityRuleViolation(variant.sku, qty);
   if (quantityError) throw new AppError(quantityError, 400, "QUANTITY_RULE");
   const cloudOffer = await assertCloudOpsCheckout({

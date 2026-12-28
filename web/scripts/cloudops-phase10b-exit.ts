@@ -15,6 +15,7 @@ import {
 } from "../src/server/cloudops/cloudnest/lifecycle";
 import { linkCloudNestMachine } from "../src/server/cloudops/cloudnest/provision";
 import { processCloudNestWebhooks, receiveCloudNestWebhook, runCloudNestSweep, syncCloudNestResources } from "../src/server/cloudops/cloudnest/sync";
+import { loadPortalCloudOrders } from "../src/server/cloudops/portal-account";
 import { runCustomerCloudPower } from "../src/server/cloudops/power";
 import { resolveCloudProvider } from "../src/server/cloudops/providers";
 import { setCloudNestTransportForTest } from "../src/server/cloudops/providers/cloudnest-client";
@@ -214,6 +215,8 @@ async function main() {
     assert.equal((await provisionPaidCloudOrder(itemId)).status, "SUCCEEDED");
     assert.equal(await prisma.delivery.count({ where: { orderItemId: itemId } }), 1);
     if (!REAL_KEY) assert.equal(creates, 1);
+    assert.ok((await loadPortalCloudOrders(actor)).some((row) => row.id === first.id));
+    assert.equal((await loadPortalCloudOrders(stranger)).length, 0);
     console.log("PASS provision, webhook and delivery");
 
     if (!REAL_KEY) {
@@ -227,6 +230,14 @@ async function main() {
       await runCloudNestSweep(provisionPaidCloudOrder);
       assert.equal(creates, count);
       await assert.rejects(linkCloudNestMachine(secondItem, service.resources[0]!.providerResourceId), /dịch vụ khác/);
+      const spare: Machine = { ...[...machines.values()][0]!, id: randomUUID(), hostname: "keyon-otherorder", ip: "203.0.113.200" };
+      machines.set(spare.id, spare);
+      await assert.rejects(linkCloudNestMachine(secondItem, spare.id), /đơn khác/);
+      spare.hostname = "";
+      spare.os_family = "windows";
+      await assert.rejects(linkCloudNestMachine(secondItem, spare.id), /Hệ điều hành/);
+      spare.os_family = "linux";
+      assert.equal((await linkCloudNestMachine(secondItem, spare.id)).status, "SUCCEEDED");
 
       const third = await order();
       const thirdItem = await pay(third.id);
@@ -283,6 +294,12 @@ async function main() {
     assert.equal((await prisma.cloudService.findUniqueOrThrow({ where: { id: service.id } })).osImage, "Debian 12");
     assert.equal((await readCloudNestDelivery(itemId))?.record.os, "Debian 12");
 
+    if (!REAL_KEY) {
+      machines.get(machineId)!.ip = "203.0.113.150";
+      await prisma.cloudResource.updateMany({ where: { cloudServiceId: service.id }, data: { lastSyncedAt: new Date(Date.now() - 120_000) } });
+      await refreshCloudNestService(service.id);
+      assert.equal((await readCloudNestDelivery(itemId))?.record.ipv4, "203.0.113.150");
+    }
     assert.equal((await readCloudNestMetrics(actor, service.id, "1h")).ok, true);
     assert.equal((await readCloudNestMetrics(stranger, service.id, "1h")).ok, false);
     if (!REAL_KEY) {

@@ -12,6 +12,7 @@ import { CLOUDNEST_ID, checkCloudNestBalance, cloudNestFailureNote, cloudNestPro
 import { linkCloudNestMachine } from "@/server/cloudops/cloudnest/provision";
 import { syncCloudNestResources } from "@/server/cloudops/cloudnest/sync";
 import { cloudProviderModeAllowed } from "@/server/cloudops/providers";
+import { createCloudNestAdapter } from "@/server/cloudops/providers/cloudnest";
 import { cloudNestKeyMode } from "@/server/cloudops/providers/cloudnest-client";
 import { readCloudProviderSecret, storeCloudProviderSecret } from "@/server/cloudops/providers/secrets";
 
@@ -52,6 +53,13 @@ export async function POST(req: Request) {
         const mode = body.kind === "API_KEY" ? cloudNestKeyMode(body.value) : (await readCloudProviderSecret(CLOUDNEST_ID, "API_KEY"))?.mode;
         if (!mode) throw new AppError(body.kind === "API_KEY" ? "Khóa CloudNest không hợp lệ" : "Lưu khóa API trước", 400, "SECRET_INVALID");
         if (!cloudProviderModeAllowed(mode)) throw new AppError("Môi trường này không nhận khóa sandbox", 400, "SANDBOX_REFUSED");
+        if (body.kind === "API_KEY") {
+          try {
+            await createCloudNestAdapter({ apiKey: body.value, mode }).balance();
+          } catch (error) {
+            throw new AppError(`Chưa kết nối được CloudNest bằng khóa này: ${cloudNestFailureNote(error)}`, 400, "SECRET_REJECTED");
+          }
+        }
         const stored = await storeCloudProviderSecret({ providerAccountId: CLOUDNEST_ID, kind: body.kind, mode, value: body.value });
         meta = { ...meta, kind: body.kind, mode, hint: stored.hint };
         message = "Đã lưu khóa";

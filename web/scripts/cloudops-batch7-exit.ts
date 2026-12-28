@@ -251,16 +251,16 @@ async function main() {
   console.log("PASS usage dedupe, không ghi đè, không thu tiền");
 
   assert(
-    CLOUDOPS_CAPABILITIES.some((row) => row.family === "DEDICATED" && row.status === "BLOCKED_EXTERNAL"),
-    "Dedicated bị đánh dấu hỗ trợ live",
+    CLOUDOPS_CAPABILITIES.some((row) => row.family === "DEDICATED" && row.id === "order" && row.status === "IMPLEMENTED"),
+    "Dedicated chưa có luồng đặt máy",
   );
   assert(
     CLOUDOPS_CAPABILITIES.some((row) => row.family === "PUBLIC_CLOUD" && row.id === "usage" && row.status === "BLOCKED_EXTERNAL"),
     "usage live bị đánh dấu đã sẵn sàng",
   );
   assert(
-    !CLOUDOPS_CAPABILITIES.some((row) => row.family !== "VPS" && row.status === "IMPLEMENTED" && row.id !== "model"),
-    "capability ngoài VPS bị đánh dấu đã triển khai live",
+    !CLOUDOPS_CAPABILITIES.some((row) => row.family === "PUBLIC_CLOUD" && row.status === "IMPLEMENTED" && row.id !== "model"),
+    "Public Cloud bị đánh dấu đã triển khai live",
   );
   console.log("PASS capability không tuyên bố live Dedicated hoặc Public Cloud");
   console.log("CLOUDOPS_BATCH7_EXIT_PASS");

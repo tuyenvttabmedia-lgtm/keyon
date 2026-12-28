@@ -4,18 +4,17 @@ export function cloudCustomerResourceVerified(resource?: {
   ipv4?: string | null;
   providerAccountId?: string | null;
 } | null) {
-  const ipv4 = resource?.ipv4?.trim() ?? "";
-  const state = resource?.providerState ?? "";
-  const stateOk =
-    state === "running" ||
-    (resource?.providerAccountId === "cloudops-cloudnest" && ["stopped", "installing", "resetting"].includes(state));
-  return Boolean(
-    resource &&
-      resource.status === "SYNCED" &&
-      stateOk &&
-      /^(?:\d{1,3}\.){3}\d{1,3}$/.test(ipv4),
-  );
+  if (!resource) return false;
+  const ipv4 = resource.ipv4?.trim() ?? "";
+  const state = resource.providerState ?? "";
+  // A machine the customer stopped or is rebooting keeps its delivered access.
+  const states = resource.providerAccountId === "cloudops-cloudnest" ? CLOUDNEST_VISIBLE : OVH_VISIBLE;
+  const statusOk = resource.status === "SYNCED" || resource.status === "UNKNOWN";
+  return statusOk && states.has(state) && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(ipv4);
 }
+
+const CLOUDNEST_VISIBLE = new Set(["running", "stopped", "installing", "resetting"]);
+const OVH_VISIBLE = new Set(["running", "stopped", "stopping", "rebooting", "installing", "rescued", "maintenance", "upgrading", "backuping"]);
 
 export function cloudCustomerProvisionLabel(input: {
   orderStatus: string;
@@ -46,10 +45,10 @@ export function cloudCustomerProvisionLabel(input: {
     return "Thanh toán thành công. Đơn đang chờ cấp phát";
   }
   if (input.hasService && !input.resourceReady) {
-    return "Máy đã được ghi nhận. KEYON đang xác minh trước khi giao thông tin truy cập.";
+    return "Dịch vụ đã được ghi nhận. KEYON đang xác minh trước khi giao thông tin truy cập.";
   }
   if (input.attemptStatus === "SUCCEEDED" || input.resourceReady) {
-    return "Máy đã sẵn sàng để bàn giao. Thông tin truy cập sẽ hiện sau khi KEYON giao.";
+    return "Dịch vụ đã sẵn sàng để bàn giao. Thông tin truy cập sẽ hiện sau khi KEYON giao.";
   }
   return "Thanh toán thành công. Đơn đang chờ cấp phát";
 }
@@ -58,8 +57,9 @@ export function cloudCustomerMayRevealAccess(input: {
   pilot: boolean;
   hasDelivery: boolean;
   resourceReady: boolean;
+  renewal?: boolean;
 }) {
   if (!input.hasDelivery) return false;
-  if (!input.pilot) return true;
+  if (!input.pilot || input.renewal) return true;
   return input.resourceReady;
 }

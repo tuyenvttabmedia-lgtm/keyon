@@ -249,9 +249,9 @@ export function OrderDetailView({
                   ) : null}
                   {line.cloud && order.paymentSucceeded ? (
                     <p className={`mt-3 ${SECTION_LEAD_CLASS}`}>
-                      Quản lý máy, hạn dùng và thao tác tại{" "}
+                      Quản lý dịch vụ, hạn dùng và thao tác tại{" "}
                       <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-                        trang quản lý VPS
+                        Cloud Portal
                       </a>
                       .
                     </p>
@@ -328,9 +328,9 @@ export function OrderDetailView({
             <h2 className={SUBSECTION_TITLE_CLASS}>{cms.timelineTitle}</h2>
             {order.paymentSucceeded && lines.some((line) => line.cloud) ? (
               <p className={`mt-2 ${SECTION_LEAD_CLASS}`}>
-                Lịch sử này ghi các bước của đơn. Máy và thao tác VPS nằm tại{" "}
+                Lịch sử này ghi các bước của đơn. Dịch vụ và thao tác quản lý nằm tại{" "}
                 <a href="/portal/vps" className={LINK_ACCENT_CLASS}>
-                  trang quản lý VPS
+                  Cloud Portal
                 </a>
                 .
               </p>

@@ -106,31 +106,49 @@ export async function readVpsDatacenterRegions(input: {
   }
 }
 
+const dedicatedPlanCache = new Map<string, CacheEntry<CloudOpsRegionOption[]>>();
+
+/** Only the default memory and storage are ordered, so only that configuration counts as stock. */
+export function dedicatedBaseConfig(planBase: string) {
+  return {
+    memory: planBase === "24adv01-v3" ? "ram-32g-on-die-ecc-5200" : "ram-64g-on-die-ecc-5200",
+    storage: "softraid-2x960nvme-pcie-gen4",
+  };
+}
+
 export async function readDedicatedPlanRegions(planBase: string): Promise<{ regions: CloudOpsRegionOption[]; live: boolean }> {
   const base = planBase.trim();
   if (!/^24adv0[1-4]-v3$/.test(base)) {
     return { regions: [], live: false };
   }
+  const cached = dedicatedPlanCache.get(base);
+  if (cached && Date.now() - cached.at < 60_000) return { regions: cached.value, live: true };
   try {
-    const body = await ovhPublicGet("/dedicated/server/datacenter/availabilities");
-    const rows = Array.isArray(body) ? body : [];
-    const regions: CloudOpsRegionOption[] = DEDICATED_SELL_DATACENTERS.map((code) => {
+    const config = dedicatedBaseConfig(base);
+    const regions: CloudOpsRegionOption[] = await Promise.all(DEDICATED_SELL_DATACENTERS.map(async (code) => {
       const planCode = code === "ynm" ? `${base}-mum` : `${base}-${code}`;
+      const body = await ovhPublicGet(
+        `/dedicated/server/datacenter/availabilities?planCode=${planCode}&memory=${config.memory}&storage=${config.storage}`,
+      );
+      const rows = Array.isArray(body) ? body : [];
       let available = false;
       for (const item of rows) {
         const row = asRecord(item);
         if (asString(row?.planCode) !== planCode) continue;
+        if (asString(row?.memory) !== config.memory || asString(row?.storage) !== config.storage) continue;
         const datacenters = Array.isArray(row?.datacenters) ? row.datacenters : [];
         for (const entry of datacenters) {
           const dc = asRecord(entry);
           if (asString(dc?.datacenter).toLowerCase() !== code) continue;
           const availability = asString(dc?.availability).toLowerCase();
-          if (availability && availability !== "unavailable") available = true;
+          if (availability && availability !== "unavailable" && availability !== "unknown") available = true;
         }
       }
       return { code, label: cloudOpsRegionLabel(code), available };
-    });
-    return { regions: sortCloudOpsRegions(regions), live: true };
+    }));
+    const sorted = sortCloudOpsRegions(regions);
+    dedicatedPlanCache.set(base, { at: Date.now(), value: sorted });
+    return { regions: sorted, live: true };
   } catch {
     return {
       live: false,

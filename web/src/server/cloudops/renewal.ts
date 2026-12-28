@@ -6,15 +6,21 @@ import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
 import { cloudNestGateOpen, cloudNestProvider } from "@/server/cloudops/cloudnest/common";
 import {
   assertCloudNestRenewalOrder,
+  cloudNestRenewalChoices,
   reconcileCloudNestRenewal,
   renewPaidCloudNestService,
   runCloudNestRenewals,
   sendCloudNestReminders,
 } from "@/server/cloudops/cloudnest/renewal";
 import { AppError } from "@/lib/errors";
-import { cloudOpsRenewDuration } from "@/lib/cloudops-renewal";
-import { cloudOpsSkuSamePlan } from "@/lib/cloudops-pilot";
-import { isCloudOpsPilotOs } from "@/lib/cloudops-pilot";
+import {
+  CLOUDOPS_RENEWAL_ABANDONED,
+  cloudOpsOvhRenewSamePlan,
+  cloudOpsOvhRenewSkus,
+  cloudOpsRenewDuration,
+} from "@/lib/cloudops-renewal";
+import { cloudOpsOrderOsAllowed } from "@/lib/cloudops-order";
+import { assertOvhCostWithinSale } from "@/server/cloudops/ovh-cart";
 import { childLogger } from "@/lib/logger";
 import { createCheckoutOrder } from "@/server/checkout";
 import { refreshOrderCompletion } from "@/server/fulfillment/engine";
@@ -49,7 +55,11 @@ const PAY_MEANS = new Set([
   "CREDIT_CARD",
   "CURRENT_ACCOUNT",
   "DEFERRED_PAYMENT_ACCOUNT",
+  "DOMESTIC_CARD",
+  "ENTERPRISE",
+  "INTERNAL_TRUSTED_ACCOUNT",
   "PAYPAL",
+  "RUPAY",
   "SEPA_DIRECT_DEBIT",
   "bankAccount",
   "creditCard",
@@ -157,16 +167,33 @@ async function choosePaymentMean(credentials: OvhCredentials) {
   const methods = await ovhRenewCall(credentials, "GET", "/me/payment/method");
   if (!Array.isArray(methods) || methods.length === 0) return null;
   const ids = methods.map(asId).filter(Boolean);
+  const usable: Array<{ paymentMethodId: string; paymentMean: string; paymentMeanId?: string; preferred: boolean }> = [];
   for (const id of ids) {
     const detail = asRecord(await ovhRenewCall(credentials, "GET", `/me/payment/method/${id}`));
     const status = asString(detail?.status).toUpperCase();
-    if (status && status !== "VALID") continue;
-    const mean = paymentMean(asString(detail?.paymentType));
-    if (!mean) continue;
-    const paymentMeanId = asId(detail?.paymentMeanId);
-    return { paymentMean: mean, paymentMeanId: paymentMeanId || undefined };
+    if (!detail || (status && status !== "VALID")) continue;
+    usable.push({
+      paymentMethodId: id,
+      paymentMean: paymentMean(asString(detail.paymentType)),
+      paymentMeanId: asId(detail.paymentMeanId) || undefined,
+      preferred: detail.default === true,
+    });
   }
-  return null;
+  return usable.find((item) => item.preferred) ?? usable.find((item) => item.paymentMean) ?? usable[0] ?? null;
+}
+
+/** The largest strategy that contains the machine, so its addons renew with it. */
+function renewServices(choice: Record<string, unknown> | null, serviceId: string) {
+  const main = Number(serviceId);
+  const strategies = Array.isArray(choice?.strategies) ? choice.strategies : [];
+  let best = [main];
+  for (const strategy of strategies) {
+    const list = asRecord(strategy)?.services;
+    if (!Array.isArray(list)) continue;
+    const ids = [...new Set(list.map(asId).filter(Boolean).map(Number))];
+    if (ids.includes(main) && ids.length > best.length) best = ids;
+  }
+  return best;
 }
 
 function renewPrice(value: unknown) {
@@ -273,6 +300,43 @@ async function finishRenewal(renewalId: string, renewedUntil: Date) {
   });
 }
 
+/** Renewal terms and prices a customer can order online for this service. */
+export async function cloudRenewalOffers(service: {
+  sku: string;
+  family: string;
+  providerAccountId: string;
+  resources: Array<{ providerResourceId: string }>;
+}) {
+  if (service.family !== "VPS") return [];
+  const skus =
+    service.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID
+      ? await cloudNestRenewalChoices(service)
+      : isOvhCloudAccount(service.providerAccountId) && !cloudOpsRenewalBlockReason()
+        ? cloudOpsOvhRenewSkus(service.sku)
+        : [];
+  if (skus.length === 0) return [];
+  const variants = await prisma.productVariant.findMany({
+    where: { sku: { in: skus }, priceVnd: { gt: 0 } },
+    select: { sku: true, priceVnd: true },
+  });
+  const prices = new Map(variants.map((row) => [row.sku, row.priceVnd]));
+  return skus.flatMap((sku) => (prices.has(sku) ? [{ sku, priceVnd: prices.get(sku)! }] : []));
+}
+
+/** Frees a machine whose renewal order expired or failed payment. */
+export async function releaseAbandonedCloudRenewals(cloudServiceId?: string) {
+  const released = await prisma.cloudRenewal.updateMany({
+    where: {
+      ...(cloudServiceId ? { cloudServiceId } : {}),
+      status: "PENDING_PAYMENT",
+      renewStartedAt: null,
+      orderItem: { order: { status: { in: ["CANCELLED", "PAYMENT_FAILED"] }, paidAt: null } },
+    },
+    data: { status: "FAILED", errorNote: CLOUDOPS_RENEWAL_ABANDONED },
+  });
+  return released.count;
+}
+
 export async function createCloudRenewalOrder(input: {
   actor: CustomerActor;
   serviceId: string;
@@ -288,16 +352,29 @@ export async function createCloudRenewalOrder(input: {
   if (cloudNest) {
     await assertCloudNestRenewalOrder(service, input.sku);
   } else {
-    if (!isOvhCloudAccount(service.providerAccountId) || !cloudOpsSkuSamePlan(service.sku, input.sku)) {
+    if (!isOvhCloudAccount(service.providerAccountId) || !cloudOpsOvhRenewSamePlan(service.sku, input.sku)) {
       throw new AppError("Chọn thời hạn của đúng gói VPS đang dùng.", 400, "RENEW_PLAN");
     }
-    if (!isCloudOpsPilotOs(service.osImage)) {
+    if (!cloudOpsOrderOsAllowed(input.sku, service.osImage)) {
       throw new AppError("Máy thiếu hệ điều hành để gia hạn.", 409, "OS_REQUIRED");
+    }
+    if (cloudOpsRenewalBlockReason()) {
+      throw new AppError("Gia hạn trực tuyến cho máy này chưa mở. Vui lòng liên hệ hỗ trợ.", 409, "RENEW_CLOSED");
     }
   }
 
+  await releaseAbandonedCloudRenewals(service.id);
   const reused = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "CloudService" WHERE id = ${service.id} FOR UPDATE`;
+    const paidFailure = await tx.cloudRenewal.findFirst({
+      where: {
+        cloudServiceId: service.id,
+        status: "FAILED",
+        orderItem: { order: { status: { in: ["PAID", "FULFILLING"] } } },
+      },
+      select: { id: true },
+    });
+    if (paidFailure) throw new AppError("Máy đang có một lần gia hạn đã thanh toán đang được xử lý.", 409, "RENEW_OPEN");
     const open = await tx.cloudRenewal.findFirst({
       where: {
         cloudServiceId: service.id,
@@ -317,7 +394,7 @@ export async function createCloudRenewalOrder(input: {
   if (reused) return reused;
 
   const variant = await prisma.productVariant.findFirst({
-    where: { sku: input.sku, active: true },
+    where: { sku: input.sku, priceVnd: { gt: 0 } },
     select: { id: true, priceVnd: true },
   });
   if (!variant) throw new AppError("Gói gia hạn chưa mở bán.", 404, "VARIANT_MISSING");
@@ -340,7 +417,8 @@ export async function createCloudRenewalOrder(input: {
         userId: input.actor.id,
         quantity: 1,
         osImage: service.osImage,
-        cloudRenewal: cloudNest,
+        datacenter: service.datacenter,
+        cloudRenewal: true,
       });
       break;
     } catch (error) {
@@ -434,7 +512,7 @@ export async function reconcileCloudRenewal(renewalId: string) {
   }
 }
 
-export async function renewPaidCloudService(renewalId: string) {
+export async function renewPaidCloudService(renewalId: string, force = false) {
   const renewal = await prisma.cloudRenewal.findUnique({
     where: { id: renewalId },
     include: {
@@ -455,7 +533,10 @@ export async function renewPaidCloudService(renewalId: string) {
   }
   if (cloudOpsRenewalBlockReason()) return;
   if (renewal.status === "RENEWING" && Date.now() - renewal.updatedAt.getTime() < STALE_CLAIM_MS) return;
-  if (renewal.status === "FAILED" && Date.now() - renewal.updatedAt.getTime() < RETRY_FAILED_MS) return;
+  if (renewal.status === "FAILED" && !force) {
+    const delay = Math.min(30 * 60_000, Math.max(RETRY_FAILED_MS, renewal.updatedAt.getTime() - renewal.createdAt.getTime()));
+    if (Date.now() - renewal.updatedAt.getTime() < delay) return;
+  }
 
   const claimed = await prisma.cloudRenewal.updateMany({
     where: {
@@ -516,24 +597,39 @@ export async function renewPaidCloudService(renewalId: string) {
       await finishRenewOperation(renewal.id, "FAILED", errorNote);
       return;
     }
-    const choices = await ovhRenewCall(credentials, "GET", `/service/${infos.serviceId}/renew`);
-    const allowed = Array.isArray(choices)
-      ? choices.some((choice) => asString(asRecord(choice)?.renewPeriod) === renewal.duration)
-      : false;
-    if (!allowed) {
+    const choices = await ovhRenewCall(credentials, "GET", `/service/${infos.serviceId}/renew?includeOptions=true`);
+    const choice = Array.isArray(choices)
+      ? choices.map(asRecord).find((item) => asString(item?.renewPeriod) === renewal.duration) ?? null
+      : null;
+    if (!choice) {
       const errorNote = note("OVHcloud không nhận thời hạn gia hạn này");
       await markRenewal(renewal.id, { status: "FAILED", errorNote });
       await finishRenewOperation(renewal.id, "FAILED", errorNote);
       return;
     }
 
+    const services = renewServices(choice, infos.serviceId);
     const preview = renewPrice(
       await ovhRenewCall(credentials, "POST", `/service/${infos.serviceId}/renew`, {
         dryRun: true,
         duration: renewal.duration,
-        services: [Number(infos.serviceId)],
+        services,
       }),
     );
+    try {
+      await assertOvhCostWithinSale(preview, renewal.orderItem.unitPriceVnd);
+    } catch (error) {
+      const errorNote = note(error instanceof Error ? error.message : "Giá gia hạn OVHcloud không hợp lệ");
+      await markRenewal(renewal.id, {
+        status: "FAILED",
+        currency: preview.currency,
+        amountCents: preview.amountCents,
+        priceText: preview.priceText,
+        errorNote,
+      });
+      await finishRenewOperation(renewal.id, "FAILED", errorNote);
+      return;
+    }
     await markRenewal(renewal.id, {
       status: "RENEWING",
       providerServiceId: infos.serviceId,
@@ -547,7 +643,7 @@ export async function renewPaidCloudService(renewalId: string) {
       await ovhRenewCall(credentials, "POST", `/service/${infos.serviceId}/renew`, {
         dryRun: false,
         duration: renewal.duration,
-        services: [Number(infos.serviceId)],
+        services,
       }),
     );
     if (!created.orderId) {
@@ -562,10 +658,16 @@ export async function renewPaidCloudService(renewalId: string) {
       amountCents: created.amountCents,
       priceText: created.priceText,
     });
-    await ovhRenewCall(credentials, "POST", `/me/order/${created.orderId}/payWithRegisteredPaymentMean`, {
-      paymentMean: pay.paymentMean,
-      ...(pay.paymentMeanId ? { paymentMeanId: Number(pay.paymentMeanId) } : {}),
-    });
+    if (pay.paymentMean) {
+      await ovhRenewCall(credentials, "POST", `/me/order/${created.orderId}/payWithRegisteredPaymentMean`, {
+        paymentMean: pay.paymentMean,
+        ...(pay.paymentMeanId ? { paymentMeanId: Number(pay.paymentMeanId) } : {}),
+      });
+    } else {
+      await ovhRenewCall(credentials, "POST", `/me/order/${created.orderId}/pay`, {
+        paymentMethod: { id: Number(pay.paymentMethodId) },
+      });
+    }
     await reconcileCloudRenewal(renewal.id);
   } catch (error) {
     const started = await prisma.cloudRenewal.findUnique({
@@ -612,11 +714,12 @@ export async function retryFailedCloudRenewal(renewalId: string) {
   if (blocked) {
     throw new AppError(blocked, 409, "RENEWAL_LIVE_OFF");
   }
-  await renewPaidCloudService(renewal.id);
+  await renewPaidCloudService(renewal.id, true);
   return prisma.cloudRenewal.findUniqueOrThrow({ where: { id: renewal.id } });
 }
 
 export async function runPaidCloudRenewals() {
+  await releaseAbandonedCloudRenewals().catch((err) => log.warn({ err }, "cloudops renewal release failed"));
   const cloudNestStarted = await runCloudNestRenewals(finishRenewal).catch((err) => {
     log.warn({ err }, "cloudnest renewal sweep failed");
     return 0;
@@ -630,43 +733,55 @@ export async function runPaidCloudRenewals() {
     include: {
       orderItem: { include: { order: { include: { payments: { select: { status: true } } } } } },
     },
-    orderBy: { createdAt: "asc" },
-    take: 10,
+    orderBy: { updatedAt: "asc" },
+    take: 50,
   });
   let started = cloudNestStarted;
   for (const row of rows) {
     if (!cloudRenewalPaymentValid(row.orderItem.order)) continue;
-    if (row.status === "PENDING_PAYMENT") {
-      await markRenewal(row.id, { status: "PAID" });
+    try {
+      if (row.status === "PENDING_PAYMENT") {
+        await markRenewal(row.id, { status: "PAID" });
+      }
+      await renewPaidCloudService(row.id);
+      started += 1;
+    } catch (error) {
+      log.warn({ err: error instanceof Error ? error.message : "renewal failed", renewalId: row.id }, "cloudops renewal failed");
     }
-    await renewPaidCloudService(row.id);
-    started += 1;
   }
   return started;
 }
 
+const PAID_OPEN_RENEWAL: Prisma.CloudRenewalWhereInput = {
+  OR: [
+    { status: { in: ["PAID", "RENEWING", "UNKNOWN"] } },
+    { status: { in: ["PENDING_PAYMENT", "FAILED"] }, orderItem: { order: { status: { in: ["PAID", "FULFILLING", "COMPLETED"] } } } },
+  ],
+};
+
 export async function expireOverdueCloudServices() {
   const rows = await prisma.cloudService.findMany({
-    where: { family: "VPS", status: "ACTIVE", expiresAt: { lt: new Date(Date.now() - cloudOpsGraceMs()) } },
-    include: {
-      resources: { take: 1 },
-      renewals: {
-        where: { status: { in: ["PAID", "RENEWING", "UNKNOWN"] } },
-        take: 1,
-      },
+    where: {
+      family: { in: ["VPS", "DEDICATED", "HOSTING"] },
+      status: "ACTIVE",
+      expiresAt: { lt: new Date(Date.now() - cloudOpsGraceMs()) },
+      renewals: { none: PAID_OPEN_RENEWAL },
     },
+    include: { resources: { take: 1 } },
+    orderBy: { expiresAt: "asc" },
     take: 20,
   });
   const credentials = await resolveOvhCredentials();
   let expired = 0;
   let stopped = 0;
   for (const service of rows) {
-    if (service.renewals.length > 0) continue;
-    await prisma.cloudService.update({
-      where: { id: service.id },
+    const marked = await prisma.cloudService.updateMany({
+      where: { id: service.id, status: "ACTIVE", expiresAt: service.expiresAt, renewals: { none: PAID_OPEN_RENEWAL } },
       data: { status: "EXPIRED" },
     });
+    if (marked.count !== 1) continue;
     expired += 1;
+    if (service.family !== "VPS") continue;
     const resource = service.resources[0];
     const serviceName = resource?.providerResourceId ?? "";
     if (!credentials || !resource || !isOvhCloudAccount(resource.providerAccountId) || !/^[A-Za-z0-9._-]+$/.test(serviceName)) continue;
@@ -691,7 +806,7 @@ export async function expireOverdueCloudServices() {
       await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
       stopped += 1;
     } catch (error) {
-      const timedOut = error instanceof Error && error.name === "TimeoutError";
+      const timedOut = (error instanceof OvhHttpError && error.status === 0) || (error instanceof Error && error.name === "TimeoutError");
       await finishCloudOperation(operation.id, {
         status: timedOut ? "UNKNOWN" : "FAILED",
         safeErrorMessage: timedOut ? "Dừng máy hết hạn chưa xác định kết quả" : "Chưa dừng được máy hết hạn",
@@ -755,6 +870,39 @@ async function recordRenewalNotice(input: {
   }
 }
 
+function serviceNoun(family: string) {
+  if (family === "HOSTING") return "Hosting";
+  if (family === "DEDICATED") return "Máy chủ riêng";
+  return "Máy VPS";
+}
+
+/** Walks matching services and returns up to 50 that have not had this notice for their current expiry. */
+export async function servicesWithoutNotice(
+  where: Prisma.CloudServiceWhereInput,
+  kindFor: (service: { expiresAt: Date }) => string,
+) {
+  const found: Array<Awaited<ReturnType<typeof prisma.cloudService.findFirstOrThrow>>> = [];
+  let cursor: string | undefined;
+  while (found.length < 50) {
+    const page = await prisma.cloudService.findMany({
+      where,
+      include: { notices: { select: { kind: true, expiresAt: true } } },
+      orderBy: { id: "asc" },
+      take: 200,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    for (const { notices, ...service } of page) {
+      const kind = kindFor(service);
+      if (notices.some((row) => row.kind === kind && row.expiresAt.getTime() === service.expiresAt.getTime())) continue;
+      found.push(service);
+      if (found.length >= 50) break;
+    }
+    if (page.length < 200) break;
+    cursor = page[page.length - 1]!.id;
+  }
+  return found;
+}
+
 export async function sendCloudRenewalReminders() {
   const now = Date.now();
   const graceMs = cloudOpsGraceMs();
@@ -764,54 +912,57 @@ export async function sendCloudRenewalReminders() {
     return 0;
   });
 
-  const upcoming = await prisma.cloudService.findMany({
-    where: {
+  const families = { in: ["VPS" as const, "DEDICATED" as const, "HOSTING" as const] };
+  const upcoming = await servicesWithoutNotice(
+    {
       providerAccountId: { not: CLOUDOPS_CLOUDNEST_ACCOUNT_ID },
-      family: "VPS",
+      family: families,
       status: "ACTIVE",
       expiresAt: { gt: new Date(now), lte: new Date(now + 7 * DAY_MS) },
     },
-    take: 50,
-  });
+    (service) => (service.expiresAt.getTime() - now <= DAY_MS ? "D1" : "D7"),
+  );
   for (const service of upcoming) {
     const remaining = service.expiresAt.getTime() - now;
     const kind = remaining <= DAY_MS ? "D1" : "D7";
     const until = service.expiresAt.toLocaleDateString("vi-VN");
+    const noun = serviceNoun(service.family);
     const ok = await recordRenewalNotice({
       cloudServiceId: service.id,
       userId: service.userId,
       email: service.customerEmail,
       kind,
       expiresAt: service.expiresAt,
-      subject: `[KEYON] Máy VPS hết hạn ngày ${until}`,
+      subject: `[KEYON] ${noun} hết hạn ngày ${until}`,
       text:
         kind === "D1"
-          ? `Máy VPS của bạn đến hạn gia hạn ngày ${until}.`
-          : `Máy VPS của bạn sắp hết hạn ngày ${until}.`,
+          ? `${noun} của bạn đến hạn gia hạn ngày ${until}.`
+          : `${noun} của bạn sắp hết hạn ngày ${until}.`,
     });
     if (ok) sent += 1;
   }
 
   if (graceMs > 0) {
-    const inGrace = await prisma.cloudService.findMany({
-      where: {
+    const inGrace = await servicesWithoutNotice(
+      {
         providerAccountId: { not: CLOUDOPS_CLOUDNEST_ACCOUNT_ID },
-        family: "VPS",
+        family: families,
         status: "ACTIVE",
         expiresAt: { lt: new Date(now), gte: new Date(now - graceMs) },
       },
-      take: 50,
-    });
+      () => "DUE",
+    );
     for (const service of inGrace) {
       const until = service.expiresAt.toLocaleDateString("vi-VN");
+      const noun = serviceNoun(service.family);
       const ok = await recordRenewalNotice({
         cloudServiceId: service.id,
         userId: service.userId,
         email: service.customerEmail,
         kind: "DUE",
         expiresAt: service.expiresAt,
-        subject: `[KEYON] Máy VPS đã tới hạn ngày ${until}`,
-        text: `Máy VPS của bạn đã tới hạn ngày ${until}. Thời hạn gia hạn thêm hiện là ${graceHours} giờ.`,
+        subject: `[KEYON] ${noun} đã tới hạn ngày ${until}`,
+        text: `${noun} của bạn đã tới hạn ngày ${until}. Thời hạn gia hạn thêm hiện là ${graceHours} giờ.`,
       });
       if (ok) sent += 1;
     }
@@ -836,11 +987,19 @@ export async function sendCloudRenewalReminders() {
   }
 
   const failed = await prisma.cloudRenewal.findMany({
-    where: { status: "FAILED" },
-    include: { cloudService: true, orderItem: { include: { order: { select: { code: true } } } } },
-    take: 50,
+    where: {
+      status: "FAILED",
+      orderItem: { order: { status: { in: ["PAID", "FULFILLING", "COMPLETED"] } } },
+    },
+    include: {
+      cloudService: { include: { notices: { where: { kind: "RENEW_FAIL" } } } },
+      orderItem: { include: { order: { select: { code: true } } } },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
   });
   for (const renewal of failed) {
+    if (renewal.cloudService.notices.some((row) => row.expiresAt.getTime() === renewal.previousExpiresAt.getTime())) continue;
     const ok = await recordRenewalNotice({
       cloudServiceId: renewal.cloudServiceId,
       userId: renewal.cloudService.userId,
@@ -853,20 +1012,23 @@ export async function sendCloudRenewalReminders() {
     if (ok) sent += 1;
   }
 
-  const expired = await prisma.cloudService.findMany({
-    where: { providerAccountId: { not: CLOUDOPS_CLOUDNEST_ACCOUNT_ID }, family: "VPS", status: "EXPIRED" },
-    take: 50,
-  });
+  const expired = await servicesWithoutNotice(
+    { providerAccountId: { not: CLOUDOPS_CLOUDNEST_ACCOUNT_ID }, family: families, status: "EXPIRED" },
+    () => "EXPIRED",
+  );
   for (const service of expired) {
     const until = service.expiresAt.toLocaleDateString("vi-VN");
+    const noun = serviceNoun(service.family);
     const ok = await recordRenewalNotice({
       cloudServiceId: service.id,
       userId: service.userId,
       email: service.customerEmail,
       kind: "EXPIRED",
       expiresAt: service.expiresAt,
-      subject: `[KEYON] Máy VPS đã hết hạn ngày ${until}`,
-      text: `Máy VPS của bạn đã hết hạn ngày ${until}. KEYON đã ghi nhận hết hạn. Thanh toán gia hạn để dùng tiếp.`,
+      subject: `[KEYON] ${noun} đã hết hạn ngày ${until}`,
+      text: service.family === "VPS"
+        ? `${noun} của bạn đã hết hạn ngày ${until}. KEYON đã ghi nhận hết hạn. Thanh toán gia hạn để dùng tiếp.`
+        : `${noun} của bạn đã hết hạn ngày ${until}. Liên hệ hỗ trợ KEYON để gia hạn và dùng tiếp.`,
     });
     if (ok) sent += 1;
   }
@@ -876,9 +1038,14 @@ export async function sendCloudRenewalReminders() {
 
 export async function reconcileCloudExpiry() {
   const rows = await prisma.cloudResource.findMany({
-    where: { providerAccountId: CLOUDOPS_OVH_ACCOUNT_ID, providerExpiresAt: { not: null } },
+    where: {
+      providerAccountId: CLOUDOPS_OVH_ACCOUNT_ID,
+      providerExpiresAt: { not: null },
+      cloudService: { status: "ACTIVE" },
+    },
     include: { cloudService: { select: { id: true, expiresAt: true, status: true } } },
-    take: 100,
+    orderBy: { lastSyncedAt: "desc" },
+    take: 500,
   });
   let mismatched = 0;
   for (const resource of rows) {
@@ -899,12 +1066,22 @@ export async function reconcileCloudExpiry() {
 export function startCloudOpsRenewalSweeper() {
   const everyMs = Number(process.env.CLOUDOPS_RENEWAL_MS ?? 30_000);
   if (!Number.isFinite(everyMs) || everyMs <= 0) return () => {};
+  let running = false;
   const tick = () => {
+    if (running) return;
+    running = true;
+    const warn = (err: unknown) => log.warn({ err }, "cloudops renewal sweep failed");
     void runPaidCloudRenewals()
+      .catch(warn)
       .then(() => expireOverdueCloudServices())
+      .catch(warn)
       .then(() => sendCloudRenewalReminders())
+      .catch(warn)
       .then(() => reconcileCloudExpiry())
-      .catch((err) => log.warn({ err }, "cloudops renewal sweep failed"));
+      .catch(warn)
+      .finally(() => {
+        running = false;
+      });
   };
   tick();
   const timer = setInterval(tick, everyMs);

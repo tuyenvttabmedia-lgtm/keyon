@@ -54,6 +54,7 @@ async function beginOnTx(tx: Prisma.TransactionClient, input: CloudOperationInpu
         finishedAt: null,
         actorId: input.actorId ?? existing.actorId,
         actorSource: input.actorSource,
+        providerReference: existing.providerReference?.startsWith("task:") ? (input.providerReference ?? null) : undefined,
       },
     });
   }

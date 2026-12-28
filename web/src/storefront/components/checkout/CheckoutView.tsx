@@ -57,6 +57,7 @@ export type CheckoutItemInfo = {
   fulfillmentInstant: boolean;
   licenseTerm: string | null;
   cloudOrder?: boolean;
+  cloudRenewal?: boolean;
   configNote?: string | null;
 };
 
@@ -309,8 +310,8 @@ const CHECKOUT_TRUST = [
 export function CheckoutTrustBar({ cloudOrder = false }: { cloudOrder?: boolean }) {
   const items = cloudOrder
     ? [
-        { id: "t1", label: "Cấu hình theo đơn", sub: "Hệ điều hành và khu vực đã chọn" },
-        { id: "t2", label: "Cấp phát sau thanh toán", sub: "Máy sẵn sàng được xác minh riêng" },
+        { id: "t1", label: "Cấu hình theo đơn", sub: "Đúng gói và lựa chọn của bạn" },
+        { id: "t2", label: "Xử lý sau thanh toán", sub: "Theo dõi trạng thái trên đơn hàng" },
         { id: "t3", label: "Thanh toán an toàn", sub: "VietQR" },
         { id: "t4", label: "Hỗ trợ tiếng Việt", sub: "Trong giờ làm việc" },
       ]
@@ -429,7 +430,7 @@ export function CheckoutView({
                 {item.configNote ? <p className={`mt-0.5 ${CARD_META_CLASS}`}>{item.configNote}</p> : null}
                 <p className={`mt-0.5 ${CARD_META_CLASS}`}>
                   {item.cloudOrder
-                    ? "Máy được khởi tạo sau khi thanh toán được xác nhận. Thông tin truy cập giao khi máy sẵn sàng."
+                    ? "KEYON xử lý dịch vụ sau khi thanh toán được xác nhận."
                     : "Giao license sau khi thanh toán"}
                 </p>
                 <p className={`mt-2 ${CARD_META_CLASS}`}>
@@ -439,17 +440,17 @@ export function CheckoutView({
             ) : null}
 
             <section className={CARD}>
-              <h2 className={SUBSECTION_TITLE_CLASS}>{item?.cloudOrder ? "Email nhận máy" : "Email nhận license"}</h2>
+              <h2 className={SUBSECTION_TITLE_CLASS}>{item?.cloudOrder ? "Email nhận thông tin dịch vụ" : "Email nhận license"}</h2>
               <input
                 type="email"
                 readOnly
                 value={order.email}
                 className={`mt-3 w-full rounded-xl border border-border bg-surface/60 px-3.5 py-2.5 ${INPUT_TEXT_CLASS} outline-none ${TRANSITION_UI} focus:border-accent`}
-                aria-label={item?.cloudOrder ? "Email nhận máy" : "Email nhận license"}
+                aria-label={item?.cloudOrder ? "Email nhận thông tin dịch vụ" : "Email nhận license"}
               />
               <p className={`mt-2 ${CARD_META_CLASS}`}>
                 {item?.cloudOrder
-                  ? "Thông báo đơn và thông tin truy cập sẽ gửi đến email này sau khi máy sẵn sàng."
+                  ? "Thông báo đơn và trạng thái dịch vụ sẽ gửi đến email này."
                   : "Thông tin kích hoạt sẽ được gửi đến email này sau khi thanh toán."}
               </p>
             </section>
@@ -543,9 +544,15 @@ export function CheckoutView({
             </section>
 
             <p className="text-center text-sm">
-              <Link href={order.productHref} className={LINK_ACCENT_CLASS}>
-                {item?.cloudOrder ? "← Quay lại cấu hình" : "← Quay lại sản phẩm"}
-              </Link>
+              {item?.cloudRenewal ? (
+                <a href={order.productHref} className={LINK_ACCENT_CLASS}>
+                  ← Quay lại Cloud Portal
+                </a>
+              ) : (
+                <Link href={order.productHref} className={LINK_ACCENT_CLASS}>
+                  {item?.cloudOrder ? "← Quay lại cấu hình" : "← Quay lại sản phẩm"}
+                </Link>
+              )}
             </p>
           </div>
 

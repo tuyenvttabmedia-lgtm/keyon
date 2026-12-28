@@ -84,9 +84,12 @@ export async function POST(req: Request) {
           throw new AppError("Không đưa mật khẩu vào ghi chú cho khách", 400, "CUSTOMER_NOTE_SECRET");
         }
         const { verifyCloudOpsMachineReady } = await import("@/server/cloudops/ready");
+        const { assertCloudOpsHandoffOwner, recordCloudOpsHandoff } = await import("@/server/cloudops/handoff");
+        await assertCloudOpsHandoffOwner(job.orderItemId, record.serviceName);
         const ready = await verifyCloudOpsMachineReady({
           serviceName: record.serviceName,
           ipv4: record.ipv4,
+          sku: job.orderItem.variant.sku,
         });
         if (!ready.ok) {
           throw new AppError(ready.note, 409, "CLOUDOPS_NOT_READY");
@@ -98,10 +101,10 @@ export async function POST(req: Request) {
           customerNote: record.note || null,
           actorId: session.id,
         });
-        const { recordCloudOpsHandoff } = await import("@/server/cloudops/handoff");
         await recordCloudOpsHandoff({
           orderItemId: job.orderItemId,
           record,
+          verified: { hostname: ready.hostname },
         });
         await audit(
           "cloudops.manual_record",

@@ -4,26 +4,26 @@ export const CLOUDOPS_OVH_ENDPOINT = "https://ca.api.ovh.com/1.0";
 export const CLOUDOPS_PROVIDER_ACCOUNT_ID = "cloudops-ovh-we";
 
 const READ_PATH =
-  /^\/(?:auth\/time|me|vps|vps\/[A-Za-z0-9._-]+(?:\/(?:ips|serviceInfos|datacenter|images\/current))?)$/;
+  /^\/(?:auth\/time|me|vps|vps\/[A-Za-z0-9._-]+(?:\/(?:ips|serviceInfos|datacenter|images\/current))?|(?:dedicated\/server|hosting\/web)\/[A-Za-z0-9._-]+(?:\/serviceInfos)?)$/;
 
 const PROVISION_GET =
-  /^\/(?:me\/payment\/method|me\/order\/[0-9]+(?:\/(?:status|details|details\/[0-9]+))?|order\/cart\/[A-Za-z0-9-]+(?:\/(?:vps|eco|webHosting|checkout|item\/[0-9]+\/requiredConfiguration))?|dedicated\/server\/[A-Za-z0-9._-]+(?:\/serviceInfos)?|hosting\/web\/[A-Za-z0-9._-]+(?:\/serviceInfos)?)$/;
+  /^\/(?:me\/payment\/method|me\/order\/[0-9]+(?:\/(?:status|details|details\/[0-9]+))?|order\/cart\/[A-Za-z0-9-]+(?:\/(?:vps|vps\/options\?planCode=[A-Za-z0-9._-]+|eco|webHosting|checkout|item\/[0-9]+\/requiredConfiguration))?|dedicated\/server\/[A-Za-z0-9._-]+(?:\/serviceInfos)?|hosting\/web\/[A-Za-z0-9._-]+(?:\/serviceInfos)?)$/;
 
 const PROVISION_POST =
-  /^\/order\/cart(?:\/[A-Za-z0-9-]+\/(?:assign|vps|eco|webHosting|checkout|item\/[0-9]+\/configuration))?$/;
+  /^\/order\/cart(?:\/[A-Za-z0-9-]+\/(?:assign|vps|vps\/options|eco|webHosting|checkout|item\/[0-9]+\/configuration))?$/;
 
 const POWER_POST = /^\/vps\/[A-Za-z0-9._-]+\/(?:start|stop|reboot)$/;
 
 const RENEW_GET =
-  /^\/(?:me\/payment\/method(?:\/[0-9]+)?|me\/order\/[0-9]+\/status|service\/[0-9]+\/renew|vps\/[A-Za-z0-9._-]+\/serviceInfos)$/;
+  /^\/(?:me\/payment\/method(?:\/[0-9]+)?|me\/order\/[0-9]+\/status|service\/[0-9]+\/renew(?:\?includeOptions=true)?|vps\/[A-Za-z0-9._-]+\/serviceInfos)$/;
 
 const RENEW_POST =
-  /^\/(?:service\/[0-9]+\/renew|me\/order\/[0-9]+\/payWithRegisteredPaymentMean)$/;
+  /^\/(?:service\/[0-9]+\/renew|me\/order\/[0-9]+\/(?:payWithRegisteredPaymentMean|pay))$/;
 
-const RENEW_PUT = /^\/vps\/[A-Za-z0-9._-]+\/serviceInfos$/;
+const RENEW_PUT = /^\/(?:vps|dedicated\/server|hosting\/web)\/[A-Za-z0-9._-]+\/serviceInfos$/;
 
 const RECOVERY_GET =
-  /^\/vps\/[A-Za-z0-9._-]+\/(?:snapshot|automatedBackup|automatedBackup\/restorePoints\?state=available|tasks|tasks\/[0-9]+)$/;
+  /^\/vps\/[A-Za-z0-9._-]+\/(?:option|snapshot|automatedBackup|automatedBackup\/restorePoints\?state=available|tasks|tasks\/[0-9]+)$/;
 
 const RECOVERY_POST =
   /^\/vps\/[A-Za-z0-9._-]+\/(?:getConsoleUrl|createSnapshot|snapshot\/revert|automatedBackup\/restore)$/;
@@ -53,7 +53,14 @@ let transport: OvhTransport = (input, init) => fetch(input, init);
 let timeDeltaSec = 0;
 let timeLoaded = false;
 
+let transportMocked = false;
+
+export function ovhTransportMocked() {
+  return transportMocked;
+}
+
 export function setOvhTransportForTest(next: OvhTransport | null) {
+  transportMocked = Boolean(next);
   transport = next ?? ((input, init) => fetch(input, init));
   timeDeltaSec = 0;
   timeLoaded = false;
@@ -112,6 +119,24 @@ async function ovhSigned(
   body: string,
   timeoutMs: number,
 ): Promise<unknown> {
+  if (method !== "GET") return ovhSignedOnce(credentials, method, path, body, timeoutMs);
+  try {
+    return await ovhSignedOnce(credentials, method, path, body, timeoutMs);
+  } catch (error) {
+    if (!transportMocked && error instanceof OvhHttpError && error.message === "OVH response interrupted") {
+      return ovhSignedOnce(credentials, method, path, body, timeoutMs);
+    }
+    throw error;
+  }
+}
+
+async function ovhSignedOnce(
+  credentials: OvhCredentials,
+  method: "GET" | "POST" | "PUT" | "DELETE",
+  path: string,
+  body: string,
+  timeoutMs: number,
+): Promise<unknown> {
   await loadTimeDelta(credentials.endpoint);
   const url = `${endpointBase(credentials.endpoint)}${path}`;
   const timestamp = Math.floor(Date.now() / 1000) + timeDeltaSec;
@@ -146,12 +171,21 @@ async function ovhSigned(
     throw new OvhHttpError(0, "OVH unreachable");
   }
 
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    throw new OvhHttpError(0, "OVH response interrupted");
+  }
   if (!response.ok) {
     throw new OvhHttpError(response.status, `OVH request failed (${response.status})`);
   }
   if (!text) return null;
-  return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new OvhHttpError(0, "OVH response invalid");
+  }
 }
 
 export async function ovhGet(

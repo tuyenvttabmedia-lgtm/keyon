@@ -8,8 +8,11 @@ export function startCloudOpsSyncSweeper() {
   const everyMs = Number(process.env.CLOUDOPS_SYNC_MS ?? 300_000);
   if (!Number.isFinite(everyMs) || everyMs <= 0) return;
 
-  const tick = () => {
-    void syncCloudOpsResources()
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    await syncCloudOpsResources()
       .then((result) => {
         if (!result.configured) return;
         log.info(
@@ -24,12 +27,13 @@ export function startCloudOpsSyncSweeper() {
         );
       })
       .catch((err) => log.warn({ err }, "cloudops read-only sync failed"));
-    void reconcileOpenCloudProvisions().catch((err) =>
+    await reconcileOpenCloudProvisions().catch((err) =>
       log.warn({ err }, "cloudops provision reconcile failed"),
     );
+    running = false;
   };
 
-  const timer = setInterval(tick, everyMs);
+  const timer = setInterval(() => void tick(), everyMs);
   timer.unref?.();
   return () => clearInterval(timer);
 }

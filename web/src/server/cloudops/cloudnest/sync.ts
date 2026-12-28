@@ -10,16 +10,14 @@ import {
   cloudNestErrorCode,
   cloudNestFailureNote,
   cloudNestProvider,
-  syncCloudNestResource,
-  vnDateLabel,
 } from "@/server/cloudops/cloudnest/common";
-import { updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
+import { applyCloudNestMachineState } from "@/server/cloudops/cloudnest/delivery";
 import { isCloudNestLifecycleOperation, settleCloudNestOperation } from "@/server/cloudops/cloudnest/lifecycle";
 import { reconcileCloudNestProvision, runCloudNestProvisions } from "@/server/cloudops/cloudnest/provision";
-import { cloudNestDeleteAfter } from "@/server/cloudops/cloudnest/renewal";
 import { notifyCloudCustomer } from "@/server/cloudops/customer-notice";
+import { finishCloudOperation } from "@/server/cloudops/operations";
 import { cloudProviderModeAllowed } from "@/server/cloudops/providers";
-import { verifyCloudNestWebhook } from "@/server/cloudops/providers/cloudnest-client";
+import { CloudNestHttpError, verifyCloudNestWebhook } from "@/server/cloudops/providers/cloudnest-client";
 import { readCloudProviderSecret } from "@/server/cloudops/providers/secrets";
 import type { CloudProviderAdapter } from "@/server/cloudops/providers/types";
 import { findConflictingCloudOperation } from "@/server/cloudops/resource-lock";
@@ -94,8 +92,12 @@ export async function syncCloudNestService(resourceId: string, provider: CloudPr
   try {
     machine = await provider.readMachine(resource.providerResourceId);
   } catch (error) {
-    if (cloudNestErrorCode(error) === "not_found") {
+    if (cloudNestErrorCode(error) === "not_found" || (error instanceof CloudNestHttpError && error.status === 404)) {
       await prisma.cloudResource.update({ where: { id: resource.id }, data: { status: "MISSING", lastSyncedAt: new Date() } });
+      const stuck = await findConflictingCloudOperation(service.id);
+      if (stuck && isCloudNestLifecycleOperation(stuck.type)) {
+        await finishCloudOperation(stuck.id, { status: "FAILED", safeErrorCode: "NOT_FOUND", safeErrorMessage: "Không tìm thấy máy", retryEligible: false });
+      }
       await openCloudOpsAlert({
         level: "error",
         code: "CLOUDNEST_MACHINE_MISSING",
@@ -107,8 +109,7 @@ export async function syncCloudNestService(resourceId: string, provider: CloudPr
     }
     throw error;
   }
-  await syncCloudNestResource(resource.id, machine);
-  if (machine.ipv4 && machine.ipv4 !== resource.ipv4) await updateCloudNestDelivery(service.orderItemId, { ipv4: machine.ipv4 });
+  await applyCloudNestMachineState(resource.id, machine);
 
   if (machine.autoRenew && machine.state !== "terminated") {
     try {
@@ -137,14 +138,6 @@ export async function syncCloudNestService(resourceId: string, provider: CloudPr
       title: `Máy VPS đã bị xóa — ${name}`,
       body: "Máy VPS của bạn đã bị xóa sau thời gian chờ gia hạn.",
       href: `/account/assets#deleted-${service.id}`,
-    });
-  } else if (machine.state === "suspended" && resource.providerState !== "suspended") {
-    await notifyCloudCustomer({
-      userId: service.userId,
-      email: service.customerEmail,
-      title: `Máy VPS đã tạm ngưng — ${name}`,
-      body: `Máy VPS của bạn đang tạm ngưng. Máy và dữ liệu sẽ bị xóa vào khoảng ngày ${vnDateLabel(cloudNestDeleteAfter(service.expiresAt, machine))} nếu chưa được khôi phục.`,
-      href: `/account/assets#suspended-${service.id}-${service.expiresAt.getTime()}`,
     });
   } else if (machine.state === "error") {
     await openCloudOpsAlert({
@@ -250,6 +243,8 @@ export async function syncCloudNestResources(provider: CloudProviderAdapter, for
     } catch (error) {
       failed += 1;
       log.warn({ err: cloudNestFailureNote(error), resourceId: resource.id }, "cloudnest sync failed");
+      // Move a failing machine to the back of the queue.
+      await prisma.cloudResource.updateMany({ where: { id: resource.id }, data: { lastSyncedAt: new Date() } }).catch(() => undefined);
     }
   }
   return { synced: resources.length - failed, failed };
@@ -260,8 +255,12 @@ let lastBalanceAt = 0;
 export async function runCloudNestSweep(provision: (orderItemId: string) => Promise<CloudOpsProvisionResult>) {
   const provider = await cloudNestProvider();
   if (!provider) return;
-  await processCloudNestWebhooks(provider);
-  await runCloudNestProvisions(provision);
+  await processCloudNestWebhooks(provider).catch((err) =>
+    log.warn({ err: err instanceof Error ? err.message : "webhooks failed" }, "cloudnest webhooks failed"),
+  );
+  await runCloudNestProvisions(provision).catch((err) =>
+    log.warn({ err: err instanceof Error ? err.message : "provisions failed" }, "cloudnest provisions failed"),
+  );
   const sync = await syncCloudNestResources(provider);
   if (Date.now() - lastBalanceAt > BALANCE_EVERY_MS) {
     lastBalanceAt = Date.now();

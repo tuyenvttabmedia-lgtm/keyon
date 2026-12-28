@@ -1,7 +1,7 @@
 import type { CloudProvisionAttempt, CloudProvisionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { childLogger } from "@/lib/logger";
-import { CLOUDOPS_VN_REGION, CLOUDOPS_VN_SKUS, cloudOpsVnOsFromTitle, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { CLOUDOPS_VN_REGION, CLOUDOPS_VN_SKUS, cloudOpsVnOsFromTitle, cloudOpsVnOsTemplate, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
 import { openCloudOpsAlert, resolveCloudOpsAlerts } from "@/server/cloudops/alerts";
 import {
   CLOUDNEST_ID,
@@ -40,6 +40,15 @@ async function mark(attempt: CloudProvisionAttempt, status: CloudProvisionStatus
     where: { id: attempt.id },
     data: { status, errorNote: note ? clipNote(note) : null, ...extra },
   });
+  return result(row.orderItemId, row.status, row.errorNote, row.serviceName);
+}
+
+async function failPreCheckout(attempt: CloudProvisionAttempt, note: string) {
+  await prisma.cloudProvisionAttempt.updateMany({
+    where: { id: attempt.id, status: "RUNNING", checkoutStartedAt: null },
+    data: { status: "FAILED", errorNote: clipNote(note) },
+  });
+  const row = await prisma.cloudProvisionAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
   return result(row.orderItemId, row.status, row.errorNote, row.serviceName);
 }
 
@@ -107,19 +116,19 @@ export async function provisionPaidCloudNestOrder(orderItemId: string): Promise<
   if (claimed.count !== 1) return result(orderItemId, attempt.status, attempt.errorNote ?? "Đang cấp phát", attempt.serviceName);
 
   const mapping = await readMappedVnPlan(item.variant.sku);
-  if (!mapping) return mark(attempt, "FAILED", "SKU chưa khớp plan cấp phát");
+  if (!mapping) return failPreCheckout(attempt, "SKU chưa khớp plan cấp phát");
   const os = cloudOpsVnOsFromTitle(item.title, item.variant.sku);
   const input = os ? cloudNestOrderInput(mapping, os, cloudNestHostname(item.id)) : null;
-  if (!input) return mark(attempt, "FAILED", "Đơn thiếu hệ điều hành hợp lệ");
+  if (!input) return failPreCheckout(attempt, "Đơn thiếu hệ điều hành hợp lệ");
 
   try {
     const plan = await readCloudNestPlan(provider, mapping.planCode);
-    if (plan === null) return mark(attempt, "FAILED", "CloudNest không còn bán gói này");
-    if (plan?.soldOut || plan?.termsOff.includes(String(mapping.termMonths))) return mark(attempt, "FAILED", "CloudNest tạm hết chỗ cho gói này");
+    if (plan === null) return failPreCheckout(attempt, "CloudNest không còn bán gói này");
+    if (plan?.soldOut || plan?.termsOff.includes(String(mapping.termMonths))) return failPreCheckout(attempt, "CloudNest tạm hết chỗ cho gói này");
     const quote = await provider.quote(input);
-    if (!quote.osFits) return mark(attempt, "FAILED", "Cấu hình máy chưa đủ cho hệ điều hành đã chọn");
+    if (!quote.osFits) return failPreCheckout(attempt, "Cấu hình máy chưa đủ cho hệ điều hành đã chọn");
     if (!cloudNestCostAcceptable(item.variant.sku, item.unitPriceVnd, quote.total.amount)) {
-      return mark(attempt, "FAILED", `Giá vốn CloudNest ${quote.total.amount.toLocaleString("vi-VN")}đ vượt ngưỡng cho phép`);
+      return failPreCheckout(attempt, `Giá vốn CloudNest ${quote.total.amount.toLocaleString("vi-VN")}đ vượt ngưỡng cho phép`);
     }
     if (!quote.affordable) {
       await openCloudOpsAlert({
@@ -128,14 +137,18 @@ export async function provisionPaidCloudNestOrder(orderItemId: string): Promise<
         message: "Số dư ví CloudNest không đủ để cấp máy cho đơn đã thanh toán.",
         correlationId: "cloudnest-balance",
       });
-      return mark(attempt, "FAILED", "Số dư ví CloudNest không đủ");
+      return failPreCheckout(attempt, "Số dư ví CloudNest không đủ");
     }
     await saveCost(attempt.id, orderItemId, quote.total.amount, null);
   } catch (error) {
-    return mark(attempt, "FAILED", cloudNestFailureNote(error));
+    return failPreCheckout(attempt, cloudNestFailureNote(error));
   }
 
-  await prisma.cloudProvisionAttempt.update({ where: { id: attempt.id }, data: { checkoutStartedAt: new Date() } });
+  const started = await prisma.cloudProvisionAttempt.updateMany({
+    where: { id: attempt.id, status: "RUNNING", checkoutStartedAt: null },
+    data: { checkoutStartedAt: new Date() },
+  });
+  if (started.count !== 1) return reconcileCloudNestProvision(orderItemId);
   let created;
   try {
     created = await provider.provision(input, attempt.idempotencyKey);
@@ -181,6 +194,8 @@ async function attachMachine(item: Item, machine: ProviderMachine, os: string, p
   const cost = item.cloudProvisionAttempt?.cost;
   const costVnd = cost ? vndCost(Math.round(cost.amountCents / 100)).costVnd : item.variant.costVnd;
   if (item.cloudService) {
+    const linked = item.cloudService.resources[0];
+    if (linked && linked.providerResourceId !== machine.id) throw new Error("Đơn đã gắn với máy khác");
     await prisma.cloudService.update({ where: { id: item.cloudService.id }, data: { expiresAt } });
     await prisma.cloudResource.updateMany({
       where: { cloudServiceId: item.cloudService.id },
@@ -243,8 +258,14 @@ export async function reconcileCloudNestProvision(orderItemId: string): Promise<
   }
   if (attempt.status === "RUNNING") {
     if (Date.now() - attempt.updatedAt.getTime() < STALE_MS) return result(orderItemId, "RUNNING", "Đang cấp phát", attempt.serviceName);
-    if (!attempt.checkoutStartedAt) return mark(attempt, "FAILED", "Lần cấp phát bị gián đoạn trước khi đặt máy");
-    return mark(attempt, "UNKNOWN", "Cần đối soát sau khi bị gián đoạn");
+    await prisma.cloudProvisionAttempt.updateMany({
+      where: { id: attempt.id, status: "RUNNING", updatedAt: attempt.updatedAt, checkoutStartedAt: attempt.checkoutStartedAt },
+      data: attempt.checkoutStartedAt
+        ? { status: "UNKNOWN", errorNote: "Cần đối soát sau khi bị gián đoạn" }
+        : { status: "FAILED", errorNote: "Lần cấp phát bị gián đoạn trước khi đặt máy" },
+    });
+    const row = await prisma.cloudProvisionAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    return result(orderItemId, row.status, row.errorNote, row.serviceName);
   }
   if (!attempt.serviceName) {
     if (attempt.status === "UNKNOWN" || attempt.checkoutStartedAt) {
@@ -255,13 +276,17 @@ export async function reconcileCloudNestProvision(orderItemId: string): Promise<
     return result(orderItemId, attempt.status, attempt.errorNote);
   }
 
+  const waiting = async (status: string, note: string, ipv4: string | null = null) => {
+    await prisma.cloudProvisionAttempt.updateMany({ where: { id: attempt.id, status: attempt.status }, data: { updatedAt: new Date() } });
+    return result(orderItemId, status, note, attempt.serviceName, ipv4);
+  };
   const provider = await cloudNestProvider();
-  if (!provider) return result(orderItemId, attempt.status, "Tài khoản CloudNest chưa sẵn sàng", attempt.serviceName);
+  if (!provider) return waiting(attempt.status, "Tài khoản CloudNest chưa sẵn sàng");
   let machine: ProviderMachine;
   try {
     machine = await provider.readMachine(attempt.serviceName);
   } catch (error) {
-    return result(orderItemId, attempt.status, cloudNestFailureNote(error), attempt.serviceName);
+    return waiting(attempt.status, cloudNestFailureNote(error));
   }
   if (machine.state === "error" || machine.state === "terminated") {
     await openCloudOpsAlert({
@@ -281,8 +306,7 @@ export async function reconcileCloudNestProvision(orderItemId: string): Promise<
         correlationId: `cloudnest-provision:${attempt.id}`,
       });
     }
-    await prisma.cloudProvisionAttempt.updateMany({ where: { id: attempt.id, status: "WAITING_MACHINE" }, data: { updatedAt: new Date() } });
-    return result(orderItemId, "WAITING_MACHINE", "Máy đã đặt, đang chờ sẵn sàng", attempt.serviceName, machine.ipv4 || null);
+    return waiting("WAITING_MACHINE", "Máy đã đặt, đang chờ sẵn sàng", machine.ipv4 || null);
   }
   if (machine.autoRenew) await disableAutoRenew(provider, machine.id);
 
@@ -290,21 +314,23 @@ export async function reconcileCloudNestProvision(orderItemId: string): Promise<
   const mapping = await readMappedVnPlan(item.variant.sku);
   if (!os || !mapping) return mark(attempt, "UNKNOWN", "Đơn thiếu hệ điều hành hoặc ánh xạ gói");
   const access = await provider.readAccess(machine.id).catch(() => null);
-  if (!access) return result(orderItemId, "WAITING_MACHINE", "Đang chờ mật khẩu máy", attempt.serviceName, machine.ipv4);
+  if (!access) return waiting("WAITING_MACHINE", "Đang chờ mật khẩu máy", machine.ipv4);
 
   let serviceId: string;
   try {
     serviceId = await attachMachine(item, machine, os, mapping.planCode);
   } catch (error) {
-    const fresh = await prisma.cloudService.findUnique({ where: { orderItemId }, select: { id: true } });
-    if (!fresh) return mark(attempt, "UNKNOWN", error instanceof Error ? error.message : "Chưa gắn được máy vào dịch vụ");
+    const fresh = await prisma.cloudService.findUnique({ where: { orderItemId }, select: { id: true, resources: { select: { providerResourceId: true } } } });
+    if (!fresh || !fresh.resources.some((row) => row.providerResourceId === machine.id)) {
+      return mark(attempt, "UNKNOWN", error instanceof Error ? error.message : "Chưa gắn được máy vào dịch vụ");
+    }
     serviceId = fresh.id;
   }
   const delivered = await deliverCloudNestAccess(
     orderItemId,
     cloudNestDeliveryRecord({ orderItemId, ipv4: machine.ipv4, os, access, expiresAt: machine.expiresAt }),
   );
-  if (!delivered) return result(orderItemId, "WAITING_MACHINE", "Chưa có việc giao cho đơn", attempt.serviceName, machine.ipv4);
+  if (!delivered) return waiting("WAITING_MACHINE", "Chưa có việc giao cho đơn", machine.ipv4);
 
   const done = await prisma.cloudProvisionAttempt.updateMany({
     where: { id: attempt.id, status: { not: "SUCCEEDED" } },
@@ -355,7 +381,24 @@ export async function linkCloudNestMachine(orderItemId: string, machineRef: stri
     select: { id: true },
   });
   if (taken || otherAttempt) throw new Error("Máy này đã gắn với dịch vụ khác");
-  await mark(attempt, "WAITING_MACHINE", "Đã gắn máy thủ công", { serviceName: machine.id });
+  if (item.cloudService) throw new Error("Đơn này đã gắn máy");
+  if (machine.state === "terminated" || machine.state === "error") throw new Error("Máy CloudNest này không dùng được");
+  const parsed = parseCloudOpsVnSku(item.variant.sku);
+  if (!parsed) throw new Error("Đơn này không thuộc catalog cloud đang bán");
+  const hostname = machine.hostname.toLowerCase();
+  if (hostname.startsWith("keyon-") && hostname !== cloudNestHostname(orderItemId)) {
+    throw new Error("Máy này được tạo cho một đơn khác");
+  }
+  if (machine.osFamily && machine.osFamily.toLowerCase() !== parsed.family) throw new Error("Hệ điều hành của máy không khớp đơn");
+  if (machine.termMonths && machine.termMonths !== parsed.term) throw new Error("Chu kỳ của máy không khớp đơn");
+  const os = cloudOpsVnOsFromTitle(item.title, item.variant.sku);
+  const template = os ? cloudOpsVnOsTemplate(os) : null;
+  if (template && machine.osTemplate && machine.osTemplate !== template) throw new Error("Hệ điều hành của máy không khớp đơn");
+  const linked = await prisma.cloudProvisionAttempt.updateMany({
+    where: { id: attempt.id, status: { in: ["UNKNOWN", "WAITING_MACHINE"] }, serviceName: attempt.serviceName },
+    data: { status: "WAITING_MACHINE", errorNote: "Đã gắn máy thủ công", serviceName: machine.id },
+  });
+  if (linked.count !== 1) throw new Error("Lần cấp phát vừa thay đổi. Tải lại rồi thử lại.");
   return reconcileCloudNestProvision(orderItemId);
 }
 
@@ -395,14 +438,23 @@ export async function runCloudNestProvisions(provision: (orderItemId: string) =>
   if (!provider) return 0;
   await queueCloudNestProvisionIntents();
   const open = await prisma.cloudProvisionAttempt.findMany({
-    where: { providerAccountId: CLOUDNEST_ID, status: { in: ["WAITING_MACHINE", "RUNNING"] } },
+    where: {
+      providerAccountId: CLOUDNEST_ID,
+      OR: [
+        { status: { in: ["WAITING_MACHINE", "RUNNING"] } },
+        { status: "UNKNOWN", serviceName: { not: null }, updatedAt: { lt: new Date(Date.now() - RETRY_FAILED_MS) } },
+      ],
+    },
     orderBy: { updatedAt: "asc" },
     take: 20,
   });
   for (const row of open) {
-    await reconcileCloudNestProvision(row.orderItemId).catch((error) =>
-      log.warn({ err: error instanceof Error ? error.message : "reconcile failed", orderItemId: row.orderItemId }, "cloudnest reconcile failed"),
-    );
+    await reconcileCloudNestProvision(row.orderItemId).catch(async (error) => {
+      log.warn({ err: error instanceof Error ? error.message : "reconcile failed", orderItemId: row.orderItemId }, "cloudnest reconcile failed");
+      if (row.status !== "RUNNING") {
+        await prisma.cloudProvisionAttempt.updateMany({ where: { id: row.id, status: row.status }, data: { updatedAt: new Date() } }).catch(() => undefined);
+      }
+    });
   }
   if (!cloudNestGateOpen(provider, "auto_provision") || !cloudNestGateOpen(provider, "provision")) return 0;
   const ready = await prisma.cloudProvisionAttempt.findMany({
@@ -412,13 +464,27 @@ export async function runCloudNestProvisions(provision: (orderItemId: string) =>
       OR: [{ status: "QUEUED" }, { status: "FAILED", updatedAt: { lt: new Date(Date.now() - RETRY_FAILED_MS) } }],
       orderItem: { cloudRenewal: { is: null }, order: { status: { in: ["PAID", "FULFILLING", "COMPLETED"] } } },
     },
-    orderBy: { createdAt: "asc" },
-    take: 5,
+    orderBy: { updatedAt: "asc" },
+    take: 10,
   });
   for (const row of ready) {
-    await provision(row.orderItemId).catch((error) =>
-      log.warn({ err: error instanceof Error ? error.message : "provision failed", orderItemId: row.orderItemId }, "cloudnest provision failed"),
-    );
+    try {
+      const outcome = await provision(row.orderItemId);
+      if (outcome.status === "FAILED") {
+        await prisma.cloudProvisionAttempt.updateMany({
+          where: { id: row.id, status: { in: ["QUEUED", "FAILED"] }, checkoutStartedAt: null },
+          data: { status: "FAILED", errorNote: outcome.note ? clipNote(outcome.note) : row.errorNote, updatedAt: new Date() },
+        });
+      }
+    } catch (error) {
+      log.warn({ err: error instanceof Error ? error.message : "provision failed", orderItemId: row.orderItemId }, "cloudnest provision failed");
+      await prisma.cloudProvisionAttempt
+        .updateMany({
+          where: { id: row.id, status: { in: ["QUEUED", "FAILED"] }, checkoutStartedAt: null },
+          data: { status: "FAILED", errorNote: "Chưa cấp phát được máy" },
+        })
+        .catch(() => undefined);
+    }
   }
   return ready.length;
 }

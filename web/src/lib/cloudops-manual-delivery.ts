@@ -9,7 +9,10 @@ import {
   CLOUDOPS_PILOT_DATACENTER_LABEL,
 } from "@/lib/cloudops-pilot";
 import {
+  cloudOpsHostingDomainFromTitle,
   cloudOpsOrderOsAllowed,
+  cloudOpsSkuTermMonths,
+  isCloudOpsDedicatedSku,
   isCloudOpsHostingSku,
   isCloudOpsLiveSku,
 } from "@/lib/cloudops-order";
@@ -31,6 +34,8 @@ export type CloudOpsManualRecord = {
   password: string;
   expiresOn: string;
   note: string;
+  /** Absent on VPS records. Hosting keeps the domain in `os` and the panel URL in `datacenter`. */
+  family?: "dedicated" | "hosting";
 };
 
 export type CloudOpsManualConfirm = {
@@ -113,7 +118,7 @@ export function parseCloudOpsManualInput(
   plain: string,
   expected: { sku: string; orderTitle: string },
 ): CloudOpsManualRecord {
-  if (!isCloudOpsLiveSku(expected.sku) || isCloudOpsHostingSku(expected.sku)) {
+  if (!isCloudOpsLiveSku(expected.sku)) {
     throw new Error("SKU này không thuộc đơn máy chủ cloud");
   }
   let raw: unknown;
@@ -141,27 +146,38 @@ export function parseCloudOpsManualInput(
     throw new Error("Cần xác nhận đã thanh toán, đã tạo đúng một máy và đúng hệ điều hành");
   }
 
-  const expectedOs = cloudOpsOsFromOrderTitle(expected.orderTitle, expected.sku);
+  const hosting = isCloudOpsHostingSku(expected.sku);
+  const expectedOs = hosting
+    ? cloudOpsHostingDomainFromTitle(expected.orderTitle)
+    : cloudOpsOsFromOrderTitle(expected.orderTitle, expected.sku);
   if (!expectedOs) {
-    throw new Error("Đơn chưa có hệ điều hành pilot");
+    throw new Error(hosting ? "Đơn Hosting chưa có tên miền" : "Đơn chưa có hệ điều hành pilot");
   }
 
-  const serviceName = textField(obj.serviceName, "tên máy", 3, 120);
+  const serviceName = textField(obj.serviceName, hosting ? "tên dịch vụ" : "tên máy", 3, 120);
   if (!SERVICE_NAME.test(serviceName)) {
-    throw new Error("Tên máy không hợp lệ");
+    throw new Error(hosting ? "Tên dịch vụ không hợp lệ" : "Tên máy không hợp lệ");
   }
   const ipv4 = textField(obj.ipv4, "IPv4", 7, 15);
   if (!ipv4Ok(ipv4)) {
     throw new Error("IPv4 không hợp lệ");
   }
-  const os = textField(obj.os, "hệ điều hành", 3, 80);
+  const os = hosting ? textField(obj.os, "tên miền", 3, 253) : textField(obj.os, "hệ điều hành", 3, 80);
   if (os !== expectedOs) {
-    throw new Error("Hệ điều hành không khớp đơn hàng");
+    throw new Error(hosting ? "Tên miền không khớp đơn hàng" : "Hệ điều hành không khớp đơn hàng");
   }
-  const datacenter = textField(obj.datacenter, "datacenter", 3, 40);
-  const expectedDatacenter = cloudOpsDatacenterLabelFromOrderTitle(expected.orderTitle);
-  if (datacenter !== expectedDatacenter) {
-    throw new Error("Datacenter không khớp đơn hàng");
+  let datacenter: string;
+  if (hosting) {
+    datacenter = textField(obj.datacenter, "địa chỉ FTP hoặc trang quản trị", 3, 160);
+    if (!/^(?:https:\/\/|ftp:\/\/)?[a-z0-9][a-z0-9.-]*(?::\d{2,5})?(?:\/[^\s]*)?$/i.test(datacenter)) {
+      throw new Error("Địa chỉ FTP hoặc trang quản trị không hợp lệ");
+    }
+  } else {
+    datacenter = textField(obj.datacenter, "datacenter", 3, 40);
+    const expectedDatacenter = cloudOpsDatacenterLabelFromOrderTitle(expected.orderTitle);
+    if (datacenter !== expectedDatacenter) {
+      throw new Error("Datacenter không khớp đơn hàng");
+    }
   }
   const username = textField(obj.username, "tài khoản", 1, 64);
   const password = textField(obj.password, "mật khẩu", 6, 128);
@@ -181,6 +197,7 @@ export function parseCloudOpsManualInput(
     password,
     expiresOn,
     note,
+    ...(hosting ? { family: "hosting" as const } : isCloudOpsDedicatedSku(expected.sku) ? { family: "dedicated" as const } : {}),
   };
 }
 
@@ -189,6 +206,8 @@ export function serializeCloudOpsManualRecord(record: CloudOpsManualRecord): str
 }
 
 export function cloudOpsManualDisplayHint(record: CloudOpsManualRecord): string {
+  if (record.family === "hosting") return `Hosting · ${record.os}`;
+  if (record.family === "dedicated") return `Máy chủ riêng · ${record.ipv4}`;
   return `VPS · ${record.ipv4}`;
 }
 
@@ -212,6 +231,18 @@ export function formatCloudOpsCustomerPayload(plain: string): string | null {
   if (!isCloudOpsManualPayload(plain)) return null;
   try {
     const obj = JSON.parse(plain) as Partial<CloudOpsManualRecord>;
+    if (obj.family === "hosting") {
+      const lines = [
+        `Tên miền: ${obj.os ?? ""}`,
+        `Địa chỉ truy cập: ${obj.datacenter ?? ""}`,
+        `IPv4 trỏ tên miền: ${obj.ipv4 ?? ""}`,
+        `Tài khoản: ${obj.username ?? ""}`,
+        `Mật khẩu: ${obj.password ?? ""}`,
+        `Hạn dùng: ${obj.expiresOn ?? ""}`,
+      ];
+      if (obj.note) lines.push(`Ghi chú: ${obj.note}`);
+      return lines.join("\n");
+    }
     const lines = [
       `Địa chỉ IPv4: ${obj.ipv4 ?? ""}`,
       `Tên máy: ${obj.serviceName ?? ""}`,
@@ -262,7 +293,7 @@ export function presentCloudCustomerDelivery(plain: string): string {
 }
 
 export function suggestedCloudOpsExpiry(sku: string, from = new Date()): string {
-  const months = sku.endsWith("-1Y") ? 12 : sku.endsWith("-6M") ? 6 : 1;
+  const months = cloudOpsSkuTermMonths(sku) ?? (isCloudOpsHostingSku(sku) ? 12 : 1);
   const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, from.getUTCDate()));
   return next.toISOString().slice(0, 10);
 }

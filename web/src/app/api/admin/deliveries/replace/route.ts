@@ -11,7 +11,7 @@ import {
   serializeCloudOpsManualRecord,
   type CloudOpsManualRecord,
 } from "@/lib/cloudops-manual-delivery";
-import { recordCloudOpsHandoff } from "@/server/cloudops/handoff";
+import { assertCloudOpsHandoffOwner, recordCloudOpsHandoff } from "@/server/cloudops/handoff";
 
 const schema = z.object({
   deliveryId: z.string().min(1),
@@ -56,6 +56,23 @@ export async function POST(req: Request) {
       }
     }
 
+    let verified: { hostname: string } | null = null;
+    if (record) {
+      const renewal = await prisma.cloudRenewal.findUnique({ where: { orderItemId: current.orderItemId }, select: { id: true } });
+      if (renewal) throw new AppError("Không thay thông tin bàn giao của đơn gia hạn", 409, "CLOUDOPS_RENEWAL");
+      await assertCloudOpsHandoffOwner(current.orderItemId, record.serviceName);
+      const { verifyCloudOpsMachineReady } = await import("@/server/cloudops/ready");
+      const ready = await verifyCloudOpsMachineReady({
+        serviceName: record.serviceName,
+        ipv4: record.ipv4,
+        sku: current.orderItem.variant.sku,
+      });
+      if (!ready.ok) {
+        throw new AppError(ready.note, 409, "CLOUDOPS_NOT_READY");
+      }
+      verified = { hostname: ready.hostname };
+    }
+
     const delivery = await replaceDelivery({
       deliveryId: body.deliveryId,
       plainPayload,
@@ -63,17 +80,10 @@ export async function POST(req: Request) {
       reason: body.reason,
     });
     if (record) {
-      const { verifyCloudOpsMachineReady } = await import("@/server/cloudops/ready");
-      const ready = await verifyCloudOpsMachineReady({
-        serviceName: record.serviceName,
-        ipv4: record.ipv4,
-      });
-      if (!ready.ok) {
-        throw new AppError(ready.note, 409, "CLOUDOPS_NOT_READY");
-      }
       await recordCloudOpsHandoff({
         orderItemId: current.orderItemId,
         record,
+        verified,
       });
     }
     return NextResponse.json({ ok: true, deliveryId: delivery.id });

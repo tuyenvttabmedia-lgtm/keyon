@@ -1,6 +1,6 @@
 import type { CloudProductFamily, CloudResourceKind } from "@prisma/client";
 
-export const CLOUDOPS_FAMILIES = ["VPS", "DEDICATED", "PUBLIC_CLOUD"] as const;
+export const CLOUDOPS_FAMILIES = ["VPS", "DEDICATED", "PUBLIC_CLOUD", "HOSTING"] as const;
 
 export function isCloudProductFamily(value: string): value is CloudProductFamily {
   return (CLOUDOPS_FAMILIES as readonly string[]).includes(value);
@@ -9,6 +9,7 @@ export function isCloudProductFamily(value: string): value is CloudProductFamily
 export function cloudFamilyLabel(family: CloudProductFamily | string) {
   if (family === "DEDICATED") return "Dedicated Server";
   if (family === "PUBLIC_CLOUD") return "Public Cloud";
+  if (family === "HOSTING") return "Hosting";
   return "VPS";
 }
 
@@ -23,6 +24,7 @@ export function cloudResourceKindLabel(kind: CloudResourceKind | string) {
     PUBLIC_IP: "IP công cộng",
     SNAPSHOT: "Ảnh chụp",
     BACKUP: "Sao lưu",
+    HOSTING: "Hosting",
   };
   return labels[kind] ?? "Tài nguyên";
 }
@@ -35,6 +37,11 @@ export function cloudFamilyLifecycleLabel(input: {
 }) {
   if (input.family === "VPS") return null;
   if (input.status === "CANCELLED") return "Đã hủy";
+  if (input.family === "HOSTING") {
+    if (input.status === "EXPIRED") return "Đã hết hạn";
+    if (input.expiresAt.getTime() < Date.now()) return "Đã tới hạn";
+    return "Đang dùng";
+  }
   if (input.family === "DEDICATED") {
     switch (input.lifecyclePhase) {
       case "SETUP":
@@ -52,7 +59,8 @@ export function cloudFamilyLifecycleLabel(input: {
       case "EXPIRED":
         return "Đã hết hạn";
       default:
-        return input.status === "EXPIRED" ? "Đã hết hạn" : "Đã ghi nhận";
+        if (input.status === "EXPIRED") return "Đã hết hạn";
+        return input.expiresAt.getTime() < Date.now() ? "Đã tới hạn" : "Đang dùng";
     }
   }
   switch (input.lifecyclePhase) {

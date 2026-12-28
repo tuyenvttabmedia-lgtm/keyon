@@ -48,6 +48,7 @@ export async function loadCheckoutContext(orderId: string): Promise<LoadedChecko
         items: {
           include: {
             variant: { include: { product: { include: { brand: true } } } },
+            cloudRenewal: { select: { id: true } },
           },
         },
         payments: { orderBy: { createdAt: "desc" }, take: 1 },
@@ -111,8 +112,9 @@ export async function loadCheckoutContext(orderId: string): Promise<LoadedChecko
       code: order.code,
       email: emailForUi,
       totalVnd: order.totalVnd,
-      productHref:
-        product && line && isCloudOpsLiveSku(line.variant.sku)
+      productHref: line?.cloudRenewal
+        ? "/portal/vps"
+        : product && line && isCloudOpsLiveSku(line.variant.sku)
           ? `/products/${product.slug}/configure?plan=${encodeURIComponent(cloudPlanName(line.variant.name))}`
           : product
             ? `/products/${product.slug}`
@@ -134,8 +136,10 @@ export async function loadCheckoutContext(orderId: string): Promise<LoadedChecko
             fulfillmentInstant: line.variant.fulfillmentStrategy === "INSTANT",
             licenseTerm: line.variant.licenseTerm,
             cloudOrder: isCloudOpsLiveSku(line.variant.sku),
+            cloudRenewal: Boolean(line.cloudRenewal),
             configNote: isCloudOpsLiveSku(line.variant.sku)
               ? [
+                  line.cloudRenewal ? "Gia hạn dịch vụ" : null,
                   isCloudOpsHostingSku(line.variant.sku)
                     ? line.title.split(" — ").at(-1)
                     : cloudOpsOsFromOrderTitle(line.title, line.variant.sku),

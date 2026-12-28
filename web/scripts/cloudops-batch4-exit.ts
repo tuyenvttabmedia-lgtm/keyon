@@ -168,7 +168,7 @@ async function main() {
     if (method === "GET" && url.endsWith(`/vps/${serviceName}/serviceInfos`)) {
       return jsonResponse({ serviceId: 99, expiration, renew: { automatic: false } });
     }
-    if (method === "GET" && url.endsWith("/service/99/renew")) {
+    if (method === "GET" && url.split("?")[0]!.endsWith("/service/99/renew")) {
       return jsonResponse([{ renewPeriod: "P1M", strategies: [{ services: [99] }] }]);
     }
     if (method === "POST" && url.endsWith("/service/99/renew")) {

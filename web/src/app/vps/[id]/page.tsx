@@ -6,15 +6,13 @@ import { loadPortalRelatedTickets } from "@/server/cloudops/portal-account";
 import { PortalRequestHistory } from "../request-history";
 import { PortalServiceRequest } from "../service-request";
 import { CopyValue } from "../copy-value";
-import { loadPortalBuyPlans } from "@/server/cloudops/portal-buy";
+import { cloudRenewalOffers } from "@/server/cloudops/renewal";
 import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
-import { cloudOpsRenewSkusFor } from "@/lib/cloudops-pilot";
-import { prisma } from "@/lib/db";
 import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID } from "@/lib/cloudops-providers";
 import { cloudOpsVnOsFor, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
 import { cloudNestGateOpen, cloudNestProvider, vnDateLabel } from "@/server/cloudops/cloudnest/common";
 import { refreshCloudNestService } from "@/server/cloudops/cloudnest/lifecycle";
-import { cloudNestDeleteAfter, cloudNestRenewalChoices } from "@/server/cloudops/cloudnest/renewal";
+import { cloudNestDeleteAfter } from "@/server/cloudops/cloudnest/renewal";
 import { VnConsole, VnMetrics, VnOperationWatcher, VnPasswordReset, VnReinstall } from "./vn-actions";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
@@ -24,7 +22,6 @@ import { cloudOpsBillingCycleLabel, cloudOpsDurationLabel } from "@/lib/cloudops
 import { cloudOpsGraceHours } from "@/server/cloudops/gates";
 import { cloudOrderPaymentLabel, cloudRenewalStatusLabel, cloudResourceStatusLabel } from "@/lib/cloudops-labels";
 import { portalCustomerActionError, portalTicketRelatedToService } from "@/lib/portal-copy";
-import { readCloudBackupFee } from "@/server/cloudops/pricing";
 import {
   cloudOperationLabel,
   cloudOperationStatusLabel,
@@ -67,7 +64,7 @@ export default async function VpsPortalDetailPage({
     service = (await getCustomerCloudService(actor, id)) ?? service;
   }
   if (service.family !== "VPS") {
-    const prefix = service.family === "DEDICATED" ? "[Dedicated]" : "[Public Cloud]";
+    const prefix = service.family === "DEDICATED" ? "[Dedicated]" : service.family === "HOSTING" ? "[Hosting]" : "[Public Cloud]";
     const [operations, tickets] = await Promise.all([
       listCloudOperations({ cloudServiceId: service.id }, 8),
       loadPortalRelatedTickets(actor, { orderId: service.order.id, prefix }),
@@ -135,7 +132,6 @@ export default async function VpsPortalDetailPage({
   const latestRenewal = service.renewals[0];
   const graceHours = vn ? 0 : cloudOpsGraceHours();
   const canRenew = cloudRenewalEligible({ status: service.status, renewalStatus: latestRenewal?.status });
-  const backupFee = vn ? null : await readCloudBackupFee(service.sku);
   const vnProvider = vn ? await cloudNestProvider() : null;
   const vnLifecycle = Boolean(vnProvider && cloudNestGateOpen(vnProvider, "lifecycle"));
   const vnReinstall = Boolean(vnProvider && cloudNestGateOpen(vnProvider, "reinstall"));
@@ -159,13 +155,9 @@ export default async function VpsPortalDetailPage({
   const snapshotHistory = operations
     .filter((row) => row.type === "SNAPSHOT_CREATE" || row.type === "SNAPSHOT_REVERT" || row.type === "SNAPSHOT_DELETE")
     .map((row) => `${cloudOperationLabel(row.type)} · ${cloudOperationStatusLabel(row.status)} · ${row.createdAt.toLocaleString("vi-VN")}`);
-  const renewSkus: string[] = vn ? (canRenew ? await cloudNestRenewalChoices(service) : []) : cloudOpsRenewSkusFor(service.sku);
-  const renewPlans = vn
-    ? await prisma.productVariant.findMany({ where: { sku: { in: renewSkus }, active: true }, select: { sku: true, priceVnd: true } })
-    : await loadPortalBuyPlans();
-  const renewPrices: Partial<Record<string, number>> = Object.fromEntries(
-    renewPlans.filter((plan) => renewSkus.includes(plan.sku)).map((plan) => [plan.sku, plan.priceVnd]),
-  );
+  const renewPlans = canRenew ? await cloudRenewalOffers(service) : [];
+  const renewSkus = renewPlans.map((plan) => plan.sku);
+  const renewPrices: Partial<Record<string, number>> = Object.fromEntries(renewPlans.map((plan) => [plan.sku, plan.priceVnd]));
   const daysLeft = Math.ceil((service.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
   const planLabel = portalPlanLabel(service.orderItem.variant.product.name, service.orderItem.variant.name);
 
@@ -380,7 +372,7 @@ export default async function VpsPortalDetailPage({
           </p>
         ) : null}
         <div id="renew" className="mt-4">
-          {canRenew && vn && renewSkus.length === 0 ? (
+          {canRenew && renewSkus.length === 0 ? (
             <p className={CARD_META_CLASS}>
               Gia hạn trực tuyến cho máy này tạm thời chưa mở.{" "}
               <a href="#request" className={LINK_ACCENT_CLASS}>
@@ -507,11 +499,8 @@ export default async function VpsPortalDetailPage({
         backupState={recovery?.backupState ?? "unknown"}
         restorePoints={recovery?.restorePoints ?? []}
         backupRetention={recovery?.backupRetention ?? null}
-        backupFeeNote={
-          backupFee?.status === "RECORDED" && backupFee.amountCents != null
-            ? `Phí sao lưu đã ghi nhận: ${(backupFee.amountCents / 100).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${backupFee.currency || ""}`.trim()
-            : "Phí sao lưu chưa có số liệu xác minh."
-        }
+        snapshotAvailable={recovery?.snapshotAvailable ?? true}
+        backupFeeNote="Sao lưu tự động đi kèm gói VPS."
         snapshotHistory={snapshotHistory}
       />
       )}
