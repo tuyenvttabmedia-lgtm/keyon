@@ -32,18 +32,41 @@ export function emailPaymentSucceeded(input: { orderCode: string; amountVnd: num
   return { subject, text, html };
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 export function emailDeliveryReady(input: {
   orderCode: string;
+  orderId?: string;
   productTitle: string;
   accountUrl?: string;
+  customerNote?: string | null;
 }) {
   const url = input.accountUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const orderUrl = input.orderId
+    ? `${url}/account/orders/${input.orderId}`
+    : `${url}/account/orders`;
+  const note = input.customerNote?.trim() ?? "";
   const subject = `[KEYON] Đã giao hàng — ${input.orderCode}`;
-  const text = `Đơn ${input.orderCode} (${input.productTitle}) đã được giao. Xem tại ${url}/account/orders`;
+  const noteText = note ? `\n\nLưu ý khi sử dụng:\n${note}` : "";
+  const text = `Đơn ${input.orderCode} (${input.productTitle}) đã được giao. Đăng nhập để xem thông tin đã giao và hướng dẫn kích hoạt: ${orderUrl}${noteText}`;
+  const noteHtml = note
+    ? `<div style="margin:16px 0;padding:12px 14px;border:1px solid #2a3540;border-radius:12px">
+         <p style="margin:0 0 6px;font-size:13px;color:#fff;font-weight:600">Lưu ý khi sử dụng</p>
+         <p style="margin:0;line-height:1.6;color:#c5d0db;white-space:pre-wrap">${escapeHtml(note)}</p>
+       </div>`
+    : "";
   const html = wrap(
     "Đã giao hàng",
     `<p style="line-height:1.6;color:#c5d0db">Sản phẩm <strong style="color:#fff">${input.productTitle}</strong> thuộc đơn <strong style="color:#fff">${input.orderCode}</strong> đã sẵn sàng.</p>
-     <p style="margin:20px 0"><a href="${url}/account/orders" style="display:inline-block;background:#3d9a6a;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600">Xem đơn hàng</a></p>`,
+     <p style="line-height:1.6;color:#c5d0db">Đăng nhập tài khoản để xem thông tin đã giao và hướng dẫn cài đặt, kích hoạt. Email này không chứa mã kích hoạt.</p>
+     ${noteHtml}
+     <p style="margin:20px 0"><a href="${orderUrl}" style="display:inline-block;background:#3d9a6a;color:#fff;text-decoration:none;padding:12px 20px;border-radius:999px;font-weight:600">Xem đơn hàng</a></p>`,
   );
   return { subject, text, html };
 }

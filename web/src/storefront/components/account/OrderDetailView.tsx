@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { AccountCopy } from "@/storefront/lib/account-cms";
 import { CopyButton } from "@/storefront/components/CopyButton";
 import { LicenseKeyReveal } from "@/storefront/components/checkout/LicenseKeyReveal";
+import { DeliveryHandoff } from "@/storefront/components/account/DeliveryHandoff";
 import { formatCheckoutVnd } from "@/storefront/components/checkout/CheckoutView";
 import { orderThumbMark } from "@/storefront/lib/order-thumb";
 import {
@@ -63,6 +64,11 @@ export type OrderDetailLine = {
   statusNote?: string;
   warrantyBadge?: string | null;
   cloud?: boolean;
+  delivered?: boolean;
+  customerNote?: string | null;
+  guideTitle?: string;
+  guideSteps?: string[];
+  guideHref?: string;
 };
 
 export type OrderDetailViewProps = {
@@ -275,6 +281,26 @@ export function OrderDetailView({
                         </Link>
                       </div>
                       )}
+                      <DeliveryHandoff
+                        customerNote={line.cloud ? null : line.customerNote}
+                        guideTitle={line.guideTitle}
+                        guideSteps={line.guideSteps}
+                        guideHref={line.guideHref}
+                      />
+                    </div>
+                  ) : line.delivered && !line.cloud ? (
+                    <div className="mt-4 space-y-3">
+                      <p
+                        className={`rounded-xl border border-amber-100 bg-amber-50 px-3.5 py-3 ${SECTION_LEAD_CLASS} !text-amber-900`}
+                      >
+                        License đã giao. Xác thực email để xem nội dung.
+                      </p>
+                      <DeliveryHandoff
+                        customerNote={line.customerNote}
+                        guideTitle={line.guideTitle}
+                        guideSteps={line.guideSteps}
+                        guideHref={line.guideHref}
+                      />
                     </div>
                   ) : line.statusNote || line.cloud ? null : (
                     <p
@@ -283,6 +309,15 @@ export function OrderDetailView({
                       License chưa sẵn sàng — KEYON đang xử lý giao hàng.
                     </p>
                   )}
+                  {line.cloud && line.delivered && !line.licensePlain ? (
+                    <div className="mt-4">
+                      <DeliveryHandoff
+                        guideTitle={line.guideTitle}
+                        guideSteps={line.guideSteps}
+                        guideHref={line.guideHref}
+                      />
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

@@ -14,11 +14,29 @@ import {
   parseCloudOpsManualInput,
   serializeCloudOpsManualRecord,
 } from "@/lib/cloudops-manual-delivery";
+import {
+  customerNoteContainsKey,
+  customerNoteContainsPassword,
+  normalizeCustomerNote,
+} from "@/lib/customer-delivery-note";
 
 const schema = z.object({
   jobId: z.string().min(1),
   plainPayload: z.string().min(1),
+  customerNote: z.string().max(4000).optional(),
 });
+
+function readCustomerNote(raw: unknown): string | null {
+  try {
+    return normalizeCustomerNote(raw);
+  } catch (error) {
+    throw new AppError(
+      error instanceof Error ? error.message : "Lưu ý cho khách không hợp lệ",
+      400,
+      "CUSTOMER_NOTE_INVALID",
+    );
+  }
+}
 
 export async function POST(req: Request) {
   try {
@@ -58,6 +76,9 @@ export async function POST(req: Request) {
         });
         plainPayload = serializeCloudOpsManualRecord(record);
         displayHint = cloudOpsManualDisplayHint(record);
+        if (customerNoteContainsPassword(record.note, record.password)) {
+          throw new AppError("Không đưa mật khẩu vào ghi chú cho khách", 400, "CUSTOMER_NOTE_SECRET");
+        }
         const { verifyCloudOpsMachineReady } = await import("@/server/cloudops/ready");
         const ready = await verifyCloudOpsMachineReady({
           serviceName: record.serviceName,
@@ -70,6 +91,7 @@ export async function POST(req: Request) {
           jobId: body.jobId,
           plainPayload,
           displayHint,
+          customerNote: record.note || null,
           actorId: session.id,
         });
         const { recordCloudOpsHandoff } = await import("@/server/cloudops/handoff");
@@ -95,9 +117,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    const customerNote = readCustomerNote(body.customerNote);
+    if (
+      customerNote &&
+      job.orderItem.variant.deliverableType === "KEY" &&
+      customerNoteContainsKey(customerNote, plainPayload)
+    ) {
+      throw new AppError("Không dán key vào lưu ý cho khách", 400, "CUSTOMER_NOTE_SECRET");
+    }
+
     await completeManualDelivery({
       jobId: body.jobId,
       plainPayload,
+      customerNote,
       actorId: session.id,
     });
     return NextResponse.json({ ok: true });

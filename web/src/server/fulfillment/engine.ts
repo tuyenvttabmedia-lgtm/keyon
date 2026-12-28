@@ -148,6 +148,7 @@ export async function completeManualDelivery(input: {
   plainPayload: string;
   actorId: string;
   displayHint?: string;
+  customerNote?: string | null;
 }) {
   const job = await prisma.fulfillmentJob.findUnique({
     where: { id: input.jobId },
@@ -195,6 +196,7 @@ export async function completeManualDelivery(input: {
         deliverableType: type,
         payloadEnc,
         displayHint: input.displayHint ?? hintFor(type, input.plainPayload),
+        customerNote: input.customerNote ?? null,
       },
     });
     await tx.fulfillmentJob.update({
@@ -208,7 +210,9 @@ export async function completeManualDelivery(input: {
 
   const mail = emailDeliveryReady({
     orderCode: job.order.code,
+    orderId: job.order.id,
     productTitle: job.orderItem.title,
+    customerNote: input.customerNote ?? null,
   });
   await enqueueEmail({
     type: "delivery_notice",

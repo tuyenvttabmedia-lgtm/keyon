@@ -45,6 +45,7 @@ export async function replaceDelivery(input: {
               JSON.parse(input.plainPayload) as CloudOpsManualRecord,
             )
           : hintFor(type, input.plainPayload),
+        customerNote: old.customerNote,
       },
     });
     return d;

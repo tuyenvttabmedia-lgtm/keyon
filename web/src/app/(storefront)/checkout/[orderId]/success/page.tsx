@@ -183,6 +183,9 @@ export default async function CheckoutSuccessPage({
       paidAtLabel={paidAtLabel}
       methodTitle={methodTitle}
       licensePlain={licensePlain}
+      customerNote={
+        line && !isCloudOpsOrderSku(line.variant.sku) ? deliveryRow?.customerNote ?? null : null
+      }
       licenseAccess={licenseAccess}
       secretLabel={
         line && isCloudOpsOrderSku(line.variant.sku) ? "Thông tin truy cập" : undefined

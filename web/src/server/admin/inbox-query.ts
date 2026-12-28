@@ -209,6 +209,7 @@ export async function loadInboxWorkspace(): Promise<{
       actionable: ["WAITING_HUMAN", "WAITING_STOCK", "FAILED"].includes(
         job.status,
       ),
+      hasUsageGuide: Boolean(variant.product.usageGuideHtml?.trim()),
       instruction: renewalItemIds.has(job.orderItemId)
         ? "Đơn gia hạn. Máy được gia hạn sau khi thanh toán. Không cấp phát máy mới và không ghi lại mật khẩu."
         : isCloudOpsOrderSku(variant.sku)

@@ -188,6 +188,8 @@ export default async function AssetsPage() {
       activatedAtLabel: d.createdAt.toLocaleString("vi-VN"),
       orderId: d.orderItem.order.id,
       orderCode: d.orderItem.order.code,
+      customerNote: vps ? null : d.customerNote,
+      guideHref: `/products/${product.slug}`,
       locked: !emailVerified,
     };
   });

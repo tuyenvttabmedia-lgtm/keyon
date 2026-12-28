@@ -79,6 +79,7 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
   >(null);
 
   const [payload, setPayload] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [vps, setVps] = useState({
@@ -174,10 +175,12 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
   useEffect(() => {
     if (!selected) {
       setPayload("");
+      setCustomerNote("");
       setError(null);
       return;
     }
     setPayload(defaultPayloadFor(selected.deliverableType));
+    setCustomerNote("");
     setVps({
       serviceName: selected.provisionServiceName ?? "",
       ipv4: selected.provisionIpv4 ?? "",
@@ -320,6 +323,7 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
         body: JSON.stringify({
           jobId: currentId,
           plainPayload,
+          customerNote: selected.isCloudOpsPilot ? undefined : customerNote,
         }),
       });
       const data = await res.json();
@@ -951,6 +955,26 @@ export function InboxWorkspace({ jobs, kpi, staffLabel }: Props) {
                   {payload.trim() && !validation.ok ? (
                     <p className="mt-1 text-xs text-danger">{validation.error}</p>
                   ) : null}
+                  <label className="mt-3 block">
+                    <span className={FORM_LABEL_CLASS}>Lưu ý cho khách</span>
+                    <textarea
+                      value={customerNote}
+                      onChange={(e) => {
+                        setCustomerNote(e.target.value);
+                        setError(null);
+                      }}
+                      rows={3}
+                      maxLength={2000}
+                      className={`mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 ${BODY_CLASS}`}
+                      placeholder="Ví dụ: kích hoạt trên đúng máy đã cài Windows, giữ key để cài lại."
+                    />
+                    <span className={`mt-1 block ${FIELD_CAPTION_CLASS}`}>
+                      Hiện trên đơn hàng và trong email giao hàng. Không dán key vào ô này.
+                      {selected.hasUsageGuide
+                        ? " Hướng dẫn cài đặt và kích hoạt của sản phẩm được gửi kèm tự động."
+                        : " Sản phẩm này chưa có hướng dẫn riêng; khách vẫn nhận các bước kích hoạt chung."}
+                    </span>
+                  </label>
                     </>
                   )}
                   {error ? (

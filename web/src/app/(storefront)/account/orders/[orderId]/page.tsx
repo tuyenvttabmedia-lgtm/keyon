@@ -22,6 +22,7 @@ import {
 } from "@/server/cloudops/provision-view";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { audit } from "@/lib/audit";
+import { activationGuide } from "@/storefront/lib/checkout-success-state";
 
 export const dynamic = "force-dynamic";
 
@@ -235,6 +236,14 @@ export default async function OrderDetailPage({
     const product = item.variant.product;
     const gallery = parseStringList(product.galleryUrls);
     const delivery = item.deliveries[0];
+    const guide = activationGuide({
+      productName: product.name,
+      brandName: product.brand.name,
+      variantName: item.variant.name,
+      categoryKey: product.categoryKey,
+      offeringProfile: product.offeringProfile,
+      usageGuideHtml: product.usageGuideHtml,
+    });
     const liveSku = isCloudOpsOrderSku(item.variant.sku);
     const pilot = isCloudOpsCustomerSku(item.variant.sku);
     const resourceReady = cloudCustomerResourceVerified(item.cloudService?.resources[0]);
@@ -269,6 +278,11 @@ export default async function OrderDetailPage({
       secretLabel: pilot ? "Thông tin truy cập" : undefined,
       warrantyBadge: pilot ? null : cms.warrantyBadge,
       cloud: pilot,
+      delivered: Boolean(delivery),
+      customerNote: delivery?.customerNote ?? null,
+      guideTitle: guide.title,
+      guideSteps: delivery ? guide.steps : [],
+      guideHref: `/products/${product.slug}`,
       statusNote: liveSku
         ? cloudCustomerProvisionLabel({
             orderStatus: order.status,

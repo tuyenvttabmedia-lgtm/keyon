@@ -652,6 +652,8 @@ model Delivery {
   payloadEnc       String
   /// Non-sensitive display hints (masked key prefix, username, portal URL public part)
   displayHint      String?
+  /// Plain-text note shown to the customer with this delivery. Not a secret.
+  customerNote     String?
   resendCount      Int             @default(0)
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt

@@ -87,6 +87,7 @@ export const instantStrategy: FulfillmentStrategyHandler = {
 
     const mail = emailDeliveryReady({
       orderCode: orderItem.order.code,
+      orderId: orderItem.order.id,
       productTitle: orderItem.title,
     });
     await enqueueEmail({

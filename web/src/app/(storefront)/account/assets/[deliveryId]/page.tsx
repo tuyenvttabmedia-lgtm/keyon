@@ -25,6 +25,8 @@ import { cloudOpsCustomerExpiryLabel, presentCloudCustomerDelivery, presentCusto
 import { cloudCustomerMayRevealAccess, cloudCustomerResourceVerified } from "@/server/cloudops/provision-view";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
 import { audit } from "@/lib/audit";
+import { activationGuide } from "@/storefront/lib/checkout-success-state";
+import { DeliveryHandoff } from "@/storefront/components/account/DeliveryHandoff";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +97,14 @@ export default async function AssetDetailPage({
 
   const receive = receiveFromDeliverable(delivery.deliverableType);
   const product = delivery.orderItem.variant.product;
+  const guide = activationGuide({
+    productName: product.name,
+    brandName: product.brand.name,
+    variantName: delivery.orderItem.variant.name,
+    categoryKey: product.categoryKey,
+    offeringProfile: product.offeringProfile,
+    usageGuideHtml: product.usageGuideHtml,
+  });
   const secretLabel = vps ? "Thông tin truy cập" : cms.licensesKeyLabel;
   const serviceExpiry = delivery.orderItem.cloudService?.expiresAt ?? null;
   const payloadExpiry = revealed ? cloudOpsCustomerExpiryLabel(revealed) : null;
@@ -188,6 +198,14 @@ export default async function AssetDetailPage({
             <ResendButton deliveryId={delivery.id} />
           </div>
         )}
+        <div className="mt-4">
+          <DeliveryHandoff
+            customerNote={vps ? null : delivery.customerNote}
+            guideTitle={guide.title}
+            guideSteps={guide.steps}
+            guideHref={`/products/${product.slug}`}
+          />
+        </div>
       </div>
     </div>
   );

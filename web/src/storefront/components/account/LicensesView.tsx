@@ -21,6 +21,7 @@ import {
   FIELD_VALUE_CLASS,
   FORM_LABEL_CLASS,
   INPUT_TEXT_CLASS,
+  LINK_ACCENT_CLASS,
   PAGE_TITLE_CLASS,
   SECTION_LEAD_CLASS,
   TAB_ACTIVE_CLASS,
@@ -67,6 +68,8 @@ export type LicenseListItem = {
   activatedAtLabel: string | null;
   orderId: string;
   orderCode: string;
+  customerNote?: string | null;
+  guideHref?: string;
   /** Soft-gate: true when email not verified — payload hidden. */
   locked?: boolean;
 };
@@ -316,6 +319,17 @@ export function LicensesView({
                       Không đọc được nội dung license
                     </p>
                   )}
+                  {it.customerNote ? (
+                    <div className="rounded-xl border border-border bg-surface px-3.5 py-3">
+                      <p className={CARD_TITLE_CLASS}>Lưu ý khi sử dụng</p>
+                      <p className={`mt-1 whitespace-pre-wrap ${SECTION_LEAD_CLASS}`}>{it.customerNote}</p>
+                    </div>
+                  ) : null}
+                  {it.guideHref ? (
+                    <Link href={it.guideHref} className={LINK_ACCENT_CLASS}>
+                      Hướng dẫn sử dụng →
+                    </Link>
+                  ) : null}
                   {it.status === "pending" ? (
                     <p
                       className={`rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 ${CARD_META_CLASS} !text-amber-900`}

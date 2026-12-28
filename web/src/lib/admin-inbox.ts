@@ -47,6 +47,8 @@ export type InboxJobRow = {
   overdue: boolean;
   actionable: boolean;
   instruction: string | null;
+  /** True when the product already has a usage guide shown after delivery. */
+  hasUsageGuide: boolean;
   notesList: {
     id: string;
     body: string;

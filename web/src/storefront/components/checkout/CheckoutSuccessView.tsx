@@ -99,6 +99,7 @@ export type CheckoutSuccessViewProps = {
   isLoggedIn: boolean;
   orderDetailHref: string;
   licensePlain: string | null;
+  customerNote?: string | null;
   licenseAccess?: "ok" | "login" | "pending";
   secretLabel?: string;
   fulfillment: CheckoutSuccessFulfillment;
@@ -119,6 +120,7 @@ export function CheckoutSuccessView({
   isLoggedIn,
   orderDetailHref,
   licensePlain,
+  customerNote = null,
   licenseAccess = "pending",
   secretLabel,
   fulfillment,
@@ -294,6 +296,13 @@ export function CheckoutSuccessView({
                   </p>
                 ) : null}
               </div>
+
+              {customerNote?.trim() ? (
+                <div className="mt-5 rounded-xl border border-border bg-surface px-3.5 py-3">
+                  <h3 className={CARD_TITLE_CLASS}>Lưu ý khi sử dụng</h3>
+                  <p className={`mt-1 whitespace-pre-wrap ${SECTION_LEAD_CLASS}`}>{customerNote.trim()}</p>
+                </div>
+              ) : null}
 
               {fulfillment.guideSteps.length > 0 ? (
                 <div className="mt-5 border-t border-border pt-4">
