@@ -1,0 +1,145 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { formatVnd } from "@/storefront/components/shop/shop-utils";
+import type { CloudBuyService, CloudBuyServiceId } from "@/storefront/lib/cloud-buy-catalog";
+import {
+  CARD_META_CLASS,
+  CTA_COMPACT_CLASS,
+  LINK_ACCENT_CLASS,
+  SECTION_LEAD_CLASS,
+  SECTION_TITLE_CLASS,
+  SUBSECTION_TITLE_CLASS,
+  TAB_ACTIVE_CLASS,
+  TAB_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_HEADER_CLASS,
+} from "@/storefront/typography";
+import { ELEVATION_HAIRLINE, TRANSITION_UI } from "@/storefront/effects";
+
+export function CloudPlanPicker({
+  services,
+  initialService,
+  initialLocation,
+}: {
+  services: CloudBuyService[];
+  initialService: CloudBuyServiceId;
+  initialLocation: string;
+}) {
+  const [serviceId, setServiceId] = useState<CloudBuyServiceId>(
+    services.some((service) => service.id === initialService) ? initialService : (services[0]?.id ?? "linux"),
+  );
+  const service = services.find((item) => item.id === serviceId) ?? services[0];
+  const [locationId, setLocationId] = useState(initialLocation);
+  const location = service?.locations.find((item) => item.id === locationId) ?? service?.locations[0];
+  const showBandwidth = Boolean(location?.plans.some((plan) => plan.bandwidth));
+
+  const serviceTabs = useMemo(() => services.map((item) => ({ id: item.id, label: item.title })), [services]);
+
+  if (!service || !location) return null;
+
+  return (
+    <section id="cau-hinh" className="home-container scroll-mt-24 py-8 md:py-10">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className={SECTION_TITLE_CLASS}>Chọn cấu hình phù hợp</h2>
+          <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
+            Chọn vị trí trước. Bảng gói đổi theo vị trí đã chọn, rồi bạn chọn hệ điều hành ở bước tiếp theo.
+          </p>
+        </div>
+        <a href="#dich-vu" className={LINK_ACCENT_CLASS}>
+          Đổi dịch vụ
+        </a>
+      </div>
+
+      <div role="tablist" aria-label="Dịch vụ" className="mt-5 flex flex-wrap gap-2">
+        {serviceTabs.map((item) => {
+          const selected = item.id === service.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => {
+                setServiceId(item.id);
+                const next = services.find((row) => row.id === item.id);
+                if (next && !next.locations.some((row) => row.id === locationId)) {
+                  setLocationId(next.locations[0]?.id ?? "vn");
+                }
+              }}
+              className={`inline-flex h-10 items-center rounded-xl border px-3 ${TRANSITION_UI} ${
+                selected ? `${TAB_ACTIVE_CLASS} border-accent bg-accent-soft` : `${TAB_CLASS} border-border bg-white`
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div role="tablist" aria-label="Vị trí đặt máy" className="mt-3 flex flex-wrap gap-2">
+        {service.locations.map((item) => {
+          const selected = item.id === location.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => setLocationId(item.id)}
+              className={`inline-flex h-10 items-center rounded-xl border px-3 ${TRANSITION_UI} ${
+                selected ? `${TAB_ACTIVE_CLASS} border-accent bg-white` : `${TAB_CLASS} border-transparent bg-surface`
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className={`mt-4 overflow-x-auto rounded-2xl border border-border bg-white ${ELEVATION_HAIRLINE}`}>
+        <div className="border-b border-border px-4 py-3">
+          <p className={SUBSECTION_TITLE_CLASS}>
+            {service.title} tại {location.label}
+          </p>
+          <p className={`mt-1 ${CARD_META_CLASS}`}>Giá một tháng, đã gồm VAT. Cấu hình lấy từ gói đang bán.</p>
+        </div>
+        <table className="w-full min-w-[720px] text-left">
+          <thead>
+            <tr className={TABLE_HEADER_CLASS}>
+              <th className="px-4 py-3">Gói dịch vụ</th>
+              <th className="px-4 py-3">CPU</th>
+              <th className="px-4 py-3">RAM</th>
+              <th className="px-4 py-3">Ổ cứng</th>
+              {showBandwidth ? <th className="px-4 py-3">Băng thông</th> : null}
+              <th className="px-4 py-3">Giá từ</th>
+              <th className="px-4 py-3"><span className="sr-only">Chọn gói</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {location.plans.map((plan) => (
+              <tr key={plan.key} className={`border-t border-border ${TABLE_CELL_CLASS}`}>
+                <td className="px-4 py-3 font-semibold">{plan.key}</td>
+                <td className="px-4 py-3">{plan.cpu || "—"}</td>
+                <td className="px-4 py-3">{plan.ram || "—"}</td>
+                <td className="px-4 py-3">{plan.storage || "—"}</td>
+                {showBandwidth ? <td className="px-4 py-3">{plan.bandwidth || "—"}</td> : null}
+                <td className="px-4 py-3 font-semibold text-accent">{formatVnd(plan.priceVnd)}</td>
+                <td className="px-4 py-3 text-right">
+                  <Link
+                    href={plan.href}
+                    className={`inline-flex h-9 items-center rounded-lg bg-accent px-3 text-white ${CTA_COMPACT_CLASS}`}
+                  >
+                    Chọn gói
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}

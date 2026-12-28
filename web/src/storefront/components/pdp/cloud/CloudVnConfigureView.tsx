@@ -27,7 +27,12 @@ import {
 import { ELEVATION_CTA_HOVER, ELEVATION_NONE, ELEVATION_STICKY_UP, OPACITY_DISABLED, TRANSITION_UI, Z_STICKY } from "@/storefront/effects";
 
 const PANEL = `rounded-2xl border border-border bg-white p-4 sm:p-5 ${ELEVATION_NONE}`;
-const STEPS = ["Cấu hình", "Hệ điều hành", "Xác nhận"] as const;
+const STEPS = ["Vị trí", "Cấu hình", "Hệ điều hành", "Thanh toán"] as const;
+const INTL_LOCATIONS = [
+  { label: "Singapore", href: "sgp" },
+  { label: "Mumbai", href: "ynm" },
+  { label: "Sydney", href: "syd" },
+] as const;
 
 function choice(pressed: boolean) {
   return `rounded-xl border px-3 py-3 text-left ${TRANSITION_UI} ${OPACITY_DISABLED} ${
@@ -98,7 +103,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
     }
   }
 
-  const action = step < 2 ? "Tiếp tục" : loading ? "Đang tạo đơn…" : "Thanh toán";
+  const action = step < 3 ? "Tiếp tục" : loading ? "Đang tạo đơn…" : "Thanh toán";
   const onAction = () => (step < 2 ? go(step + 1) : void checkout());
   const summary: Array<[string, string]> = [
     ["Gói", plan.key],
@@ -121,7 +126,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
           <span className="font-semibold text-navy">Đặt máy</span>
         </nav>
         <h1 className={`mt-4 ${PAGE_TITLE_CLASS}`}>Đặt {data.name}</h1>
-        <p className={`mt-2 max-w-3xl ${PAGE_LEAD_CLASS}`}>Chọn cấu hình và hệ điều hành. Máy được khởi tạo tự động sau khi thanh toán.</p>
+        <p className={`mt-2 max-w-3xl ${PAGE_LEAD_CLASS}`}>Chọn vị trí, cấu hình và hệ điều hành. Máy được khởi tạo sau khi thanh toán được xác nhận.</p>
 
         <ol className="mt-5 flex flex-wrap gap-2" aria-label="Các bước đặt máy">
           {STEPS.map((label, index) => (
@@ -144,6 +149,29 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,0.8fr)]">
           <div className="min-w-0 space-y-4">
             {step === 0 ? (
+              <section className={PANEL}>
+                <h2 className={SUBSECTION_TITLE_CLASS}>Chọn vị trí</h2>
+                <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Gói Việt Nam đặt tại Việt Nam. Khu vực quốc tế dùng bảng gói riêng.</p>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <button type="button" aria-pressed className={choice(true)}>
+                    <span className={`block ${CARD_TITLE_CLASS}`}>Việt Nam</span>
+                    <span className={`mt-1 block ${CARD_META_CLASS}`}>Gói cấu hình riêng cho vị trí này</span>
+                  </button>
+                  {INTL_LOCATIONS.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={`/products/${data.family === "windows" ? "vps-windows" : "cloud-server"}/configure?region=${item.href === "sgp" ? "SGP" : item.href === "ynm" ? "YNM" : "SYD"}`}
+                      className={choice(false)}
+                    >
+                      <span className={`block ${CARD_TITLE_CLASS}`}>{item.label}</span>
+                      <span className={`mt-1 block ${CARD_META_CLASS}`}>Xem gói quốc tế tại vị trí này</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            {step === 1 ? (
               <>
                 <section className={PANEL}>
                   <h2 className={SUBSECTION_TITLE_CLASS}>Chọn cấu hình</h2>
@@ -155,7 +183,6 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
                           key={item.key}
                           type="button"
                           aria-pressed={item.key === plan.key}
-                          disabled={!item.terms.some((row) => row.canBuy)}
                           onClick={() => selectPlan(item)}
                           className={choice(item.key === plan.key)}
                         >
@@ -181,7 +208,6 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
                           key={item.variantId}
                           type="button"
                           aria-pressed={item.variantId === term.variantId}
-                          disabled={!item.canBuy}
                           onClick={() => setMonths(item.months)}
                           className={choice(item.variantId === term.variantId)}
                         >
@@ -201,7 +227,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
               </>
             ) : null}
 
-            {step === 1 ? (
+            {step === 2 ? (
               <section className={PANEL}>
                 <h2 className={SUBSECTION_TITLE_CLASS}>Hệ điều hành</h2>
                 <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Chỉ hiển thị các phiên bản phù hợp với gói {plan.key}.</p>
@@ -233,7 +259,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
               </section>
             ) : null}
 
-            {step === 2 ? (
+            {step === 3 ? (
               <section className={PANEL}>
                 <h2 className={SUBSECTION_TITLE_CLASS}>Xác nhận đơn</h2>
                 <label className={`mt-3 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-vn-email">

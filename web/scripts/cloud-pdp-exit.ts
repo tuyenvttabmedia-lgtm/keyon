@@ -373,7 +373,7 @@ if (
 
 if (
   configure.includes("Thời hạn") &&
-  configure.includes("Khu vực đặt máy") &&
+  configure.includes("Chọn vị trí") &&
   configure.includes("Hệ điều hành") &&
   configure.includes("CLOUDOPS_REGION_CONTINENTS") &&
   configure.includes('aria-label="Châu lục khu vực"') &&
@@ -392,10 +392,14 @@ if (
   view.includes("localizeCloudSpecRow") &&
   view.includes("localizeCloudFeatureText") &&
   category.includes("CloudCategoryView") &&
-  category.includes("loadCloudFamilies") &&
+  category.includes("loadCloudBuyCatalog") &&
   category.includes("HostingCategoryView") &&
   !catalog.includes("isCloudOpsPilotSku") &&
-  buyGuide.includes("Cấu hình")
+  buyGuide.includes("Cấu hình") &&
+  !read("src/storefront/components/shop/CloudCategoryView.tsx").includes("CloudNest") &&
+  !read("src/storefront/components/shop/CloudCategoryView.tsx").includes("OVHcloud") &&
+  read("src/storefront/lib/cloud-buy-catalog.ts").includes("Việt Nam") &&
+  read("src/storefront/components/shop/CloudPlanPicker.tsx").includes("Chọn cấu hình phù hợp")
 ) {
   pass("16b", "cloud purchase continues on a configure step before checkout");
 } else {

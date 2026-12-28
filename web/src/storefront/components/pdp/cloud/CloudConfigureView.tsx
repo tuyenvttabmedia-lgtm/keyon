@@ -89,7 +89,8 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
   const initialRegions = data.cloudOffer?.regions ?? data.cloudRegions?.regions ?? [];
   const [regions, setRegions] = useState(initialRegions);
   const [regionsLive, setRegionsLive] = useState(data.cloudOffer?.regionsLive ?? data.cloudRegions?.regionsLive ?? false);
-  const initialRegionCode = data.cloudOffer?.datacenter || defaultCloudOpsRegion(initialRegions)?.code || "";
+  const requestedRegion = initialRegions.find((item) => item.code.toLowerCase() === data.initialRegion.toLowerCase());
+  const initialRegionCode = requestedRegion?.code || data.cloudOffer?.datacenter || defaultCloudOpsRegion(initialRegions)?.code || "";
   const [regionCode, setRegionCode] = useState(initialRegionCode);
   const [regionTab, setRegionTab] = useState(
     cloudOpsRegionContinent(initialRegionCode) ??
@@ -270,11 +271,11 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
         </nav>
 
         <ol className="mt-5 flex flex-wrap gap-2">
-          {["Chọn gói", "Cấu hình", "Thanh toán"].map((label, index) => (
+          {["Chọn dịch vụ", "Chọn vị trí", "Cấu hình và hệ điều hành", "Thanh toán"].map((label, index) => (
             <li
               key={label}
               className={`rounded-full px-3 py-1 ${BADGE_CLASS} ${
-                index === 1 ? "bg-accent text-white" : "bg-white text-navy"
+                index === 2 ? "bg-accent text-white" : "bg-white text-navy"
               }`}
             >
               {index + 1}. {label}
@@ -284,11 +285,11 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
 
         <h1 className={`mt-4 ${PAGE_TITLE_CLASS}`}>Cấu hình {data.name}</h1>
         <p className={`mt-2 max-w-3xl ${PAGE_LEAD_CLASS}`}>
-          Gói {planName} đã chọn. Chọn thời hạn{hosting ? " và tên miền" : ", khu vực đặt máy, hệ điều hành"} rồi tiếp tục.
+          Gói {planName} đã chọn. Chọn {hosting ? "thời hạn và tên miền" : "vị trí, hệ điều hành và thời hạn"} rồi tiếp tục.
         </p>
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(18rem,0.85fr)]">
-          <div className="space-y-4">
+          <div className="flex flex-col gap-4">
             <section className={PANEL}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -309,7 +310,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
               </div>
             </section>
 
-            <section className={PANEL}>
+            <section className={`${PANEL} ${hosting ? "" : "order-4"}`}>
               <h2 className={SUBSECTION_TITLE_CLASS}>Thời hạn</h2>
               <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Giá theo kỳ hạn của gói đã chọn.</p>
               <div className="mt-4 grid gap-2 sm:grid-cols-3">
@@ -362,8 +363,16 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
             ) : null}
 
             {!hosting && regions.length ? (
-              <section className={PANEL}>
-                <h2 className={SUBSECTION_TITLE_CLASS}>Khu vực đặt máy</h2>
+              <section className={`${PANEL} order-2`}>
+                <h2 className={SUBSECTION_TITLE_CLASS}>Chọn vị trí</h2>
+                {data.cloudFamily === "linux" || data.cloudFamily === "windows" ? (
+                  <Link
+                    href={`/products/${data.cloudFamily === "windows" ? "cloud-vps-windows-viet-nam" : "cloud-vps-viet-nam"}/configure`}
+                    className={`mt-3 inline-flex h-10 items-center rounded-xl border border-border bg-white px-3 ${TAB_CLASS}`}
+                  >
+                    Việt Nam
+                  </Link>
+                ) : null}
                 <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>
                   {cloudBuy
                     ? regionsLive
@@ -446,7 +455,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
             ) : null}
 
             {needsMachine && osGroups.length ? (
-              <section className={PANEL}>
+              <section className={`${PANEL} order-3`}>
                 <h2 className={SUBSECTION_TITLE_CLASS}>Hệ điều hành</h2>
                 <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Chọn ảnh hệ điều hành sẽ cài khi khởi tạo máy.</p>
                 <div role="tablist" aria-label="Họ hệ điều hành" className="mt-4 flex flex-wrap gap-2">
@@ -490,14 +499,14 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                 </div>
               </section>
             ) : catalogOs ? (
-              <section className={PANEL}>
+              <section className={`${PANEL} order-3`}>
                 <h2 className={SUBSECTION_TITLE_CLASS}>Hệ điều hành</h2>
                 <p className={`mt-2 ${FIELD_VALUE_CLASS}`}>{catalogOs}</p>
               </section>
             ) : null}
 
             {cta.primaryKind === "BUY" ? (
-              <section className={PANEL}>
+              <section className={`${PANEL} ${hosting ? "" : "order-5"}`}>
                 <h2 className={SUBSECTION_TITLE_CLASS}>Email nhận thông tin dịch vụ</h2>
                 <label className={`mt-3 block ${FORM_LABEL_CLASS}`} htmlFor="cloud-configure-email">
                   Email nhận thông tin truy cập

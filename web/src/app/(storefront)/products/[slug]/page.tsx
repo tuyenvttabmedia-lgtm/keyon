@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { readSession } from "@/lib/auth";
@@ -192,6 +192,8 @@ export default async function ProductPage({
 }) {
   const { slug } = await params;
   const sp = await searchParams;
+  if (slug === "cloud-vps-viet-nam") redirect("/categories/cloud?dich-vu=linux&vi-tri=vn#cau-hinh");
+  if (slug === "cloud-vps-windows-viet-nam") redirect("/categories/cloud?dich-vu=windows&vi-tri=vn#cau-hinh");
 
   const product = await prisma.product.findUnique({
     where: { slug },

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ShopView } from "@/storefront/components/shop/ShopView";
 import { CloudCategoryView } from "@/storefront/components/shop/CloudCategoryView";
 import { HostingCategoryView } from "@/storefront/components/shop/HostingCategoryView";
-import { loadCloudFamilies } from "@/storefront/lib/cloud-families";
+import { loadCloudBuyCatalog, type CloudBuyServiceId } from "@/storefront/lib/cloud-buy-catalog";
 import { loadHostingCatalog } from "@/server/cloudops/hosting-catalog";
 import { CATEGORY_LABELS } from "@/storefront/components/shop/shop-utils";
 import type { ShopCategoryId } from "@/storefront/components/shop/types";
@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; "dich-vu"?: string; "vi-tri"?: string }>;
 };
 
 export async function generateStaticParams() {
@@ -97,7 +97,11 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const initialQuery = (sp.q ?? "").trim();
   const label = CATEGORY_LABELS[cat];
   const listed = products.filter((p) => p.categoryId === cat);
-  const cloudFamilies = cat === "cloud" && !initialQuery ? await loadCloudFamilies() : [];
+  const cloudServices = cat === "cloud" && !initialQuery ? await loadCloudBuyCatalog() : [];
+  const requestedService = (sp["dich-vu"] ?? "").trim();
+  const initialService: CloudBuyServiceId =
+    requestedService === "windows" || requestedService === "dedicated" ? requestedService : "linux";
+  const initialLocation = (sp["vi-tri"] ?? "").trim() || (initialService === "dedicated" ? "ynm" : "vn");
   const hostingCatalog = cat === "hosting" && !initialQuery ? await loadHostingCatalog() : [];
   const itemListLd =
     !initialQuery && listed.length
@@ -129,7 +133,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         />
       ) : null}
       {cat === "cloud" && !initialQuery ? (
-        <CloudCategoryView families={cloudFamilies} />
+        <CloudCategoryView services={cloudServices} initialService={initialService} initialLocation={initialLocation} />
       ) : cat === "hosting" && !initialQuery ? (
         <HostingCategoryView products={hostingCatalog} />
       ) : (

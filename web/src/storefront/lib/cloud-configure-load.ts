@@ -41,6 +41,7 @@ export type CloudConfigureData = {
   } | null;
   cloudFamily: "linux" | "windows" | "dedicated" | "hosting" | null;
   initialDomain: string;
+  initialRegion: string;
 };
 
 export async function loadCloudConfigureData(
@@ -48,6 +49,7 @@ export async function loadCloudConfigureData(
   planRaw: string | undefined,
   variantRaw: string | undefined,
   domainRaw?: string,
+  regionRaw?: string,
 ): Promise<CloudConfigureData> {
   const product = await prisma.product.findUnique({
     where: { slug },
@@ -136,5 +138,6 @@ export async function loadCloudConfigureData(
     cloudRegions: null,
     cloudFamily,
     initialDomain: (domainRaw ?? "").trim(),
+    initialRegion: (regionRaw ?? "").trim(),
   };
 }

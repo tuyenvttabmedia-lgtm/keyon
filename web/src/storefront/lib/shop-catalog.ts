@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
+import { CLOUDOPS_VN_PRODUCT_SLUGS } from "@/lib/cloudops-vn-public";
 import {
   variantAllowsCheckout,
   variantShowsQuoteCta,
@@ -81,6 +82,7 @@ export async function loadShopCatalog(): Promise<ShopCatalogPayload> {
   for (const p of products) {
     const variant = p.variants[0];
     if (!variant) continue;
+    if (p.slug === CLOUDOPS_VN_PRODUCT_SLUGS.linux || p.slug === CLOUDOPS_VN_PRODUCT_SLUGS.windows) continue;
     const receive = customerReceiveForProduct(variant.deliverableType, p.name);
     const action = deliveryPromiseLabel(variant.fulfillmentStrategy);
     const categoryId: ShopCategoryId =
