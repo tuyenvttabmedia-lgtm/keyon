@@ -119,7 +119,28 @@ export function CloudPlanPicker({
           </p>
           <p className={`mt-1 ${CARD_META_CLASS}`}>Giá một tháng, đã gồm VAT. Cấu hình lấy từ gói đang bán.</p>
         </div>
-        <table className="w-full min-w-[720px] text-left">
+        <ul className="divide-y divide-border md:hidden">
+          {location.plans.map((plan) => (
+            <li key={plan.key} className="px-4 py-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="font-semibold text-navy">{plan.key}</p>
+                  <p className={`mt-1 ${CARD_META_CLASS}`}>
+                    {[plan.cpu, plan.ram, plan.storage, plan.bandwidth].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                <p className={CARD_PRICE_CLASS}>{formatVnd(plan.priceVnd)}</p>
+              </div>
+              <Link
+                href={plan.href}
+                className={`mt-3 inline-flex h-10 w-full items-center justify-center rounded-lg bg-accent px-3 text-white ${CTA_COMPACT_CLASS}`}
+              >
+                Chọn gói →
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <table className="hidden w-full min-w-[720px] text-left md:table">
           <thead>
             <tr className={`bg-surface ${TABLE_HEADER_CLASS}`}>
               <th className="px-4 py-3">Gói dịch vụ</th>
