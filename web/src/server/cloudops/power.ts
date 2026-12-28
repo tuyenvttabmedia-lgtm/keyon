@@ -9,6 +9,7 @@ import {
 import { beginLockedCloudOperation, cloudOpsIdempotencyKey } from "@/server/cloudops/resource-lock";
 import { cloudOpsFamilyAllowsVpsWorkflow } from "@/server/cloudops/family";
 import { cloudOpsLifecycleBlockReason } from "@/server/cloudops/gates";
+import { isOvhCloudAccount } from "@/lib/cloudops-providers";
 import type { CustomerActor } from "@/server/org/customer-order-access";
 import type { CloudOperationType } from "@prisma/client";
 
@@ -55,7 +56,7 @@ export async function reconcileCustomerCloudPower(input: {
   if (!open || (open.status !== "UNKNOWN" && open.status !== "RUNNING")) return open;
   const service = await getCustomerCloudService(input.actor, input.serviceId);
   const serviceName = service?.resources[0]?.providerResourceId?.trim() ?? "";
-  if (!service || !/^[A-Za-z0-9._-]+$/.test(serviceName)) return open;
+  if (!service || !isOvhCloudAccount(service.providerAccountId) || !/^[A-Za-z0-9._-]+$/.test(serviceName)) return open;
   try {
     const state = await readState(serviceName);
     const action = open.type === "STOP" ? "stop" : open.type === "START" ? "start" : "reboot";
@@ -96,6 +97,9 @@ export async function runCustomerCloudPower(input: {
   if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
   if (!cloudOpsFamilyAllowsVpsWorkflow(service.family)) {
     return { ok: false as const, status: 409, error: "Thao tác này chỉ áp dụng cho VPS." };
+  }
+  if (!isOvhCloudAccount(service.providerAccountId)) {
+    return { ok: false as const, status: 409, error: "Thao tác này chưa mở cho máy." };
   }
   if (service.status !== "ACTIVE" || service.expiresAt.getTime() < Date.now()) {
     return { ok: false as const, status: 409, error: "Máy đã hết hạn. Gia hạn để dùng tiếp." };

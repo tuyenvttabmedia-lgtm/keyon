@@ -1,4 +1,5 @@
 import { isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { cloudProviderKindForAccount } from "@/lib/cloudops-providers";
 
 function envFlagOn(name: string) {
   return (process.env[name] ?? "0").trim() === "1";
@@ -58,6 +59,32 @@ export function cloudOpsRenewalBlockReason() {
     return "Gia hạn live đang tắt";
   }
   return null;
+}
+
+export type CloudProviderGate = "auto_provision" | "provision" | "renewal" | "lifecycle" | "reinstall";
+
+const PROVIDER_GATE_ENV = {
+  ovhcloud: {
+    auto_provision: "CLOUDOPS_AUTO_PROVISION",
+    provision: "CLOUDOPS_LIVE_PROVISION",
+    renewal: "CLOUDOPS_LIVE_RENEWAL",
+    lifecycle: "CLOUDOPS_LIVE_LIFECYCLE",
+    reinstall: "CLOUDOPS_REINSTALL",
+  },
+  cloudnest: {
+    auto_provision: "CLOUDOPS_CLOUDNEST_AUTO_PROVISION",
+    provision: "CLOUDOPS_CLOUDNEST_LIVE_PROVISION",
+    renewal: "CLOUDOPS_CLOUDNEST_LIVE_RENEWAL",
+    lifecycle: "CLOUDOPS_CLOUDNEST_LIVE_LIFECYCLE",
+    reinstall: "CLOUDOPS_CLOUDNEST_REINSTALL",
+  },
+} as const;
+
+/** Per-provider gate. Unknown providers and unset flags stay off. */
+export function cloudProviderGateEnabled(accountId: string | null | undefined, gate: CloudProviderGate) {
+  const kind = cloudProviderKindForAccount(accountId);
+  if (!kind) return false;
+  return envFlagOn(PROVIDER_GATE_ENV[kind][gate]);
 }
 
 export function cloudOpsLifecycleBlockReason() {

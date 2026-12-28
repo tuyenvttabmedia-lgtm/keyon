@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
+import { CLOUDOPS_OVH_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
 import { AppError } from "@/lib/errors";
 import { cloudOpsRenewDuration } from "@/lib/cloudops-renewal";
 import { cloudOpsSkuSamePlan } from "@/lib/cloudops-pilot";
@@ -194,7 +195,7 @@ async function finishRenewal(renewalId: string, renewedUntil: Date) {
 
   const resource = renewal.cloudService.resources[0];
   const serviceName = resource?.providerResourceId ?? "";
-  if (resource && /^[A-Za-z0-9._-]+$/.test(serviceName) && resource.providerState === "stopped") {
+  if (resource && isOvhCloudAccount(resource.providerAccountId) && /^[A-Za-z0-9._-]+$/.test(serviceName) && resource.providerState === "stopped") {
     const lifecycleBlock = cloudOpsLifecycleBlockReason();
     if (lifecycleBlock) {
       log.info({ serviceId: renewal.cloudServiceId }, "cloudops renew start skipped because lifecycle gate is off");
@@ -384,7 +385,7 @@ export async function reconcileCloudRenewal(renewalId: string) {
     where: { id: renewalId },
     include: { cloudService: { include: { resources: { take: 1 } } } },
   });
-  if (!renewal) return;
+  if (!renewal || !isOvhCloudAccount(renewal.cloudService.providerAccountId)) return;
   const serviceName = renewal.cloudService.resources[0]?.providerResourceId ?? "";
   const credentials = await resolveOvhCredentials();
   if (!credentials || !/^[A-Za-z0-9._-]+$/.test(serviceName)) {
@@ -422,7 +423,7 @@ export async function renewPaidCloudService(renewalId: string) {
       cloudService: { include: { resources: { take: 1 } } },
     },
   });
-  if (!renewal) return;
+  if (!renewal || !isOvhCloudAccount(renewal.cloudService.providerAccountId)) return;
   if (!cloudRenewalPaymentValid(renewal.orderItem.order)) return;
   if (renewal.status === "SUCCEEDED") return;
   if (renewal.status === "UNKNOWN" || renewal.renewStartedAt) {
@@ -592,6 +593,7 @@ export async function runPaidCloudRenewals() {
   const rows = await prisma.cloudRenewal.findMany({
     where: {
       status: { in: ["PENDING_PAYMENT", "PAID", "RENEWING", "FAILED", "UNKNOWN"] },
+      cloudService: { providerAccountId: CLOUDOPS_OVH_ACCOUNT_ID },
       orderItem: { order: { status: { in: ["PAID", "FULFILLING", "COMPLETED"] } } },
     },
     include: {
@@ -636,7 +638,7 @@ export async function expireOverdueCloudServices() {
     expired += 1;
     const resource = service.resources[0];
     const serviceName = resource?.providerResourceId ?? "";
-    if (!credentials || !resource || !/^[A-Za-z0-9._-]+$/.test(serviceName)) continue;
+    if (!credentials || !resource || !isOvhCloudAccount(resource.providerAccountId) || !/^[A-Za-z0-9._-]+$/.test(serviceName)) continue;
     if (resource.providerState === "stopped") continue;
     if (cloudOpsLifecycleBlockReason()) continue;
     const operation = await beginCloudOperation({
@@ -838,7 +840,7 @@ export async function sendCloudRenewalReminders() {
 
 export async function reconcileCloudExpiry() {
   const rows = await prisma.cloudResource.findMany({
-    where: { providerExpiresAt: { not: null } },
+    where: { providerAccountId: CLOUDOPS_OVH_ACCOUNT_ID, providerExpiresAt: { not: null } },
     include: { cloudService: { select: { id: true, expiresAt: true, status: true } } },
     take: 100,
   });

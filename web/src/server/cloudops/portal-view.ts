@@ -1,6 +1,7 @@
 import { cloudCpu, cloudRam, cloudStorage } from "@/storefront/lib/cloud-pdp";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { ovhGet } from "@/server/cloudops/ovh-client";
+import { isOvhCloudAccount } from "@/lib/cloudops-providers";
 import type { CloudOperationType } from "@prisma/client";
 
 function asSpecs(value: unknown) {
@@ -43,6 +44,7 @@ export function cloudOperationLabel(type: CloudOperationType | string) {
     RENEW: "Gia hạn",
     EXPIRE_STOP: "Dừng khi hết hạn",
     REINSTALL: "Cài lại",
+    PASSWORD_RESET: "Đặt lại mật khẩu",
     READY_CHECK: "Xác minh máy sẵn sàng",
     SYNC: "Đồng bộ",
   };
@@ -61,7 +63,8 @@ export function cloudOperationStatusLabel(status: string) {
   return labels[status] ?? "Đã ghi nhận";
 }
 
-export async function readCustomerCloudIpv6(serviceName: string) {
+export async function readCustomerCloudIpv6(serviceName: string, providerAccountId?: string | null) {
+  if (!isOvhCloudAccount(providerAccountId)) return null;
   if (!/^[A-Za-z0-9._-]+$/.test(serviceName)) return null;
   const credentials = await resolveOvhCredentials();
   if (!credentials) return null;

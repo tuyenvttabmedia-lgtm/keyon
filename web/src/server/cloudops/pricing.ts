@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { CLOUDOPS_PILOT_OS, isCloudOpsPilotSku } from "@/lib/cloudops-pilot";
 import { estimateCostVnd, readLatestCloudFx } from "@/server/cloudops/fx";
+import { cloudOpsVnCostWithVatVnd } from "@/lib/cloudops-vn";
 
 export function cloudOpsDurationForSku(sku: string) {
   if (sku.endsWith("-1Y")) return "P1Y";
@@ -39,6 +40,25 @@ export async function recordCloudCostSnapshot(input: {
   orderItemId?: string | null;
   note?: string | null;
 }) {
+  if ((input.providerCurrency ?? "").toUpperCase() === "VND") {
+    const chargeVnd = input.providerAmountCents == null ? null : Math.ceil(input.providerAmountCents / 100);
+    return prisma.cloudCostSnapshot.create({
+      data: {
+        sku: input.sku,
+        cloudServiceId: input.cloudServiceId ?? null,
+        orderItemId: input.orderItemId ?? null,
+        providerCurrency: "VND",
+        providerAmountCents: input.providerAmountCents ?? null,
+        estimatedCostVnd: chargeVnd == null ? null : cloudOpsVnCostWithVatVnd(chargeVnd),
+        salePriceVnd: input.salePriceVnd,
+        backupFeeStatus: "NOT_APPLICABLE",
+        marginComplete: chargeVnd != null,
+        note:
+          input.note ??
+          (chargeVnd == null ? "Chưa có giá vốn VND từ nhà cung cấp." : "Giá vốn VND đã gồm VAT nạp ví."),
+      },
+    });
+  }
   const [fx, backup] = await Promise.all([readLatestCloudFx(), readCloudBackupFee(input.sku)]);
   const providerCostVnd =
     input.providerAmountCents != null && fx.snapshot
@@ -90,7 +110,11 @@ export async function refreshCloudCostSnapshotsFromCatalog() {
     if (!variant) continue;
     const duration = cloudOpsDurationForSku(mapping.sku);
     const plan = catalog.find(
-      (row) => row.planCode === mapping.planCode && row.datacenter === mapping.datacenter && row.duration === duration,
+      (row) =>
+        row.providerAccountId === mapping.providerAccountId &&
+        row.planCode === mapping.planCode &&
+        row.datacenter === mapping.datacenter &&
+        row.duration === duration,
     );
     await recordCloudCostSnapshot({
       sku: mapping.sku,

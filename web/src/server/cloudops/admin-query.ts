@@ -371,6 +371,7 @@ const OPERATION_TYPES = new Set([
   "RENEW",
   "EXPIRE_STOP",
   "REINSTALL",
+  "PASSWORD_RESET",
   "HANDOFF_BACKFILL",
   "READY_CHECK",
   "FX_REFRESH",
@@ -425,8 +426,9 @@ export async function loadCloudOpsProvider() {
         lastCatalogSyncAt: true,
         lastCatalogSyncNote: true,
         credential: { select: { updatedAt: true } },
+        secrets: { where: { kind: "API_KEY" }, select: { updatedAt: true, mode: true } },
       },
-      orderBy: { label: "asc" },
+      orderBy: [{ active: "desc" }, { label: "asc" }],
     }),
     prisma.cloudOperation.findMany({
       where: { type: { in: ["SYNC", "CATALOG_SYNC"] } },

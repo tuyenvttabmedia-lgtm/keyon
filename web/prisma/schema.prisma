@@ -853,6 +853,7 @@ enum CloudOperationType {
   RENEW
   EXPIRE_STOP
   REINSTALL
+  PASSWORD_RESET
   HANDOFF_BACKFILL
   READY_CHECK
   FX_REFRESH
@@ -891,8 +892,52 @@ model CloudProviderAccount {
 
   resources  CloudResource[]
   credential CloudProviderCredential?
+  secrets    CloudProviderSecret[]
+  mappings   CloudPlanMapping[]
+  services   CloudService[]
+  attempts   CloudProvisionAttempt[]
+  catalog    CloudCatalogPlan[]
+  webhooks   CloudProviderWebhookEvent[]
 
   @@unique([provider, label])
+}
+
+/// Encrypted secret for providers that use a bearer key or webhook signing secret.
+model CloudProviderSecret {
+  id                String               @id @default(cuid())
+  providerAccountId String
+  providerAccount   CloudProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Restrict)
+  /// API_KEY or WEBHOOK_SECRET
+  kind              String
+  /// LIVE or SANDBOX
+  mode              String
+  secretEnc         String
+  hint              String
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@unique([providerAccountId, kind])
+}
+
+/// Verified provider webhook delivery. Payload is reduced to non-secret fields.
+model CloudProviderWebhookEvent {
+  id                 String               @id @default(cuid())
+  providerAccountId  String
+  providerAccount    CloudProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Restrict)
+  deliveryId         String
+  event              String
+  providerResourceId String?
+  mode               String
+  payload            Json
+  status             String               @default("PENDING")
+  attempts           Int                  @default(0)
+  errorNote          String?
+  receivedAt         DateTime             @default(now())
+  processedAt        DateTime?
+
+  @@unique([providerAccountId, deliveryId])
+  @@index([status, receivedAt])
+  @@index([providerResourceId])
 }
 
 /// Encrypted OVHcloud API keys. Plaintext never stored.
@@ -911,6 +956,8 @@ model CloudProviderCredential {
 model CloudPlanMapping {
   id             String             @id @default(cuid())
   sku            String             @unique
+  providerAccountId String          @default("cloudops-ovh-we")
+  providerAccount CloudProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Restrict)
   family         CloudProductFamily @default(VPS)
   enabled        Boolean            @default(true)
   providerProduct String?
@@ -928,6 +975,7 @@ model CloudPlanMapping {
   updatedAt      DateTime           @updatedAt
 
   @@index([family, enabled])
+  @@index([providerAccountId])
 }
 
 /// Commercial VPS sold to one customer. Status here does not change Order.status.
@@ -941,6 +989,8 @@ model CloudService {
   user          User?              @relation(fields: [userId], references: [id])
   customerEmail String
   sku           String
+  providerAccountId String         @default("cloudops-ovh-we")
+  providerAccount CloudProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Restrict)
   family        CloudProductFamily @default(VPS)
   planCode      String
   osImage       String
@@ -969,6 +1019,7 @@ model CloudService {
   @@index([userId])
   @@index([status, expiresAt])
   @@index([family, status])
+  @@index([providerAccountId])
 }
 
 /// Paid KEYON renewal for one existing VPS. Does not provision a second machine.
@@ -1099,6 +1150,8 @@ model CloudProvisionAttempt {
   orderItemId        String               @unique
   orderItem          OrderItem            @relation(fields: [orderItemId], references: [id])
   idempotencyKey     String               @unique
+  providerAccountId  String               @default("cloudops-ovh-we")
+  providerAccount    CloudProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Restrict)
   status             CloudProvisionStatus @default(QUEUED)
   cartId             String?
   providerOrderId    String?
@@ -1112,6 +1165,7 @@ model CloudProvisionAttempt {
   cost CloudCostRecord?
 
   @@index([status, updatedAt])
+  @@index([providerAccountId])
 }
 
 /// Provider cost captured from the OVHcloud checkout of one provision attempt.
@@ -1201,6 +1255,8 @@ model CloudFxSnapshot {
 /// Provider catalog cache. Separate from the KEYON sellable catalog.
 model CloudCatalogPlan {
   id           String             @id @default(cuid())
+  providerAccountId String        @default("cloudops-ovh-we")
+  providerAccount CloudProviderAccount @relation(fields: [providerAccountId], references: [id], onDelete: Restrict)
   family       CloudProductFamily @default(VPS)
   planCode     String
   datacenter   String
@@ -1213,7 +1269,7 @@ model CloudCatalogPlan {
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
-  @@unique([family, planCode, datacenter, duration])
+  @@unique([providerAccountId, family, planCode, datacenter, duration], map: "CloudCatalogPlan_provider_plan_key")
 }
 
 /// Backup Standard fee. Amount stays null until a verified source is recorded.

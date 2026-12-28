@@ -78,8 +78,18 @@ Giữ luồng SePay → Payment → Fulfillment → CloudOps worker. Không đ�
 | Giai đoạn | Nội dung | Điều kiện |
 |---|---|---|
 | 0 | Khảo sát sandbox | Đã xong |
-| 1 | Nền tảng nhà cung cấp | Kiểm thử OVHcloud cũ vẫn đạt |
+| 1 | Nền tảng nhà cung cấp | Đã xong. Kiểm thử OVHcloud cũ cho kết quả như trước |
 | 2 | Cấp phát, gia hạn, webhook | Chạy trọn luồng sandbox, không tạo trùng máy |
 | 3 | Sản phẩm và portal | Mua và quản lý được trên máy tính và điện thoại |
 | 4 | Thử một máy thật | Giao máy, thao tác và console chạy đúng |
 | 5 | Mở bán | Không có đơn kẹt hoặc lệch tiền |
+
+## Giai đoạn 1 đã triển khai
+
+- Migration `20261228100000_cloudops_multi_provider`: tài khoản `cloudops-cloudnest` ở trạng thái chưa kích hoạt.
+- `CloudProviderSecret` lưu khóa API và khóa webhook đã mã hóa. `CloudProviderWebhookEvent` chờ giai đoạn 2.
+- `providers/`: `CloudProviderAdapter`, adapter CloudNest và lớp bọc OVHcloud.
+- Công tắc `CLOUDOPS_CLOUDNEST_AUTO_PROVISION`, `_LIVE_PROVISION`, `_LIVE_RENEWAL`, `_LIVE_LIFECYCLE`, `_REINSTALL`.
+- Luồng OVHcloud bỏ qua bản ghi thuộc nhà cung cấp khác.
+- `npm run test:cloudops-phase10`.
+

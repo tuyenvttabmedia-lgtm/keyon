@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { CLOUDOPS_PILOT_DATACENTER } from "@/lib/cloudops-pilot";
+import { isOvhCloudAccount } from "@/lib/cloudops-providers";
 import {
   CLOUDOPS_DEDICATED_OS,
   CLOUDOPS_WINDOWS_DEFAULT_OS,
@@ -44,6 +45,7 @@ export async function cloudOpsSkuSellable(sku: string | null | undefined) {
   const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku } });
   const family = expectedFamily(sku);
   if (!mapping || !mapping.enabled || !family || mapping.family !== family) return false;
+  if (!isOvhCloudAccount(mapping.providerAccountId)) return false;
   if (mapping.planCode !== cloudOpsOrderPlanCode(sku)) return false;
   if (family === "HOSTING") return mapping.datacenter === "HOSTING";
   return mapping.datacenter === CLOUDOPS_PILOT_DATACENTER;

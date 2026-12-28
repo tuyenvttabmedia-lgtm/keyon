@@ -11,6 +11,7 @@ export const CLOUDOPS_RESOURCE_MUTATIONS: CloudOperationType[] = [
   "SNAPSHOT_DELETE",
   "BACKUP_RESTORE",
   "REINSTALL",
+  "PASSWORD_RESET",
   "EXPIRE_STOP",
   "CONSOLE",
 ];

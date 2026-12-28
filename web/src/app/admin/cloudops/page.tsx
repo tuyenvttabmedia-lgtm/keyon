@@ -503,10 +503,16 @@ async function Provider({ canOperate }: { canOperate: boolean }) {
         <div key={account.id} className="rounded-xl border border-border bg-card px-4 py-3">
           <p className={BODY_CLASS}>
             {account.label} · {account.provider} · {account.subsidiary}
+            {account.active ? "" : " · chưa kích hoạt"}
           </p>
           <p className={CARD_META_CLASS}>Điểm API: {account.apiEndpoint}</p>
           <p className={CARD_META_CLASS}>
-            Khóa: {account.credential ? `đã lưu, cập nhật ${formatWhen(account.credential.updatedAt)}` : "chưa lưu"}
+            Khóa:{" "}
+            {account.credential
+              ? `đã lưu, cập nhật ${formatWhen(account.credential.updatedAt)}`
+              : account.secrets[0]
+                ? `đã lưu (${account.secrets[0].mode === "LIVE" ? "thật" : "sandbox"}), cập nhật ${formatWhen(account.secrets[0].updatedAt)}`
+                : "chưa lưu"}
           </p>
           <p className={CARD_META_CLASS}>
             Đồng bộ máy: {formatWhen(account.lastSyncAt)} · {account.lastSyncOk === false ? "lỗi" : account.lastSyncOk ? "ổn" : "chưa đọc"}

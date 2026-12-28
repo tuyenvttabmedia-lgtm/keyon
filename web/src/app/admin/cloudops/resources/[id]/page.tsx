@@ -15,7 +15,7 @@ export default async function CloudOpsResourceDetailPage({ params }: { params: P
   const resource = await loadCloudOpsResourceDetail(id);
   if (!resource) notFound();
   const specs = cloudServiceSpecs(resource.cloudService.orderItem.variant.planSpecs);
-  const ipv6 = await readCustomerCloudIpv6(resource.providerResourceId);
+  const ipv6 = await readCustomerCloudIpv6(resource.providerResourceId, resource.providerAccountId);
   const openOps = resource.cloudService.operations.filter((row) =>
     ["PENDING", "RUNNING", "UNKNOWN"].includes(row.status),
   );

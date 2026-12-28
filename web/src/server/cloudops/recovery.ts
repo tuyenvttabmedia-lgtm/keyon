@@ -1,4 +1,5 @@
 import { getCustomerCloudService } from "@/server/cloudops/access";
+import { isOvhCloudAccount } from "@/lib/cloudops-providers";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { OvhHttpError, ovhRecoveryCall, type OvhCredentials } from "@/server/cloudops/ovh-client";
 import { finishCloudOperation } from "@/server/cloudops/operations";
@@ -83,6 +84,9 @@ async function ownedMachine(actor: CustomerActor, serviceId: string) {
   if (!service) return { ok: false as const, status: 404, error: "Không tìm thấy máy" };
   if (!cloudOpsFamilyAllowsVpsWorkflow(service.family)) {
     return { ok: false as const, status: 409, error: "Thao tác này chỉ áp dụng cho VPS." };
+  }
+  if (!isOvhCloudAccount(service.providerAccountId)) {
+    return { ok: false as const, status: 409, error: "Thao tác này chưa mở cho máy." };
   }
   const serviceName = serviceNameOf(service.resources.find((row) => row.kind === "VPS")?.providerResourceId ?? service.resources[0]?.providerResourceId);
   if (!serviceName) return { ok: false as const, status: 409, error: "Máy chưa sẵn sàng" };

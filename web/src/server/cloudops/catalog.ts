@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { CLOUDOPS_LINUX_PLAN_CODES, CLOUDOPS_PILOT_DATACENTER } from "@/lib/cloudops-pilot";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
-import { ovhCatalogGet } from "@/server/cloudops/ovh-client";
+import { CLOUDOPS_PROVIDER_ACCOUNT_ID, ovhCatalogGet } from "@/server/cloudops/ovh-client";
 import { openCloudOpsAlert } from "@/server/cloudops/alerts";
 import { refreshCloudCostSnapshotsFromCatalog } from "@/server/cloudops/pricing";
 
@@ -62,7 +62,8 @@ export async function syncCloudOpsCatalog() {
         const amountCents = units == null ? null : Math.round(units / 1_000_000);
         await prisma.cloudCatalogPlan.upsert({
           where: {
-            family_planCode_datacenter_duration: {
+            providerAccountId_family_planCode_datacenter_duration: {
+              providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID,
               family: "VPS",
               planCode,
               datacenter,

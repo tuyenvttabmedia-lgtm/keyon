@@ -118,7 +118,7 @@ export default async function VpsPortalDetailPage({
         })),
   );
   const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
-  const ipv6 = resource?.providerResourceId ? await readCustomerCloudIpv6(resource.providerResourceId) : null;
+  const ipv6 = resource?.providerResourceId ? await readCustomerCloudIpv6(resource.providerResourceId, resource.providerAccountId) : null;
   const usable = service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now();
   const latestRenewal = service.renewals[0];
   const graceHours = cloudOpsGraceHours();

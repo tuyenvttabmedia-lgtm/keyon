@@ -35,6 +35,7 @@ import {
   type OvhCredentials,
 } from "@/server/cloudops/ovh-client";
 import { cloudOpsProvisionBlockReason } from "@/server/cloudops/gates";
+import { isOvhCloudAccount } from "@/lib/cloudops-providers";
 import {
   beginCloudOperation,
   finishCloudOperation,
@@ -340,6 +341,15 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
   if (!attempt) {
     return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Chưa có lần cấp phát" };
   }
+  if (!isOvhCloudAccount(attempt.providerAccountId)) {
+    return {
+      orderItemId,
+      status: attempt.status,
+      serviceName: attempt.serviceName,
+      ipv4: null,
+      note: "Đối soát cho nhà cung cấp này chưa mở",
+    };
+  }
   const credentials = await resolveOvhCredentials();
   if (!credentials) {
     return {
@@ -644,6 +654,12 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
   }
 
   const mapping = await prisma.cloudPlanMapping.findUnique({ where: { sku: item.variant.sku } });
+  if (
+    (mapping && !isOvhCloudAccount(mapping.providerAccountId)) ||
+    (existing && !isOvhCloudAccount(existing.providerAccountId))
+  ) {
+    return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Nhà cung cấp của gói không khớp" };
+  }
   const family = orderFamily ?? "linux";
   const duration =
     family === "linux" || family === "windows"
@@ -875,7 +891,10 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
 
 export async function reconcileOpenCloudProvisions() {
   const rows = await prisma.cloudProvisionAttempt.findMany({
-    where: { status: { in: ["WAITING_MACHINE", "UNKNOWN", "RUNNING"] } },
+    where: {
+      providerAccountId: CLOUDOPS_PROVIDER_ACCOUNT_ID,
+      status: { in: ["WAITING_MACHINE", "UNKNOWN", "RUNNING"] },
+    },
     take: 20,
   });
   for (const row of rows) {

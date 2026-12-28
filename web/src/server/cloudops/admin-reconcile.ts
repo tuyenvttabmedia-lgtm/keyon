@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { CLOUDOPS_OVH_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
 import { AppError } from "@/lib/errors";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { ovhGet, ovhRecoveryCall, OvhHttpError } from "@/server/cloudops/ovh-client";
@@ -140,6 +141,15 @@ export async function reconcileAdminCloudOperation(operationId: string) {
   if (!operation) throw new AppError("Không tìm thấy thao tác", 404, "OPERATION_NOT_FOUND");
   if (operation.status !== "UNKNOWN" && operation.status !== "RUNNING") {
     throw new AppError("Chỉ đối soát thao tác chưa xác định hoặc đang chạy", 409, "OPERATION_NOT_UNKNOWN");
+  }
+  if (operation.cloudServiceId) {
+    const owner = await prisma.cloudService.findUnique({
+      where: { id: operation.cloudServiceId },
+      select: { providerAccountId: true },
+    });
+    if (owner && !isOvhCloudAccount(owner.providerAccountId)) {
+      throw new AppError("Đối soát cho nhà cung cấp này chưa mở", 409, "PROVIDER_NOT_READY");
+    }
   }
 
   if (operation.type === "PROVISION" && operation.orderItemId) {
@@ -325,6 +335,7 @@ export async function reconcileStaleCloudResourceOperations() {
         in: ["START", "STOP", "REBOOT", "SNAPSHOT_CREATE", "SNAPSHOT_DELETE", "SNAPSHOT_REVERT", "BACKUP_RESTORE"],
       },
       startedAt: { lt: new Date(Date.now() - 30_000) },
+      OR: [{ cloudServiceId: null }, { cloudService: { providerAccountId: CLOUDOPS_OVH_ACCOUNT_ID } }],
     },
     take: 20,
     orderBy: { createdAt: "asc" },
