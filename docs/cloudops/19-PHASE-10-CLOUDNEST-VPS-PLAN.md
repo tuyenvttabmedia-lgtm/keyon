@@ -1,0 +1,85 @@
+# 19 — Phase 10, Cloud VPS Việt Nam qua CloudNest
+
+## Quyết định đã duyệt (2026-12-28)
+
+- Thêm dòng Cloud VPS Việt Nam chạy trên CloudNest. Giữ nguyên VPS quốc tế, Dedicated Server và Web Hosting của OVHcloud.
+- Khách chỉ thấy thương hiệu KEYON. Tên nhà cung cấp chỉ hiện trong trang quản trị.
+- KEYON nạp ví CloudNest qua tài khoản công ty, nên giá vốn gồm VAT 10%.
+- Giá bán = giá cấp Đồng × 1,1 × 1,3, làm tròn lên đến nghìn đồng.
+- Giá niêm yết đã bao gồm VAT, giống toàn bộ KEYON.
+- Chu kỳ 1, 6 và 12 tháng. Chu kỳ 12 tháng tính trên giá vốn đã giảm 10% của CloudNest.
+- Mỗi đơn một máy. Khu vực đặt máy dùng `auto`.
+- Windows dùng cùng giá với Linux, chỉ bán từ VN-3.
+
+## Danh mục
+
+| Gói | CloudNest | Cấu hình | Giá vốn gồm VAT/tháng | 1 tháng | 6 tháng | 12 tháng |
+|---|---|---|---|---|---|---|
+| VN-1 | `vpscb2` | 1 vCPU, 2 GB, 20 GB | 108.900 | 142.000 | 850.000 | 1.529.000 |
+| VN-2 | `vpscb3` | 2 vCPU, 2 GB, 20 GB | 138.600 | 181.000 | 1.082.000 | 1.946.000 |
+| VN-3 | `vpscb4` | 2 vCPU, 4 GB, 60 GB | 158.400 | 206.000 | 1.236.000 | 2.224.000 |
+| VN-4 | `vpscb5` | 4 vCPU, 4 GB, 60 GB | 237.600 | 309.000 | 1.854.000 | 3.336.000 |
+| VN-5 | `vpscb6` | 4 vCPU, 6 GB, 60 GB | 316.800 | 412.000 | 2.472.000 | 4.448.000 |
+| VN-6 | `vpscb7` | 8 vCPU, 16 GB, 60 GB | 693.000 | 901.000 | 5.406.000 | 9.730.000 |
+
+SKU dự kiến: `KYN-CS-VN1-1M` … `KYN-CS-VN6-1Y` và `KYN-VPSW-VN3-1M` … `KYN-VPSW-VN6-1Y`.
+
+## Kết quả khảo sát sandbox (giai đoạn 0)
+
+- `GET /api/v1/plans` trả 10 gói Cloud VPS (`vpscb1`–`vpscb10`) và 8 gói Doanh Nghiệp (`vpsdn1`–`vpsdn8`). Giá khớp cấp Đồng.
+- Gói Doanh Nghiệp có `monitor_included` và `backup_included`. Để đợt 2.
+- Hosting, Email và VPS nước ngoài chỉ có trong `GET /api/v1/categories`, không có gói trong `/plans`.
+- `POST /api/v1/quote`: Windows không phụ thu; 6 tháng không giảm; 12 tháng giảm 10%.
+- Chọn khu vực `hcm` hoặc `hn` phụ thu 10.000đ/tháng.
+- Linux mở bán: Ubuntu 26.04, 24.04, 22.04, Ubuntu 24.04 Desktop, Debian 13, Debian 12, AlmaLinux 9, AlmaLinux 8, Alpine Linux 3.24.
+- Windows mở bán: Windows Server 2022, 2019, 2016. Windows Server 2025 chỉ từ VN-5 (tối thiểu 3 vCPU, 6 GB, 60 GB).
+- Không mở các hệ điều hành đã hết hỗ trợ. Không gửi `confirm_os_minimum: true`.
+
+## Kiến trúc
+
+Giữ luồng SePay → Payment → Fulfillment → CloudOps worker. Không đổi Order, Payment, Fulfillment, License Pool, Inventory.
+
+- `web/src/server/cloudops/providers/`: giao diện chung cho báo giá, tạo máy, đọc trạng thái, gia hạn, bật tắt, đổi mật khẩu, cài lại, số liệu, console. OVHcloud được bọc lại, không viết lại.
+- `CloudPlanMapping.providerAccountId`, dữ liệu cũ gán về OVHcloud.
+- `CloudProvisionAttempt.providerAccountId` và `CloudService.providerAccountId` chốt khi bắt đầu cấp phát.
+- Bảng khóa API mã hóa cho nhà cung cấp dùng bearer key.
+- `CloudCatalogPlan` thêm nhà cung cấp vào khóa duy nhất.
+- Bảng nhận webhook chống trùng theo `X-CloudNest-Delivery`.
+- `CloudOperationType.PASSWORD_RESET`.
+- Dòng mới đọc SKU, hệ điều hành, khu vực và chu kỳ từ `CloudPlanMapping`.
+- Nhánh giá vốn VND trong báo cáo lợi nhuận.
+- Công tắc riêng cho CloudNest, mặc định tắt.
+
+## Vận hành
+
+- Trước thanh toán: kiểm tra gói còn bán, hệ điều hành hợp lệ, số dư ví đủ.
+- Trước khi tạo máy: báo giá lại; vượt ngưỡng giá vốn thì dừng và báo quản trị.
+- `Idempotency-Key` cố định theo đơn. Tắt `auto_renew` phía CloudNest.
+- Không rõ kết quả: `UNKNOWN`, đối soát thủ công. Không tự đổi nhà cung cấp sau thanh toán.
+- Chỉ gia hạn sau khi khách đã trả tiền. Ngày hết hạn lấy từ phản hồi CloudNest.
+- Nhắc trước hạn 7, 3, 1 ngày và trong 7 ngày chờ xóa.
+- `/api/webhooks/cloudnest`: kiểm HMAC, lưu sự kiện, trả 2xx ngay, worker đọc lại trạng thái thật. Môi trường thật bỏ qua `mode: test`. Vẫn đồng bộ định kỳ.
+- Mật khẩu máy chỉ nằm trong phần bàn giao đã mã hóa.
+
+## Portal và quản trị đợt 1
+
+- Trang mua 3 bước với bảng tóm tắt giá; hệ điều hành gom theo họ.
+- Chi tiết máy: bật, tắt, khởi động lại, đổi mật khẩu, cài lại, biểu đồ tài nguyên, console.
+- Console: mỗi khách một phiên, tự đóng khi không dùng, chạy trong khung cách ly.
+- Ẩn chức năng nhà cung cấp không hỗ trợ.
+- Thông báo máy sẵn sàng, thao tác hoàn tất, sắp hết hạn, tạm ngưng, sắp xóa.
+- Quản trị: nhà cung cấp, số dư ví, cảnh báo Telegram, gán SKU, lợi nhuận, đối soát.
+
+Đợt 2: hỗ trợ dạng hội thoại, sao lưu và giám sát bán thêm, nâng cấp cấu hình, thông tin hóa đơn, tìm kiếm Ctrl+K, dòng Doanh Nghiệp.
+Đợt 3: báo giá PDF, bảo mật trong portal, thanh điều hướng điện thoại, Telegram cho khách.
+
+## Lộ trình và điều kiện hoàn thành
+
+| Giai đoạn | Nội dung | Điều kiện |
+|---|---|---|
+| 0 | Khảo sát sandbox | Đã xong |
+| 1 | Nền tảng nhà cung cấp | Kiểm thử OVHcloud cũ vẫn đạt |
+| 2 | Cấp phát, gia hạn, webhook | Chạy trọn luồng sandbox, không tạo trùng máy |
+| 3 | Sản phẩm và portal | Mua và quản lý được trên máy tính và điện thoại |
+| 4 | Thử một máy thật | Giao máy, thao tác và console chạy đúng |
+| 5 | Mở bán | Không có đơn kẹt hoặc lệch tiền |
