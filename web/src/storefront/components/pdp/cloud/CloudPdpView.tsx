@@ -151,6 +151,15 @@ function compareFact(
   return typeof value === "string" ? value : "";
 }
 
+function localizeCloudFeatureText(text: string) {
+  return text
+    .replace(/\bstorage\b/gi, "ổ cứng")
+    .replace(/\bVirtual Machine\b/g, "Máy ảo")
+    .replace(/\bvirtual machine\b/gi, "máy ảo")
+    .replace(/\bSelf-managed\b/g, "Khách tự quản trị")
+    .replace(/\bself-managed\b/gi, "khách tự quản trị");
+}
+
 function splitLead(text: string) {
   const trimmed = text.trim();
   const match = trimmed.match(/^(.+?[.!?])(?:\s+|$)([\s\S]*)$/);
@@ -262,8 +271,8 @@ export function CloudPdpView({ data }: { data: PdpProductData }) {
     .map(cloudFeatureParts)
     .filter((item) => item.title)
     .map((item) => ({
-      title: item.title.replace(/\bstorage\b/gi, "ổ cứng"),
-      desc: item.desc.replace(/\bstorage\b/gi, "ổ cứng"),
+      title: localizeCloudFeatureText(item.title),
+      desc: localizeCloudFeatureText(item.desc),
     }));
   const heroPoints = visibleFeatures.slice(0, 4);
   const fromPrice = groups.reduce((min, group) => Math.min(min, group.monthly.priceVnd), groups[0]?.monthly.priceVnd ?? variant.priceVnd);

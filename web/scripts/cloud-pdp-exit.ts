@@ -390,6 +390,7 @@ if (
   configure.includes("Z_STICKY") &&
   view.includes("provisioning|khởi tạo") &&
   view.includes("localizeCloudSpecRow") &&
+  view.includes("localizeCloudFeatureText") &&
   category.includes("CloudCategoryView") &&
   category.includes("loadCloudFamilies") &&
   category.includes("HostingCategoryView") &&
