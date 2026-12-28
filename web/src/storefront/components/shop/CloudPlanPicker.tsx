@@ -6,6 +6,7 @@ import { formatVnd } from "@/storefront/components/shop/shop-utils";
 import type { CloudBuyService, CloudBuyServiceId } from "@/storefront/lib/cloud-buy-catalog";
 import {
   CARD_META_CLASS,
+  CARD_PRICE_CLASS,
   CTA_COMPACT_CLASS,
   LINK_ACCENT_CLASS,
   SECTION_LEAD_CLASS,
@@ -17,6 +18,14 @@ import {
   TABLE_HEADER_CLASS,
 } from "@/storefront/typography";
 import { ELEVATION_HAIRLINE, TRANSITION_UI } from "@/storefront/effects";
+
+function syncBuyQuery(serviceId: string, locationId: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("dich-vu", serviceId);
+  url.searchParams.set("vi-tri", locationId);
+  url.hash = "cau-hinh";
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}
 
 export function CloudPlanPicker({
   services,
@@ -40,10 +49,10 @@ export function CloudPlanPicker({
   if (!service || !location) return null;
 
   return (
-    <section id="cau-hinh" className="home-container scroll-mt-24 py-8 md:py-10">
+    <section id="cau-hinh" className="home-container scroll-mt-24 py-8 md:py-12">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className={SECTION_TITLE_CLASS}>Chọn cấu hình phù hợp</h2>
+          <h2 className={SECTION_TITLE_CLASS}>Chọn ngay cấu hình phù hợp</h2>
           <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
             Chọn vị trí trước. Bảng gói đổi theo vị trí đã chọn, rồi bạn chọn hệ điều hành ở bước tiếp theo.
           </p>
@@ -63,11 +72,12 @@ export function CloudPlanPicker({
               role="tab"
               aria-selected={selected}
               onClick={() => {
-                setServiceId(item.id);
                 const next = services.find((row) => row.id === item.id);
-                if (next && !next.locations.some((row) => row.id === locationId)) {
-                  setLocationId(next.locations[0]?.id ?? "vn");
-                }
+                const nextLocation =
+                  next?.locations.some((row) => row.id === locationId) ? locationId : (next?.locations[0]?.id ?? "vn");
+                setServiceId(item.id);
+                setLocationId(nextLocation);
+                syncBuyQuery(item.id, nextLocation);
               }}
               className={`inline-flex h-10 items-center rounded-xl border px-3 ${TRANSITION_UI} ${
                 selected ? `${TAB_ACTIVE_CLASS} border-accent bg-accent-soft` : `${TAB_CLASS} border-border bg-white`
@@ -79,7 +89,7 @@ export function CloudPlanPicker({
         })}
       </div>
 
-      <div role="tablist" aria-label="Vị trí đặt máy" className="mt-3 flex flex-wrap gap-2">
+      <div role="tablist" aria-label="Vị trí đặt máy" className="mt-4 grid gap-1 rounded-2xl bg-surface p-1 sm:grid-cols-2 lg:grid-cols-4">
         {service.locations.map((item) => {
           const selected = item.id === location.id;
           return (
@@ -88,9 +98,12 @@ export function CloudPlanPicker({
               type="button"
               role="tab"
               aria-selected={selected}
-              onClick={() => setLocationId(item.id)}
-              className={`inline-flex h-10 items-center rounded-xl border px-3 ${TRANSITION_UI} ${
-                selected ? `${TAB_ACTIVE_CLASS} border-accent bg-white` : `${TAB_CLASS} border-transparent bg-surface`
+              onClick={() => {
+                setLocationId(item.id);
+                syncBuyQuery(service.id, item.id);
+              }}
+              className={`inline-flex h-11 items-center justify-center rounded-xl px-3 ${TRANSITION_UI} ${
+                selected ? `${TAB_CLASS} bg-accent !text-white` : `${TAB_CLASS} bg-transparent text-navy hover:bg-white`
               }`}
             >
               {item.label}
@@ -100,7 +113,7 @@ export function CloudPlanPicker({
       </div>
 
       <div className={`mt-4 overflow-x-auto rounded-2xl border border-border bg-white ${ELEVATION_HAIRLINE}`}>
-        <div className="border-b border-border px-4 py-3">
+        <div className="border-b border-border bg-surface/70 px-4 py-3">
           <p className={SUBSECTION_TITLE_CLASS}>
             {service.title} tại {location.label}
           </p>
@@ -108,14 +121,16 @@ export function CloudPlanPicker({
         </div>
         <table className="w-full min-w-[720px] text-left">
           <thead>
-            <tr className={TABLE_HEADER_CLASS}>
+            <tr className={`bg-surface ${TABLE_HEADER_CLASS}`}>
               <th className="px-4 py-3">Gói dịch vụ</th>
               <th className="px-4 py-3">CPU</th>
               <th className="px-4 py-3">RAM</th>
               <th className="px-4 py-3">Ổ cứng</th>
               {showBandwidth ? <th className="px-4 py-3">Băng thông</th> : null}
               <th className="px-4 py-3">Giá từ</th>
-              <th className="px-4 py-3"><span className="sr-only">Chọn gói</span></th>
+              <th className="px-4 py-3">
+                <span className="sr-only">Chọn gói</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -126,13 +141,13 @@ export function CloudPlanPicker({
                 <td className="px-4 py-3">{plan.ram || "—"}</td>
                 <td className="px-4 py-3">{plan.storage || "—"}</td>
                 {showBandwidth ? <td className="px-4 py-3">{plan.bandwidth || "—"}</td> : null}
-                <td className="px-4 py-3 font-semibold text-accent">{formatVnd(plan.priceVnd)}</td>
+                <td className={`px-4 py-3 ${CARD_PRICE_CLASS}`}>{formatVnd(plan.priceVnd)}</td>
                 <td className="px-4 py-3 text-right">
                   <Link
                     href={plan.href}
                     className={`inline-flex h-9 items-center rounded-lg bg-accent px-3 text-white ${CTA_COMPACT_CLASS}`}
                   >
-                    Chọn gói
+                    Chọn gói →
                   </Link>
                 </td>
               </tr>

@@ -27,7 +27,7 @@ import {
 import { ELEVATION_CTA_HOVER, ELEVATION_NONE, ELEVATION_STICKY_UP, OPACITY_DISABLED, TRANSITION_UI, Z_STICKY } from "@/storefront/effects";
 
 const PANEL = `rounded-2xl border border-border bg-white p-4 sm:p-5 ${ELEVATION_NONE}`;
-const STEPS = ["Vị trí", "Cấu hình", "Hệ điều hành", "Thanh toán"] as const;
+const STEPS = ["Chọn dịch vụ", "Chọn vị trí", "Cấu hình và hệ điều hành", "Thanh toán"] as const;
 const INTL_LOCATIONS = [
   { label: "Singapore", href: "sgp" },
   { label: "Mumbai", href: "ynm" },
@@ -81,7 +81,10 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
   }
 
   async function checkout() {
-    if (!buyable) return;
+    if (!buyable) {
+      setError("Gói này hiện chưa mở bán.");
+      return;
+    }
     if (!data.loggedIn && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Vui lòng nhập email hợp lệ để nhận máy.");
       return;
@@ -104,7 +107,14 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
   }
 
   const action = step < 3 ? "Tiếp tục" : loading ? "Đang tạo đơn…" : "Thanh toán";
-  const onAction = () => (step < 2 ? go(step + 1) : void checkout());
+  const onAction = () => {
+    if (step === 2 && !os) {
+      setError("Chọn hệ điều hành.");
+      return;
+    }
+    if (step < 3) go(step + 1);
+    else void checkout();
+  };
   const summary: Array<[string, string]> = [
     ["Gói", plan.key],
     ["Cấu hình", `${plan.cpu} · ${plan.ram} RAM · ${plan.storage}`],
@@ -121,7 +131,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
           <span aria-hidden>/</span>
           <Link href="/categories/cloud" className="hover:text-accent">VPS & Máy chủ</Link>
           <span aria-hidden>/</span>
-          <Link href={`/products/${data.slug}`} className="hover:text-accent">{data.name}</Link>
+          <Link href={`/categories/cloud?dich-vu=${data.family}&vi-tri=vn#cau-hinh`} className="hover:text-accent">{data.family === "windows" ? "VPS Windows" : "VPS Linux"}</Link>
           <span aria-hidden>/</span>
           <span className="font-semibold text-navy">Đặt máy</span>
         </nav>
@@ -129,21 +139,35 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
         <p className={`mt-2 max-w-3xl ${PAGE_LEAD_CLASS}`}>Chọn vị trí, cấu hình và hệ điều hành. Máy được khởi tạo sau khi thanh toán được xác nhận.</p>
 
         <ol className="mt-5 flex flex-wrap gap-2" aria-label="Các bước đặt máy">
-          {STEPS.map((label, index) => (
-            <li key={label}>
-              <button
-                type="button"
-                aria-current={index === step ? "step" : undefined}
-                disabled={index > step}
-                onClick={() => go(index)}
-                className={`rounded-full px-3 py-1.5 ${BADGE_CLASS} ${TRANSITION_UI} ${
-                  index === step ? "bg-accent text-white" : index < step ? "bg-accent-soft text-navy" : "bg-white text-navy/60"
-                }`}
-              >
-                {index + 1}. {label}
-              </button>
-            </li>
-          ))}
+          {STEPS.map((label, index) => {
+            const purchaseStep = step === 0 ? 1 : step < 3 ? 2 : 3;
+            const current = index === purchaseStep;
+            const done = index < purchaseStep;
+            return (
+              <li key={label}>
+                {index === 0 ? (
+                  <Link
+                    href={`/categories/cloud?dich-vu=${data.family}&vi-tri=vn#cau-hinh`}
+                    className={`inline-flex rounded-full bg-accent-soft px-3 py-1.5 text-navy ${BADGE_CLASS}`}
+                  >
+                    1. {label}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    aria-current={current ? "step" : undefined}
+                    disabled={index > purchaseStep}
+                    onClick={() => go(index === 1 ? 0 : index === 2 ? 1 : 3)}
+                    className={`rounded-full px-3 py-1.5 ${BADGE_CLASS} ${TRANSITION_UI} ${
+                      current ? "bg-accent text-white" : done ? "bg-accent-soft text-navy" : "bg-white text-navy/60"
+                    }`}
+                  >
+                    {index + 1}. {label}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ol>
 
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,0.8fr)]">
@@ -160,7 +184,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
                   {INTL_LOCATIONS.map((item) => (
                     <Link
                       key={item.href}
-                      href={`/products/${data.family === "windows" ? "vps-windows" : "cloud-server"}/configure?region=${item.href === "sgp" ? "SGP" : item.href === "ynm" ? "YNM" : "SYD"}`}
+                      href={`/categories/cloud?dich-vu=${data.family}&vi-tri=${item.href}#cau-hinh`}
                       className={choice(false)}
                     >
                       <span className={`block ${CARD_TITLE_CLASS}`}>{item.label}</span>
@@ -311,13 +335,13 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
             <p className={`mt-1 ${CARD_META_CLASS}`}>Giá đã bao gồm VAT. Mỗi đơn một máy.</p>
             <button
               type="button"
-              disabled={!buyable || loading}
+              disabled={loading || (step === 3 && !buyable)}
               onClick={onAction}
               className={`mt-4 hidden h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-white lg:inline-flex ${CTA_LABEL_CLASS} ${TRANSITION_UI} ${ELEVATION_CTA_HOVER} ${OPACITY_DISABLED}`}
             >
               {action}
             </button>
-            {!buyable ? <p className={`mt-2 ${FORM_ERROR_CLASS}`}>Gói này hiện chưa mở bán.</p> : null}
+            {step === 3 && !buyable ? <p className={`mt-2 ${FORM_ERROR_CLASS}`}>Gói này hiện chưa mở bán.</p> : null}
           </aside>
         </div>
       </div>
@@ -329,7 +353,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
         </div>
         <button
           type="button"
-          disabled={!buyable || loading}
+          disabled={loading || (step === 3 && !buyable)}
           onClick={onAction}
           className={`inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-accent px-5 text-white ${CTA_LABEL_CLASS} ${TRANSITION_UI} ${OPACITY_DISABLED}`}
         >

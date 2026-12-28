@@ -91,7 +91,15 @@ function planRows(
     })
     .filter((row) => row.priceVnd > 0)
     .sort((a, b) => a.rank - b.rank)
-    .map(({ rank: _rank, ...row }) => row);
+    .map((row) => ({
+      key: row.key,
+      cpu: row.cpu,
+      ram: row.ram,
+      storage: row.storage,
+      bandwidth: row.bandwidth,
+      priceVnd: row.priceVnd,
+      href: row.href,
+    }));
 }
 
 async function productBundle(slug: string) {

@@ -187,7 +187,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
         setRegionsLive(Boolean(body.live));
         setRegionCode((current) => {
           const currentRegion = body.regions?.find((item) => item.code === current);
-          if (currentRegion && (!cloudBuy || currentRegion.available)) return current;
+          if (currentRegion) return current;
           return defaultCloudOpsRegion(body.regions ?? [])?.code ?? current;
         });
       })
@@ -250,10 +250,11 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
 
   function selectTerm(item: PdpVariantOption) {
     setVariantId(item.id);
+    const region = regionCode ? `&region=${encodeURIComponent(regionCode)}` : "";
     window.history.replaceState(
       window.history.state,
       "",
-      `/products/${data.slug}/configure?plan=${encodeURIComponent(data.planKey)}&variant=${item.id}`,
+      `/products/${data.slug}/configure?plan=${encodeURIComponent(data.planKey)}&variant=${item.id}${region}`,
     );
   }
 
@@ -263,9 +264,9 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
         <nav aria-label="Breadcrumb" className={`flex flex-wrap items-center gap-2 ${BREADCRUMB_CLASS}`}>
           <Link href="/" className="hover:text-accent">Trang chủ</Link>
           <span aria-hidden>/</span>
-          <Link href={`/categories/${data.categoryId}`} className="hover:text-accent">{data.categoryLabel}</Link>
+          <Link href={hosting ? `/categories/${data.categoryId}` : `/categories/cloud?dich-vu=${data.cloudFamily === "windows" ? "windows" : data.cloudFamily === "dedicated" ? "dedicated" : "linux"}#cau-hinh`} className="hover:text-accent">{data.categoryLabel}</Link>
           <span aria-hidden>/</span>
-          <Link href={`/products/${data.slug}`} className="hover:text-accent">{data.name}</Link>
+          <Link href={hosting ? `/products/${data.slug}` : `/categories/cloud?dich-vu=${data.cloudFamily === "windows" ? "windows" : data.cloudFamily === "dedicated" ? "dedicated" : "linux"}#cau-hinh`} className="hover:text-accent">{data.name}</Link>
           <span aria-hidden>/</span>
           <span className="font-semibold text-navy">Cấu hình {planName}</span>
         </nav>
@@ -304,7 +305,14 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                       : cloudPlanScope(variant.planSpecs) || variant.name}
                   </p>
                 </div>
-                <Link href={`/products/${data.slug}#goi`} className={LINK_ACCENT_CLASS}>
+                <Link
+                  href={
+                    hosting
+                      ? `/products/${data.slug}#goi`
+                      : `/categories/cloud?dich-vu=${data.cloudFamily === "windows" ? "windows" : data.cloudFamily === "dedicated" ? "dedicated" : "linux"}${["sgp", "ynm", "syd"].includes(regionCode.toLowerCase()) ? `&vi-tri=${regionCode.toLowerCase()}` : ""}#cau-hinh`
+                  }
+                  className={LINK_ACCENT_CLASS}
+                >
                   Đổi gói
                 </Link>
               </div>
@@ -367,7 +375,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                 <h2 className={SUBSECTION_TITLE_CLASS}>Chọn vị trí</h2>
                 {data.cloudFamily === "linux" || data.cloudFamily === "windows" ? (
                   <Link
-                    href={`/products/${data.cloudFamily === "windows" ? "cloud-vps-windows-viet-nam" : "cloud-vps-viet-nam"}/configure`}
+                    href={`/categories/cloud?dich-vu=${data.cloudFamily === "windows" ? "windows" : "linux"}&vi-tri=vn#cau-hinh`}
                     className={`mt-3 inline-flex h-10 items-center rounded-xl border border-border bg-white px-3 ${TAB_CLASS}`}
                   >
                     Việt Nam

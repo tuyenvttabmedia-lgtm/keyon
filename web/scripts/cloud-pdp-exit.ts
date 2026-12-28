@@ -399,7 +399,7 @@ if (
   !read("src/storefront/components/shop/CloudCategoryView.tsx").includes("CloudNest") &&
   !read("src/storefront/components/shop/CloudCategoryView.tsx").includes("OVHcloud") &&
   read("src/storefront/lib/cloud-buy-catalog.ts").includes("Việt Nam") &&
-  read("src/storefront/components/shop/CloudPlanPicker.tsx").includes("Chọn cấu hình phù hợp")
+  read("src/storefront/components/shop/CloudPlanPicker.tsx").includes("Chọn ngay cấu hình phù hợp")
 ) {
   pass("16b", "cloud purchase continues on a configure step before checkout");
 } else {
