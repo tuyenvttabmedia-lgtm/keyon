@@ -72,7 +72,7 @@ export function CloudCategoryView({
                 <li className={BREADCRUMB_CURRENT_CLASS}>VPS & Máy chủ</li>
               </ol>
             </nav>
-            <p className={`mt-4 inline-flex rounded-full bg-accent px-3 py-1 ${OVERLINE_CLASS} text-white`}>Cloud và hạ tầng</p>
+            <p className={`mt-4 inline-flex w-fit self-start rounded-full bg-accent px-3 py-1 ${OVERLINE_CLASS} text-white`}>Cloud và hạ tầng</p>
             <h1 className={`mt-3 ${HERO_TITLE_CLASS}`}>VPS & Máy chủ Cloud</h1>
             <p className={`mt-3 max-w-2xl ${PAGE_LEAD_CLASS}`}>
               Chọn VPS Linux, VPS Windows hoặc Dedicated Server cho website, ứng dụng và hệ thống. Bạn chọn vị trí, cấu hình và hệ điều hành trước khi thanh toán.
