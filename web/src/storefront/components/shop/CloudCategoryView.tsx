@@ -77,15 +77,15 @@ export function CloudCategoryView({
               Chọn VPS Linux, VPS Windows hoặc Dedicated Server cho website, ứng dụng và hệ thống. Bạn chọn vị trí, cấu hình và hệ điều hành trước khi thanh toán.
             </p>
           </div>
-          <div className="relative mx-auto flex h-32 w-full max-w-[11rem] items-center justify-center sm:h-36 lg:max-w-none lg:self-stretch lg:justify-start">
+          <div className="relative mx-auto flex h-32 w-full max-w-[11rem] items-center justify-center sm:h-36 lg:h-full lg:max-w-none lg:justify-start">
             <Image
               src="/services/cloud-hero-servers.webp"
               alt="Máy chủ"
               width={389}
               height={280}
               priority
-              className="h-full w-auto max-w-full object-contain lg:-translate-x-4"
-              sizes="(min-width: 1024px) 280px, 45vw"
+              className="h-full w-auto max-h-full max-w-full object-contain lg:-translate-x-3"
+              sizes="(min-width: 1024px) 320px, 45vw"
             />
           </div>
           </div>
