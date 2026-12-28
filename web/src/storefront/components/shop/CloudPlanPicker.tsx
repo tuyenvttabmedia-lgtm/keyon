@@ -86,7 +86,7 @@ export function CloudPlanPicker({
       <div
         role="tablist"
         aria-label="Vị trí đặt máy"
-        className={`mt-4 grid gap-1 rounded-2xl bg-surface p-1 sm:grid-cols-2 ${service.locations.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}
+        className={`mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 ${service.locations.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}
       >
         {service.locations.map((item) => {
           const selected = item.id === location.id;
