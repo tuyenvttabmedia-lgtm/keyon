@@ -40,6 +40,7 @@ import {
 import {
   buildCloudEditionCompare,
   cloudTermLabel,
+  localizeCloudSpecRow,
   usesCloudPdpTemplate,
 } from "@/storefront/lib/cloud-pdp";
 import { cloudOpsSkuSellable, readCloudOpsOffer } from "@/server/cloudops/sellable";
@@ -294,10 +295,9 @@ export default async function ProductPage({
       seatsLabel: v.seatsLabel,
       regionCode: v.regionCode,
       activationMethod: v.activationMethod,
-      planSpecs: parseSpecRows(v.planSpecs).map((row) => ({
-        label: row.label,
-        value: row.value,
-      })),
+      planSpecs: parseSpecRows(v.planSpecs).map((row) =>
+        cloudCategory ? localizeCloudSpecRow(row) : { label: row.label, value: row.value },
+      ),
       planSummary: v.planSummary,
       planFit: v.planFit,
     };
@@ -1010,10 +1010,7 @@ export default async function ProductPage({
           priceFromVnd: cheapest.priceVnd,
           termLabel: cloudTermLabel(cheapest.licenseTerm),
           planFit: cheapest.planFit,
-          planSpecs: parseSpecRows(cheapest.planSpecs).map((row) => ({
-            label: row.label,
-            value: row.value,
-          })),
+          planSpecs: parseSpecRows(cheapest.planSpecs).map((row) => localizeCloudSpecRow(row)),
         };
       });
     data.cloudCompare = buildCloudEditionCompare(product.slug, editions);

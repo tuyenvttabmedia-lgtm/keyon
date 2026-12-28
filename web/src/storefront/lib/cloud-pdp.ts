@@ -86,6 +86,48 @@ export function cloudTermMonths(code: string | null | undefined): number {
   return 1;
 }
 
+/** Monthly equivalent for terms longer than one month. One-month terms have no separate equivalent. */
+export function cloudMonthlyEquivalentVnd(priceVnd: number, licenseTerm: string | null | undefined): number | null {
+  const months = cloudTermMonths(licenseTerm);
+  if (months <= 1 || !Number.isFinite(priceVnd)) return null;
+  return Math.round(priceVnd / months);
+}
+
+/** Amount saved versus paying the one-month price for every month in the term. */
+export function cloudTermSavingVnd(
+  priceVnd: number,
+  licenseTerm: string | null | undefined,
+  monthlyPriceVnd: number | null | undefined,
+): number {
+  const months = cloudTermMonths(licenseTerm);
+  if (!monthlyPriceVnd || months <= 1) return 0;
+  return monthlyPriceVnd * months - priceVnd;
+}
+
+const CLOUD_SPEC_LABELS: Record<string, string> = {
+  storage: "Ổ cứng",
+  bandwidth: "Băng thông",
+  datacenter: "Khu vực đặt máy",
+  virtualization: "Ảo hóa",
+  provisioning: "Khởi tạo",
+};
+
+const CLOUD_SPEC_VALUES: Record<string, string> = {
+  "virtual machine": "Máy ảo",
+  "self-managed": "Khách tự quản trị",
+  "self managed": "Khách tự quản trị",
+};
+
+/** Customer-facing Vietnamese for catalog spec labels and values that are still stored in English. */
+export function localizeCloudSpecRow(row: { label: string; value: string }): { label: string; value: string } {
+  const label = row.label.trim();
+  const value = row.value.trim();
+  return {
+    label: CLOUD_SPEC_LABELS[label.toLowerCase()] ?? label,
+    value: CLOUD_SPEC_VALUES[value.toLowerCase()] ?? value,
+  };
+}
+
 const HOSTING_CARD_LABELS = [
   "Website",
   "Email",
@@ -307,7 +349,7 @@ export function buildCloudPlanCompare(
   const labels: string[] = [];
   for (const plan of plans) {
     for (const spec of plan.planSpecs) {
-      const label = spec.label.trim();
+      const label = localizeCloudSpecRow(spec).label;
       if (!label || labels.some((item) => norm(item) === norm(label))) continue;
       labels.push(label);
     }
@@ -316,8 +358,8 @@ export function buildCloudPlanCompare(
     rows.push({
       label,
       values: plans.map((plan) => {
-        const hit = plan.planSpecs.find((row) => norm(row.label) === norm(label));
-        return hit ? cloudSpecFact(hit) : null;
+        const hit = plan.planSpecs.find((row) => norm(localizeCloudSpecRow(row).label) === norm(label));
+        return hit ? cloudSpecFact(localizeCloudSpecRow(hit)) : null;
       }),
     });
   }
@@ -373,7 +415,7 @@ export function buildCloudEditionCompare(
   if (rams.some(Boolean)) rows.push({ label: "RAM", values: rams });
 
   const storages = ordered.map((item) => cloudStorage(item.planSpecs) || null);
-  if (storages.some(Boolean)) rows.push({ label: "Storage", values: storages });
+  if (storages.some(Boolean)) rows.push({ label: "Ổ cứng", values: storages });
 
   const bandwidths = ordered.map((item) => cloudBandwidth(item.planSpecs) || null);
   if (bandwidths.some(Boolean)) rows.push({ label: "Băng thông", values: bandwidths });
@@ -384,16 +426,19 @@ export function buildCloudEditionCompare(
   const seen = new Set(rows.map((row) => norm(row.label)));
   seen.add("vcpu");
   seen.add("cpu");
+  seen.add("storage");
+  seen.add("ổ cứng");
   for (const spec of current.planSpecs) {
-    const key = norm(spec.label);
-    if (!key || seen.has(key)) continue;
+    const localized = localizeCloudSpecRow(spec);
+    const key = norm(localized.label);
+    if (!key || seen.has(key) || seen.has(norm(spec.label))) continue;
     const values = ordered.map((item) => {
-      const hit = item.planSpecs.find((row) => norm(row.label) === key);
-      return hit ? cloudSpecFact(hit) : null;
+      const hit = item.planSpecs.find((row) => norm(localizeCloudSpecRow(row).label) === key || norm(row.label) === norm(spec.label));
+      return hit ? cloudSpecFact(localizeCloudSpecRow(hit)) : null;
     });
     if (values.some((value) => !value)) continue;
     seen.add(key);
-    rows.push({ label: spec.label.trim(), values });
+    rows.push({ label: localized.label, values });
     if (rows.length >= 16) break;
   }
 

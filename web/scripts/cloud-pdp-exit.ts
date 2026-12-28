@@ -17,12 +17,15 @@ import {
   cloudDetailHtml,
   cloudDetailWithoutPulledSections,
   cloudFallbackGuideHtml,
+  cloudMonthlyEquivalentVnd,
   cloudPlanName,
   cloudPlanScope,
   cloudPriceCycle,
   cloudRam,
   cloudStorage,
   cloudTermLabel,
+  cloudTermSavingVnd,
+  localizeCloudSpecRow,
   isCloudPurchaseGuideTitle,
   parseCloudGuideSteps,
   usesCloudPdpTemplate,
@@ -151,7 +154,13 @@ if (
   cloudStorage(dedicatedSpecs) === "2 x 480 GB" &&
   cloudBandwidth(linuxSpecs) === "3 TB/tháng" &&
   cloudPlanScope(linuxSpecs) === "2 vCPU · 4 GB · 80 GB" &&
-  isCloudPurchaseGuideTitle("Chọn gói")
+  isCloudPurchaseGuideTitle("Chọn gói") &&
+  localizeCloudSpecRow({ label: "Storage", value: "40 GB" }).label === "Ổ cứng" &&
+  localizeCloudSpecRow({ label: "Quản trị", value: "Self-managed" }).value === "Khách tự quản trị" &&
+  localizeCloudSpecRow({ label: "Loại máy chủ", value: "Virtual Machine" }).value === "Máy ảo" &&
+  localizeCloudSpecRow({ label: "Provisioning", value: "Sau khi thanh toán" }).label === "Khởi tạo" &&
+  cloudMonthlyEquivalentVnd(2_583_000, "6_MONTHS") === 430_500 &&
+  cloudTermSavingVnd(2_583_000, "6_MONTHS", 454_000) === 141_000
 ) {
   pass("11", "plan name, CPU, RAM, storage, and bandwidth stay catalog-based");
 } else {
@@ -375,6 +384,10 @@ if (
   configure.includes("Tiếp tục thanh toán") &&
   configure.includes('fetch("/api/checkout"') &&
   configure.includes("PDP_PRICE_CLASS") &&
+  configure.includes("Tương đương") &&
+  configure.includes("Tiết kiệm") &&
+  configure.includes("lg:hidden") &&
+  configure.includes("Z_STICKY") &&
   category.includes("CloudCategoryView") &&
   category.includes("loadCloudFamilies") &&
   category.includes("HostingCategoryView") &&

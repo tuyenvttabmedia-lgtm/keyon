@@ -11,7 +11,7 @@ import {
   deliveryPromiseLabel,
 } from "@/storefront/lib/customer-labels";
 import { parseSpecRows } from "@/storefront/lib/product-cms";
-import { cloudPlanName, cloudTermMonths, usesCloudPdpTemplate } from "@/storefront/lib/cloud-pdp";
+import { cloudPlanName, cloudTermMonths, localizeCloudSpecRow, usesCloudPdpTemplate } from "@/storefront/lib/cloud-pdp";
 import { inferCategory } from "@/storefront/components/shop/shop-utils";
 import { PRODUCT_CATEGORY_KEYS } from "@/storefront/lib/product-cms";
 import type { ShopCategoryId } from "@/storefront/components/shop/types";
@@ -95,10 +95,7 @@ export async function loadCloudConfigureData(
       salesMotion: variant.salesMotion,
       quoteRequired: variantShowsQuoteCta(variant),
       licenseTerm: variant.licenseTerm,
-      planSpecs: parseSpecRows(variant.planSpecs).map((row) => ({
-        label: row.label,
-        value: row.value,
-      })),
+      planSpecs: parseSpecRows(variant.planSpecs).map((row) => localizeCloudSpecRow(row)),
       planSummary: variant.planSummary,
       planFit: variant.planFit,
     };

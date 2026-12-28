@@ -187,6 +187,11 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
                         >
                           <span className={`block ${CARD_TITLE_CLASS}`}>{item.months} tháng</span>
                           <span className={`mt-1 block ${CARD_PRICE_CLASS}`}>{formatVnd(item.priceVnd)}</span>
+                          {item.months > 1 ? (
+                            <span className={`mt-1 block ${CARD_META_CLASS}`}>
+                              Tương đương {formatVnd(Math.round(item.priceVnd / item.months))}/tháng
+                            </span>
+                          ) : null}
                           {saving >= 10_000 ? <span className={`mt-1 block ${CARD_META_CLASS}`}>Tiết kiệm {formatVnd(saving)}</span> : null}
                         </button>
                       );

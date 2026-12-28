@@ -6,7 +6,7 @@ import { loadHostingCatalog } from "@/server/cloudops/hosting-catalog";
 import { loadPortalCatalogOffers } from "@/server/cloudops/portal-account";
 import { CARD_META_CLASS, CARD_PRICE_CLASS, CARD_TITLE_CLASS, CTA_COMPACT_CLASS, LINK_ACCENT_CLASS, SECTION_LEAD_CLASS } from "@/storefront/typography";
 import { CARD_PORTAL } from "@/storefront/effects";
-import { portalProductHref, portalQueryMatch } from "@/lib/portal-copy";
+import { portalConfigureHref, portalProductHref, portalQueryMatch } from "@/lib/portal-copy";
 import { isCloudOpsDedicatedSku, isCloudOpsHostingSku } from "@/lib/cloudops-order";
 import { PortalKpi, PortalPageHeader } from "../portal-ui";
 
@@ -55,7 +55,7 @@ export default async function VpsBuyPage({
         icon={ShoppingCart}
         title="Mua thêm dịch vụ"
         lead="Chọn VPS, Dedicated Server hoặc Web Hosting. Cấu hình và thanh toán hoàn tất trên KEYON."
-        action={{ href: portalProductHref(storefront, productSlug, vpsPlans[0]?.variantId), label: "Mở trang VPS", external: true }}
+        action={{ href: portalProductHref(storefront, productSlug), label: "Mở trang VPS", external: true }}
       />
       <div className="grid gap-3 sm:grid-cols-3">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="Gói VPS đang bán" value={vpsPlans.length} />
@@ -89,7 +89,7 @@ export default async function VpsBuyPage({
                 <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{plan.priceVnd.toLocaleString("vi-VN")} ₫</p>
                 {plan.fit ? <p className={`mt-2 ${CARD_META_CLASS}`}>{plan.fit}</p> : null}
                 <a
-                  href={portalProductHref(storefront, plan.hrefSlug, plan.variantId)}
+                  href={portalConfigureHref(storefront, plan.hrefSlug, plan.planKey, plan.variantId)}
                   className={`mt-4 inline-flex h-10 items-center rounded-xl bg-accent px-3 text-white ${CTA_COMPACT_CLASS}`}
                 >
                   Chọn thời hạn này
@@ -126,7 +126,7 @@ export default async function VpsBuyPage({
                 <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{plan.priceVnd.toLocaleString("vi-VN")} ₫</p>
                 {plan.fit ? <p className={`mt-2 ${CARD_META_CLASS}`}>{plan.fit}</p> : null}
                 <a
-                  href={portalProductHref(storefront, plan.hrefSlug, plan.variantId)}
+                  href={portalConfigureHref(storefront, plan.hrefSlug, plan.planKey, plan.variantId)}
                   className={`mt-4 inline-flex h-10 items-center rounded-xl bg-accent px-3 text-white ${CTA_COMPACT_CLASS}`}
                 >
                   Chọn thời hạn này
@@ -163,7 +163,7 @@ export default async function VpsBuyPage({
                 <p className={`mt-3 ${CARD_PRICE_CLASS}`}>{plan.priceVnd.toLocaleString("vi-VN")} ₫</p>
                 {plan.fit ? <p className={`mt-2 ${CARD_META_CLASS}`}>{plan.fit}</p> : null}
                 <a
-                  href={portalProductHref(storefront, plan.slug, plan.variantId)}
+                  href={portalConfigureHref(storefront, plan.slug, plan.name, plan.variantId)}
                   className={`mt-4 inline-flex h-10 items-center rounded-xl bg-accent px-3 text-white ${CTA_COMPACT_CLASS}`}
                 >
                   Chọn gói này

@@ -48,6 +48,21 @@ export function portalProductHref(storefront: string, slug: string, variantId?: 
   return variantId ? `${base}?variant=${encodeURIComponent(variantId)}` : base;
 }
 
+/** Opens the cloud configure step for one plan and term. Domain and SSL stay on the product page. */
+export function portalConfigureHref(
+  storefront: string,
+  slug: string,
+  plan: string,
+  variantId?: string | null,
+) {
+  const base = `${storefront.replace(/\/$/, "")}/products/${slug}/configure`;
+  const query = new URLSearchParams();
+  if (plan.trim()) query.set("plan", plan.trim());
+  if (variantId) query.set("variant", variantId);
+  const suffix = query.toString();
+  return suffix ? `${base}?${suffix}` : base;
+}
+
 export const PORTAL_PURCHASE_TAKE = 120;
 export const PORTAL_CLOUD_ORDER_TAKE = 120;
 export const PORTAL_TICKET_TAKE = 80;

@@ -9,6 +9,7 @@ import {
   cloudRam,
   cloudStorage,
   cloudTermLabel,
+  localizeCloudSpecRow,
 } from "@/storefront/lib/cloud-pdp";
 import { cloudOpsSkuSellable } from "@/server/cloudops/sellable";
 
@@ -47,10 +48,7 @@ export async function loadCloudFamilies(): Promise<CloudFamilyCard[]> {
     const planNames = new Set(
       product.variants.map((row) => row.name.replace(/\s*·\s*.+$/u, "").trim() || row.name),
     );
-    const specs = parseSpecRows(cheapest.planSpecs).map((row) => ({
-      label: row.label,
-      value: row.value,
-    }));
+    const specs = parseSpecRows(cheapest.planSpecs).map((row) => localizeCloudSpecRow(row));
     const gallery = parseStringList(product.galleryUrls);
     cards.push({
       slug: product.slug,

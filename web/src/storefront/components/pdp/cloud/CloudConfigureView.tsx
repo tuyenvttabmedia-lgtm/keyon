@@ -9,12 +9,14 @@ import {
   cloudCpu,
   cloudOs,
   cloudPlanName,
+  cloudMonthlyEquivalentVnd,
   cloudPlanScope,
   cloudPriceCycle,
   cloudRam,
   cloudStorage,
   cloudTermLabel,
   cloudTermMonths,
+  cloudTermSavingVnd,
   hostingCardSpecs,
 } from "@/storefront/lib/cloud-pdp";
 import { buildPdpQuoteHref, resolvePdpCta } from "@/storefront/lib/pdp-cta";
@@ -53,7 +55,7 @@ import {
   TAB_ACTIVE_CLASS,
   TAB_CLASS,
 } from "@/storefront/typography";
-import { ELEVATION_CTA_HOVER, ELEVATION_NONE, TRANSITION_UI } from "@/storefront/effects";
+import { ELEVATION_CTA_HOVER, ELEVATION_NONE, ELEVATION_STICKY_UP, TRANSITION_UI, Z_STICKY } from "@/storefront/effects";
 
 function osFamily(name: string) {
   if (/ubuntu/i.test(name)) return "Ubuntu";
@@ -123,9 +125,12 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
   const termChoices = data.variants
     .slice()
     .sort((a, b) => cloudTermMonths(a.licenseTerm) - cloudTermMonths(b.licenseTerm));
+  const monthlyPrice = termChoices.find((item) => item.licenseTerm === "1_MONTH")?.priceVnd ?? null;
   const planName = cloudPlanName(variant.name);
   const termLabel = cloudTermLabel(variant.licenseTerm);
   const cycle = cloudPriceCycle(variant.licenseTerm);
+  const monthlyEquivalent = cloudMonthlyEquivalentVnd(variant.priceVnd, variant.licenseTerm);
+  const termSaving = cloudTermSavingVnd(variant.priceVnd, variant.licenseTerm, monthlyPrice);
   const emailReady = data.loggedIn || Boolean(email.trim());
   const osGroups = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -156,7 +161,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
       : [
           { label: "CPU", value: cloudCpu(variant.planSpecs) },
           { label: "RAM", value: cloudRam(variant.planSpecs) },
-          { label: "Storage", value: cloudStorage(variant.planSpecs) },
+          { label: "Ổ cứng", value: cloudStorage(variant.planSpecs) },
           { label: "Băng thông", value: cloudBandwidth(variant.planSpecs) },
         ]
   ).filter((row) => row.value);
@@ -322,6 +327,16 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                     >
                       <span className={`block ${CARD_TITLE_CLASS}`}>{cloudTermLabel(item.licenseTerm) ?? item.name}</span>
                       <span className={`mt-1 block ${CARD_PRICE_CLASS}`}>{formatVnd(item.priceVnd)}</span>
+                      {cloudMonthlyEquivalentVnd(item.priceVnd, item.licenseTerm) ? (
+                        <span className={`mt-1 block ${CARD_META_CLASS}`}>
+                          Tương đương {formatVnd(cloudMonthlyEquivalentVnd(item.priceVnd, item.licenseTerm)!)}/tháng
+                        </span>
+                      ) : null}
+                      {cloudTermSavingVnd(item.priceVnd, item.licenseTerm, monthlyPrice) >= 1_000 ? (
+                        <span className={`mt-1 block ${CARD_META_CLASS}`}>
+                          Tiết kiệm {formatVnd(cloudTermSavingVnd(item.priceVnd, item.licenseTerm, monthlyPrice))}
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -522,20 +537,24 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
               {formatVnd(variant.priceVnd)}
               {cycle ? <span className={`ml-1 ${CARD_META_CLASS}`}>{cycle}</span> : null}
             </p>
+            {monthlyEquivalent ? (
+              <p className={`mt-1 ${CARD_META_CLASS}`}>Tương đương {formatVnd(monthlyEquivalent)}/tháng</p>
+            ) : null}
+            {termSaving >= 1_000 ? <p className={`mt-1 ${CARD_META_CLASS}`}>Tiết kiệm {formatVnd(termSaving)}</p> : null}
             <p className={`mt-1 ${CARD_META_CLASS}`}>Giá đã bao gồm VAT. Mỗi đơn một dịch vụ.</p>
             {cta.primaryKind === "BUY" ? (
               <button
                 type="button"
                 disabled={loading}
                 onClick={checkout}
-                className={`mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} ${ELEVATION_CTA_HOVER} disabled:opacity-50`}
+                className={`mt-4 hidden h-11 w-full items-center justify-center rounded-xl bg-accent px-4 ${CTA_LABEL_CLASS} text-white lg:inline-flex ${TRANSITION_UI} ${ELEVATION_CTA_HOVER} disabled:opacity-50`}
               >
                 {loading ? "Đang tạo…" : "Tiếp tục thanh toán"}
               </button>
             ) : (
               <Link
                 href={quoteHref}
-                className={`mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 ${CTA_LABEL_CLASS} text-white ${TRANSITION_UI} ${ELEVATION_CTA_HOVER}`}
+                className={`mt-4 hidden h-11 w-full items-center justify-center rounded-xl bg-accent px-4 ${CTA_LABEL_CLASS} text-white lg:inline-flex ${TRANSITION_UI} ${ELEVATION_CTA_HOVER}`}
               >
                 {cta.primaryLabel}
               </Link>
@@ -560,6 +579,36 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
             </p>
           </aside>
         </div>
+      </div>
+
+      <div className={`fixed inset-x-0 bottom-0 border-t border-border bg-white px-4 py-3 lg:hidden ${Z_STICKY} ${ELEVATION_STICKY_UP} pb-[max(0.75rem,env(safe-area-inset-bottom))]`}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className={`truncate ${CARD_META_CLASS}`}>
+              {planName}
+              {termLabel ? ` · ${termLabel}` : ""}
+            </p>
+            <p className={CARD_PRICE_CLASS}>{formatVnd(variant.priceVnd)}</p>
+          </div>
+          {cta.primaryKind === "BUY" ? (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={checkout}
+              className={`inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-accent px-5 text-white ${CTA_LABEL_CLASS} ${TRANSITION_UI} disabled:opacity-50`}
+            >
+              {loading ? "Đang tạo…" : "Tiếp tục thanh toán"}
+            </button>
+          ) : (
+            <Link
+              href={quoteHref}
+              className={`inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-accent px-5 text-white ${CTA_LABEL_CLASS} ${TRANSITION_UI}`}
+            >
+              {cta.primaryLabel}
+            </Link>
+          )}
+        </div>
+        {error ? <p className={`mt-2 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
       </div>
     </div>
   );

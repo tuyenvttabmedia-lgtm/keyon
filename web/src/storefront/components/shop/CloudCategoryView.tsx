@@ -58,7 +58,7 @@ export function CloudCategoryView({ families }: { families: CloudFamilyCard[] })
           <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { n: "01", title: "Chọn dòng máy", body: "VPS Linux, VPS Windows hoặc Dedicated Server." },
-              { n: "02", title: "Chọn gói", body: "CPU, RAM và storage ghi trên từng gói." },
+              { n: "02", title: "Chọn gói", body: "CPU, RAM và ổ cứng ghi trên từng gói." },
               { n: "03", title: "Cấu hình", body: "Thời hạn, khu vực đặt máy và hệ điều hành." },
               { n: "04", title: "Thanh toán", body: "Đơn tự phục vụ hoặc yêu cầu tư vấn theo gói." },
             ].map((step) => (
@@ -83,7 +83,7 @@ export function CloudCategoryView({ families }: { families: CloudFamilyCard[] })
             const specs = [
               { label: "CPU", value: family.cpu },
               { label: "RAM", value: family.ram },
-              { label: "Storage", value: family.storage },
+              { label: "Ổ cứng", value: family.storage },
               { label: "Băng thông", value: family.bandwidth },
               { label: "Hệ điều hành", value: family.os },
             ].filter((row) => row.value);

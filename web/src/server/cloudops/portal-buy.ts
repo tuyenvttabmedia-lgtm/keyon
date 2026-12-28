@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { cloudOpsLiveSkuIn } from "@/lib/cloudops-order";
-import { cloudTermLabel } from "@/storefront/lib/cloud-pdp";
+import { cloudPlanName, cloudTermLabel } from "@/storefront/lib/cloud-pdp";
 import { cloudServiceSpecs, portalPlanLabel } from "@/server/cloudops/portal-view";
 
 export async function loadPortalBuyPlans() {
@@ -28,6 +28,7 @@ export async function loadPortalBuyPlans() {
       priceVnd: variant.priceVnd,
       fit: variant.planFit?.trim() || "",
       hrefSlug: variant.product.slug,
+      planKey: cloudPlanName(variant.name),
       spec: [specs.cpu, specs.ram, specs.storage].filter(Boolean).join(" / "),
     };
   });
