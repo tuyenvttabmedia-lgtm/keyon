@@ -36,7 +36,7 @@ const replays = new Map<string, unknown>();
 let balance = 100_000_000;
 let creates = 0;
 let renews = 0;
-let failNextCreate: "timeout" | "pending" | null = null;
+let failNextCreate: "timeout" | "timeout-created" | "pending" | null = null;
 let quoteOverride: number | null = null;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -58,6 +58,9 @@ async function fake(url: string, init?: RequestInit) {
     const total = quoteOverride ?? cloudOpsVnProviderChargeVnd(plan!, body.term_months);
     return json({ total_vnd: total, affordable: balance >= total, os_minimum: { applied: false }, config: {} });
   }
+  if (path === "/api/v1/vps" && (init?.method ?? "GET").toUpperCase() === "GET") {
+    return json({ vps: [...machines.values()], has_more: false });
+  }
   if (path === "/api/v1/vps") {
     creates += 1;
     const mode = failNextCreate;
@@ -72,7 +75,8 @@ async function fake(url: string, init?: RequestInit) {
       state: "provisioning",
       ip: `203.0.113.${creates}`,
       os_base: body.os,
-      os_family: "linux",
+      os_family: body.os === "Win2025" || String(body.os).startsWith("Win") ? "windows" : "linux",
+      hostname: typeof body.hostname === "string" ? body.hostname : "",
       root_password: `pw-${randomUUID()}`,
       expires_at: vn(addMonths(new Date(), body.term_months)),
       auto_renew: true,
@@ -80,6 +84,7 @@ async function fake(url: string, init?: RequestInit) {
       term_months: body.term_months,
     };
     machines.set(machine.id, machine);
+    if (mode === "timeout-created") throw new Error("timeout");
     const response = { order_no: `ORD${creates}`, charged_vnd: total, state: "provisioning", vps: [{ id: machine.id, ip: machine.ip, username: "root", password: machine.root_password }] };
     replays.set(key, response);
     return json(response, 201);
@@ -248,6 +253,21 @@ async function main() {
       failNextCreate = "pending";
       assert.equal((await provisionPaidCloudOrder(thirdItem)).status, "UNKNOWN");
       assert.equal((await prisma.cloudProvisionAttempt.findUniqueOrThrow({ where: { orderItemId: thirdItem } })).providerOrderId, "ORD-P");
+
+      const fourth = await order();
+      const fourthItem = await pay(fourth.id);
+      failNextCreate = "timeout-created";
+      assert.equal((await provisionPaidCloudOrder(fourthItem)).status, "UNKNOWN");
+      const lost = [...machines.values()].find((row) => row.hostname === `keyon-${fourthItem.slice(-10).toLowerCase()}`);
+      assert.ok(lost);
+      lost.state = "active";
+      await prisma.cloudProvisionAttempt.update({
+        where: { orderItemId: fourthItem },
+        data: { updatedAt: new Date(Date.now() - 6 * 60_000) },
+      });
+      await runCloudNestSweep(provisionPaidCloudOrder);
+      assert.equal((await prisma.cloudProvisionAttempt.findUniqueOrThrow({ where: { orderItemId: fourthItem } })).status, "SUCCEEDED");
+      assert.equal(creates, count + 2);
       console.log("PASS unclear results are never retried");
     }
 

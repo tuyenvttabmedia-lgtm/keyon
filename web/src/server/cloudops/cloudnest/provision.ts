@@ -269,6 +269,7 @@ export async function reconcileCloudNestProvision(orderItemId: string): Promise<
   }
   if (!attempt.serviceName) {
     if (attempt.status === "UNKNOWN" || attempt.checkoutStartedAt) {
+      if (await recoverCloudNestProvision(item, attempt)) return reconcileCloudNestProvision(orderItemId);
       return attempt.status === "UNKNOWN"
         ? result(orderItemId, "UNKNOWN", attempt.errorNote)
         : mark(attempt, "UNKNOWN", "Cần đối soát trước khi đặt lại");
@@ -363,6 +364,37 @@ export async function reconcileCloudNestProvision(orderItemId: string): Promise<
   return result(orderItemId, "SUCCEEDED", null, machine.id, machine.ipv4);
 }
 
+/** Finds the machine created for an unclear order by the hostname KEYON sent at purchase. */
+async function recoverCloudNestProvision(item: Item, attempt: CloudProvisionAttempt) {
+  if (attempt.status !== "UNKNOWN" && attempt.status !== "WAITING_MACHINE") return false;
+  const provider = await cloudNestProvider();
+  if (!provider?.listMachines) return false;
+  const hostname = cloudNestHostname(item.id);
+  let matches: ProviderMachine[] = [];
+  try {
+    matches = (await provider.listMachines()).filter((machine) => machine.hostname.toLowerCase() === hostname);
+  } catch {
+    return false;
+  }
+  if (matches.length !== 1) {
+    if (matches.length > 1) {
+      await openCloudOpsAlert({
+        level: "error",
+        code: "CLOUDNEST_PROVISION_AMBIGUOUS",
+        message: "Có nhiều máy CloudNest cùng hostname của một đơn. Cần gắn máy thủ công.",
+        correlationId: `cloudnest-provision:${attempt.id}`,
+      });
+    }
+    return false;
+  }
+  try {
+    await linkCloudNestMachine(item.id, matches[0]!.id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Admin links a machine found on the CloudNest console to an unclear attempt. */
 export async function linkCloudNestMachine(orderItemId: string, machineRef: string) {
   const item = await loadItem(orderItemId);
@@ -416,6 +448,7 @@ export async function queueCloudNestProvisionIntents() {
       },
     },
     include: { order: { select: { status: true, paidAt: true, payments: { select: { status: true } } } } },
+    orderBy: { createdAt: "asc" },
     take: 20,
   });
   for (const job of jobs) {
@@ -442,7 +475,7 @@ export async function runCloudNestProvisions(provision: (orderItemId: string) =>
       providerAccountId: CLOUDNEST_ID,
       OR: [
         { status: { in: ["WAITING_MACHINE", "RUNNING"] } },
-        { status: "UNKNOWN", serviceName: { not: null }, updatedAt: { lt: new Date(Date.now() - RETRY_FAILED_MS) } },
+        { status: "UNKNOWN", updatedAt: { lt: new Date(Date.now() - RETRY_FAILED_MS) } },
       ],
     },
     orderBy: { updatedAt: "asc" },

@@ -95,12 +95,9 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
   }
 
   let providerNames: string[] = [];
+  let vpsListed = true;
   try {
     await ovhGet(credentials, "/me");
-    const listed = await ovhGet(credentials, "/vps");
-    providerNames = Array.isArray(listed)
-      ? listed.map((item) => asString(item)).filter(Boolean)
-      : [];
   } catch {
     const now = new Date();
     for (const resource of resources) {
@@ -122,6 +119,14 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
       missing: 0,
       unknown: resources.length,
     };
+  }
+  try {
+    const listed = await ovhGet(credentials, "/vps");
+    providerNames = Array.isArray(listed)
+      ? listed.map((item) => asString(item)).filter(Boolean)
+      : [];
+  } catch {
+    vpsListed = false;
   }
 
   const providerSet = new Set(providerNames);
@@ -184,6 +189,18 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
         if (status === 404) missing += 1;
         else unknown += 1;
       }
+      continue;
+    }
+    if (!vpsListed) {
+      await prisma.cloudResource.update({
+        where: { id: resource.id },
+        data: {
+          status: "UNKNOWN",
+          lastSyncedAt: now,
+          syncNote: note("Chưa đọc được danh sách máy OVHcloud"),
+        },
+      });
+      unknown += 1;
       continue;
     }
     if (!providerSet.has(name)) {
@@ -277,7 +294,7 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
     where: { id: CLOUDOPS_PROVIDER_ACCOUNT_ID },
     data: {
       lastSyncAt: now,
-      lastSyncOk: true,
+      lastSyncOk: vpsListed,
       lastSyncNote: `Đồng bộ ${synced} máy, thiếu ${missing}, chưa rõ ${unknown}`,
     },
   });

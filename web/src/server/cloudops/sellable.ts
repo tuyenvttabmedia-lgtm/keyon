@@ -1,7 +1,12 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { CLOUDOPS_PILOT_DATACENTER } from "@/lib/cloudops-pilot";
 import { isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { openCloudOpsAlert } from "@/server/cloudops/alerts";
+import { resolveOvhCredentials } from "@/server/cloudops/credentials";
+import { cloudOpsLiveProvisionEnabled, cloudOpsLiveRenewalEnabled, cloudOpsRenewalBlockReason } from "@/server/cloudops/gates";
+import { ovhProvisionCall } from "@/server/cloudops/ovh-client";
 import {
   CLOUDOPS_DEDICATED_OS,
   CLOUDOPS_WINDOWS_DEFAULT_OS,
@@ -20,7 +25,6 @@ import {
   normalizeCloudOpsVpsDatacenter,
 } from "@/lib/cloudops-regions";
 import { mappingOsImages } from "@/server/cloudops/pricing";
-import { cloudOpsRenewalBlockReason } from "@/server/cloudops/gates";
 import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
 import { assertCloudNestCheckout, cloudNestSkuSellable, readCloudNestOffer } from "@/server/cloudops/cloudnest/checkout";
 import {
@@ -33,6 +37,66 @@ import {
 
 export function cloudOpsDatacenterLabel(code: string | null | undefined) {
   return cloudOpsRegionLabel(code);
+}
+
+const HOSTING_DOMAIN_HOLD = ["PENDING_PAYMENT", "PAID", "FULFILLING", "COMPLETED"] as const;
+const CLOUD_UNAVAILABLE = "Gói này tạm thời chưa nhận đơn mới. Vui lòng thử lại sau.";
+
+type HostingDomainDb = Pick<Prisma.TransactionClient, "orderItem" | "cloudResource">;
+
+/** True when another open hosting order or delivered hosting service already uses this domain. */
+export async function cloudOpsHostingDomainTaken(
+  domain: string,
+  opts?: { exceptOrderItemId?: string; db?: HostingDomainDb },
+) {
+  const normalized = normalizeCloudOpsHostingDomain(domain);
+  if (!normalized) return false;
+  const db = opts?.db ?? prisma;
+  const except = opts?.exceptOrderItemId;
+  const [order, resource] = await Promise.all([
+    db.orderItem.findFirst({
+      where: {
+        ...(except ? { id: { not: except } } : {}),
+        variant: { sku: { startsWith: "KYN-HOST-" } },
+        title: { endsWith: ` — ${normalized}` },
+        order: { status: { in: [...HOSTING_DOMAIN_HOLD] } },
+      },
+      select: { id: true },
+    }),
+    db.cloudResource.findFirst({
+      where: {
+        kind: "HOSTING",
+        cloudService: {
+          status: { not: "CANCELLED" },
+          ...(except ? { orderItemId: { not: except } } : {}),
+        },
+        OR: [{ hostname: normalized }, { providerResourceId: normalized }, { osImage: normalized }],
+      },
+      select: { id: true },
+    }),
+  ]);
+  return Boolean(order || resource);
+}
+
+/** Live OVH checkout must be able to pay the provider before KEYON takes the customer's money. */
+export async function assertOvhCloudChargeReady() {
+  const credentials = await resolveOvhCredentials();
+  if (!credentials) {
+    throw new AppError(CLOUD_UNAVAILABLE, 503, "CLOUD_UNAVAILABLE");
+  }
+  try {
+    const methods = await ovhProvisionCall(credentials, "GET", "/me/payment/method");
+    if (Array.isArray(methods) && methods.length > 0) return;
+  } catch {
+    throw new AppError(CLOUD_UNAVAILABLE, 503, "CLOUD_UNAVAILABLE");
+  }
+  await openCloudOpsAlert({
+    level: "error",
+    code: "OVH_NO_PAYMENT_METHOD",
+    message: "Tài khoản OVHcloud chưa có phương thức thanh toán. Đã chặn đơn cloud mới.",
+    correlationId: "cloudops-ovh-payment",
+  });
+  throw new AppError(CLOUD_UNAVAILABLE, 409, "CLOUD_UNAVAILABLE");
 }
 
 function expectedFamily(sku: string) {
@@ -90,6 +154,7 @@ export async function assertCloudOpsCheckout(input: {
       mapping.planCode !== cloudOpsOrderPlanCode(input.sku) || cloudOpsRenewalBlockReason()) {
       throw new AppError("Gia hạn trực tuyến cho máy này chưa mở. Vui lòng liên hệ hỗ trợ.", 409, "RENEW_CLOSED");
     }
+    if (cloudOpsLiveRenewalEnabled()) await assertOvhCloudChargeReady();
     if (!cloudOpsOrderOsAllowed(input.sku, osImage)) throw new AppError("Chọn hệ điều hành cho máy chủ.", 400, "OS_REQUIRED");
     const requested = normalizeCloudOpsVpsDatacenter(input.datacenter);
     const datacenter = isCloudOpsVpsDatacenter(requested) ? requested : CLOUDOPS_PILOT_DATACENTER;
@@ -106,6 +171,7 @@ export async function assertCloudOpsCheckout(input: {
   if (!(await cloudOpsSkuSellable(input.sku))) {
     throw new AppError("Gói cloud này hiện chưa mở bán.", 400, "CLOUD_SKU_DISABLED");
   }
+  if (cloudOpsLiveProvisionEnabled()) await assertOvhCloudChargeReady();
 
   const family = cloudOpsOrderFamily(input.sku)!;
   const mapping = await prisma.cloudPlanMapping.findUniqueOrThrow({ where: { sku: input.sku } });
@@ -114,6 +180,9 @@ export async function assertCloudOpsCheckout(input: {
     const domain = normalizeCloudOpsHostingDomain(input.domain);
     if (!isCloudOpsHostingDomain(domain)) {
       throw new AppError("Nhập tên miền sẽ gắn vào gói Hosting.", 400, "DOMAIN_REQUIRED");
+    }
+    if (await cloudOpsHostingDomainTaken(domain)) {
+      throw new AppError("Tên miền này đã được dùng cho một gói Hosting khác.", 409, "DOMAIN_TAKEN");
     }
     return {
       family,

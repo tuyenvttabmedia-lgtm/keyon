@@ -11,7 +11,7 @@ import { randomBytes } from "crypto";
 import { variantAllowsCheckout } from "@/lib/variant-checkout";
 import { quantityRuleViolation } from "@/lib/variant-quantity-rules";
 import { cloudOpsOrderTitle, isCloudOpsLiveSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
-import { assertCloudOpsCheckout } from "@/server/cloudops/sellable";
+import { assertCloudOpsCheckout, cloudOpsHostingDomainTaken } from "@/server/cloudops/sellable";
 import { resolveSupplierApi } from "@/server/supplier/config";
 import { resolvePayment } from "@/server/payment/config";
 import { generateSepayPaymentCode } from "@/server/payment/providers/sepay-types";
@@ -122,6 +122,12 @@ export async function createCheckoutOrder(input: {
     paymentReference = await allocatePaymentReference(code);
     try {
       order = await prisma.$transaction(async (tx) => {
+        if (cloudOffer?.family === "hosting") {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cloud-host:${cloudOffer.domain}`})::bigint)`;
+          if (await cloudOpsHostingDomainTaken(cloudOffer.domain, { db: tx })) {
+            throw new AppError("Tên miền này đã được dùng cho một gói Hosting khác.", 409, "DOMAIN_TAKEN");
+          }
+        }
         const o = await tx.order.create({
           data: {
             code,

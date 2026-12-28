@@ -94,6 +94,8 @@ export interface CloudProviderAdapter {
   quote(input: ProviderOrderInput): Promise<ProviderQuote>;
   provision(input: ProviderOrderInput, idempotencyKey: string): Promise<ProviderProvisionResult>;
   readMachine(id: string): Promise<ProviderMachine>;
+  /** Account machines without credentials. Used only to recover an unclear provision. */
+  listMachines?(): Promise<ProviderMachine[]>;
   readAccess(id: string): Promise<ProviderAccess | null>;
   renew(id: string, termMonths: number, idempotencyKey: string): Promise<ProviderRenewResult>;
   disableAutoRenew(id: string): Promise<void>;

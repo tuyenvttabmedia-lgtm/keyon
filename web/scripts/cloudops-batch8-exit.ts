@@ -9,6 +9,8 @@ import { assertCloudOpsCheckout, cloudOpsSkuSellable } from "../src/server/cloud
 import { setCloudPlanMappingEnabled } from "../src/server/cloudops/pricing";
 import { cloudCustomerMayRevealAccess, cloudCustomerProvisionLabel } from "../src/server/cloudops/provision-view";
 import { cloudRenewalStatusLabel, cloudResourceStatusLabel } from "../src/lib/cloudops-labels";
+import { setOvhTransportForTest } from "../src/server/cloudops/ovh-client";
+import { assertOvhCloudChargeReady, cloudOpsHostingDomainTaken } from "../src/server/cloudops/sellable";
 
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -117,6 +119,44 @@ async function main() {
   );
   assert(cloudRenewalStatusLabel("UNKNOWN") === "Gia hạn cần đối soát", "nhãn gia hạn");
   assert(cloudResourceStatusLabel("MISSING") === "Không thấy trên nhà cung cấp", "nhãn tài nguyên");
+
+  setOvhTransportForTest(async (input) => {
+    const url = String(input);
+    if (url.endsWith("/auth/time")) return new Response("1700000000");
+    if (url.endsWith("/me/payment/method")) return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+    return new Response("{}", { status: 500 });
+  });
+  try {
+    await expectReject(() => assertOvhCloudChargeReady(), "thiếu phương thức thanh toán OVH phải bị chặn");
+  } finally {
+    setOvhTransportForTest(null);
+  }
+
+  const hosting = await prisma.productVariant.findFirst({
+    where: { sku: { startsWith: "KYN-HOST-" }, active: true, product: { active: true } },
+  });
+  if (hosting) {
+    const domain = `b8-${stamp}.example.com`;
+    const held = await createCheckoutOrder({
+      variantId: hosting.id,
+      email: `cloudops-b8-host-${stamp}@example.com`,
+      quantity: 1,
+      domain,
+    });
+    assert(await cloudOpsHostingDomainTaken(domain), "tên miền hosting đang giữ phải được nhận ra");
+    await expectReject(
+      () =>
+        createCheckoutOrder({
+          variantId: hosting.id,
+          email: `cloudops-b8-host-dup-${stamp}@example.com`,
+          quantity: 1,
+          domain,
+        }),
+      "tên miền hosting trùng phải bị từ chối",
+    );
+    await prisma.order.update({ where: { id: held.order.id }, data: { status: "CANCELLED" } });
+    assert(!(await cloudOpsHostingDomainTaken(domain)), "đơn hosting đã hủy không được giữ tên miền");
+  }
 
   const license = await prisma.productVariant.findFirst({
     where: { active: true, sku: { not: { startsWith: "KYN-" } }, salesMotion: "SELF_SERVE", fulfillmentStrategy: "MANUAL", product: { active: true } },

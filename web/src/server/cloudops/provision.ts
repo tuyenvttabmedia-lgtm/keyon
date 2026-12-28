@@ -9,6 +9,7 @@ import {
   cloudOpsLiveSkuIn,
   cloudOpsOrderSkuIn,
   cloudOpsProviderDuration,
+  cloudOpsHostingDomainFromTitle,
   isCloudOpsOrderSku,
 } from "@/lib/cloudops-order";
 import { checkoutFamilyCart, readFamilyResource, recordFamilyService } from "@/server/cloudops/provision-family";
@@ -24,6 +25,7 @@ import {
   cloudOpsDatacenterCodeFromOrderTitle,
   cloudOpsOsFromOrderTitle,
 } from "@/lib/cloudops-manual-delivery";
+import { cloudOpsHostingDomainTaken } from "@/server/cloudops/sellable";
 import { isCloudOpsVpsDatacenter } from "@/lib/cloudops-regions";
 import { enqueueEmail } from "@/server/queue";
 import { childLogger } from "@/lib/logger";
@@ -698,6 +700,10 @@ async function provisionPaidCloudOrderInner(orderItemId: string): Promise<CloudO
     if (mapping.datacenter !== "HOSTING" || mapping.family !== "HOSTING") {
       return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Gói Hosting chưa khớp catalog" };
     }
+    const domain = cloudOpsHostingDomainFromTitle(item.title);
+    if (!domain || (await cloudOpsHostingDomainTaken(domain, { exceptOrderItemId: item.id }))) {
+      return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Tên miền Hosting đã gắn với đơn hoặc dịch vụ khác" };
+    }
   } else if (family === "dedicated") {
     if (mapping.family !== "DEDICATED" || !["ynm", "sgp", "syd"].includes(datacenter.toLowerCase())) {
       return { orderItemId, status: "FAILED", serviceName: null, ipv4: null, note: "Region cấp phát không khớp catalog" };
@@ -962,6 +968,7 @@ export async function queuePaidCloudProvisionIntents() {
       order: { select: { status: true, paidAt: true, payments: { select: { status: true } } } },
       orderItem: { select: { id: true } },
     },
+    orderBy: { createdAt: "asc" },
     take: 20,
   });
   let queued = 0;

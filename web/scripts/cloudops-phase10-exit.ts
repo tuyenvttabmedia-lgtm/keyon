@@ -93,6 +93,7 @@ async function main() {
   setCloudNestTransportForTest(async (url, init) => {
     calls.push({ url, init });
     if (url.endsWith("/quote")) return json({ total_vnd: 99_000, affordable: true, os_minimum: { applied: false }, config: {} });
+    if (url.includes("/api/v1/vps?")) return json({ vps: [{ ...machine, hostname: "keyon-phase10" }], has_more: false });
     if (url.endsWith("/api/v1/vps")) return json({ order_no: "O1", charged_vnd: 99_000, state: "provisioning", vps: [machine] }, 201);
     if (url.endsWith("/renew")) return json({ charged_vnd: 99_000, expires_at: "2027-02-28 16:28" });
     if (url.endsWith("/action")) return json({ error: "rate_limited" }, 429, { "retry-after": "10" });
@@ -113,6 +114,9 @@ async function main() {
   assert.equal(JSON.parse(String(calls.at(-1)?.init?.body)).quantity, 1);
   assert.equal((await adapter.renew("m-1", 1, "keyon-renew-1")).charged.amount, 99_000);
   await assert.rejects(adapter.power("m-1", "stop"), (e: unknown) => e instanceof CloudNestHttpError && e.retryAfterSec === 10);
+  const listed = await adapter.listMachines!();
+  assert.equal(listed[0]?.hostname, "keyon-phase10");
+  assert.ok(!JSON.stringify(listed).includes("not-a-real-password"));
 
   setCloudNestTransportForTest(async () => json({ order_no: "O2", state: "pending", fulfilled: 0 }, 201));
   assert.equal((await adapter.provision(input, "keyon-provision-2")).outcome, "unknown");

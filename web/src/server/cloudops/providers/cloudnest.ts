@@ -163,6 +163,20 @@ export function createCloudNestAdapter(credentials: CloudNestCredentials): Cloud
       return machine;
     },
 
+    async listMachines() {
+      const machines: ProviderMachine[] = [];
+      for (let offset = 0; offset < 2_000; offset += 100) {
+        const { body } = await get(`/api/v1/vps?limit=100&offset=${offset}`);
+        const rows = Array.isArray(body.vps) ? body.vps : [];
+        for (const row of rows) {
+          const machine = cloudNestMachine(row);
+          if (machine.id) machines.push(machine);
+        }
+        if (body.has_more !== true || rows.length === 0) break;
+      }
+      return machines;
+    },
+
     async readAccess(id) {
       const { body } = await get(`/api/v1/vps/${id}`);
       return cloudNestAccess(body);
