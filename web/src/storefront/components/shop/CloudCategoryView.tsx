@@ -38,7 +38,8 @@ export function CloudCategoryView({
   return (
     <div className="bg-white">
       <section className="border-b border-border bg-gradient-to-br from-sky-50 via-white to-accent-soft/40">
-        <div className="home-container grid items-center gap-8 pb-10 pt-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)] lg:pb-12">
+        <div className="home-container pb-10 pt-6 lg:pb-12">
+          <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(20rem,0.95fr)]">
           <div>
             <nav className={BREADCRUMB_CLASS} aria-label="Breadcrumb">
               <ol className="flex flex-wrap items-center gap-1.5">
@@ -62,34 +63,35 @@ export function CloudCategoryView({
             <p className={`mt-3 max-w-2xl ${PAGE_LEAD_CLASS}`}>
               Chọn VPS Linux, VPS Windows hoặc Dedicated Server cho website, ứng dụng và hệ thống. Bạn chọn vị trí, cấu hình và hệ điều hành trước khi thanh toán.
             </p>
-            <ul className="mt-6 grid gap-3 sm:grid-cols-3">
-              {[
-                { Icon: Zap, title: "Cấu hình hiện trên gói", desc: "CPU, RAM, ổ cứng và giá ghi trước khi đặt." },
-                { Icon: MapPin, title: "Vị trí chọn trước", desc: "Việt Nam hoặc khu vực quốc tế, tùy dịch vụ." },
-                { Icon: Receipt, title: "Thanh toán trên KEYON", desc: "Thông tin truy cập giao khi máy đã sẵn sàng." },
-              ].map((item) => (
-                <li key={item.title} className="flex gap-3">
-                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-accent ring-1 ring-border">
-                    <item.Icon className="h-4 w-4" aria-hidden />
-                  </span>
-                  <span>
-                    <span className={`block ${CARD_TITLE_CLASS}`}>{item.title}</span>
-                    <span className={`mt-0.5 block ${BODY_MUTED_CLASS}`}>{item.desc}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
           </div>
-          <div className="relative mx-auto aspect-[16/10] w-full max-w-xl overflow-hidden rounded-3xl">
+          <div className="relative mx-auto aspect-[16/10] w-full max-w-xl overflow-hidden rounded-3xl lg:aspect-[5/4]">
             <Image
               src="/services/cloud-hero.jpg"
               alt="Máy chủ cloud đặt trên nền tảng"
               fill
               priority
-              className="object-cover object-right"
-              sizes="(min-width: 1024px) 480px, 100vw"
+              className="object-cover object-[78%_center]"
+              sizes="(min-width: 1024px) 520px, 100vw"
             />
           </div>
+          </div>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-3">
+            {[
+              { Icon: Zap, title: "Cấu hình hiện trên gói", desc: "CPU, RAM, ổ cứng và giá ghi trước khi đặt." },
+              { Icon: MapPin, title: "Vị trí chọn trước", desc: "Việt Nam hoặc khu vực quốc tế, tùy dịch vụ." },
+              { Icon: Receipt, title: "Thanh toán trên KEYON", desc: "Thông tin truy cập giao khi máy đã sẵn sàng." },
+            ].map((item) => (
+              <li key={item.title} className="flex gap-3">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-accent ring-1 ring-border">
+                  <item.Icon className="h-4 w-4" aria-hidden />
+                </span>
+                <span>
+                  <span className={`block ${CARD_TITLE_CLASS}`}>{item.title}</span>
+                  <span className={`mt-0.5 block ${BODY_MUTED_CLASS}`}>{item.desc}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -106,9 +108,9 @@ export function CloudCategoryView({
                 key={service.id}
                 className={`flex flex-col overflow-hidden rounded-2xl border border-border bg-white ${ELEVATION_HAIRLINE} ${TRANSITION_PANEL} ${HOVER_LIFT_CARD}`}
               >
-                <div className="relative flex h-36 items-center justify-center bg-gradient-to-b from-sky-50 to-white">
+                <div className="relative flex h-44 items-center justify-center bg-sky-50">
                   {service.imageUrl ? (
-                    <Image src={service.imageUrl} alt="" fill className="object-contain p-6" sizes="320px" />
+                    <Image src={service.imageUrl} alt="" fill className="object-contain p-3" sizes="360px" />
                   ) : (
                     <Icon className="h-14 w-14 text-accent" aria-hidden />
                   )}
@@ -139,13 +141,13 @@ export function CloudCategoryView({
 
       <section className="border-y border-border bg-surface">
         <div className="home-container py-8 md:py-10">
-          <h2 className={SECTION_TITLE_CLASS}>Quy trình mua VPS đơn giản</h2>
+          <h2 className={SECTION_TITLE_CLASS}>Quy trình đặt máy đơn giản</h2>
           <ol className="mt-6 grid gap-4 md:grid-cols-4">
             {[
               { n: "1", title: "Chọn dịch vụ", body: "VPS Linux, VPS Windows hoặc Dedicated Server." },
-              { n: "2", title: "Chọn vị trí", body: "Việt Nam hoặc khu vực quốc tế còn bán." },
-              { n: "3", title: "Chọn cấu hình và hệ điều hành", body: "Chọn gói, thời hạn và hệ điều hành theo vị trí." },
-              { n: "4", title: "Thanh toán", body: "Thanh toán trên KEYON. Máy được khởi tạo sau khi đơn được xác nhận." },
+              { n: "2", title: "Chọn vị trí", body: "Việt Nam hoặc khu vực quốc tế, tùy dịch vụ." },
+              { n: "3", title: "Chọn cấu hình và hệ điều hành", body: "Chọn gói, thời hạn và hệ điều hành." },
+              { n: "4", title: "Thanh toán", body: "Thanh toán trên KEYON. Máy khởi tạo sau khi đơn được xác nhận." },
             ].map((step, index) => (
               <li key={step.n} className="relative">
                 {index < 3 ? <span className="absolute left-10 right-0 top-4 hidden h-px bg-border md:block" aria-hidden /> : null}

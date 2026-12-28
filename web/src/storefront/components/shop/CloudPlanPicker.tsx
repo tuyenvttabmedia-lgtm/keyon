@@ -8,7 +8,6 @@ import {
   CARD_META_CLASS,
   CARD_PRICE_CLASS,
   CTA_COMPACT_CLASS,
-  LINK_ACCENT_CLASS,
   SECTION_LEAD_CLASS,
   SECTION_TITLE_CLASS,
   SUBSECTION_TITLE_CLASS,
@@ -50,16 +49,11 @@ export function CloudPlanPicker({
 
   return (
     <section id="cau-hinh" className="home-container scroll-mt-24 py-8 md:py-12">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className={SECTION_TITLE_CLASS}>Chọn ngay cấu hình phù hợp</h2>
-          <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
-            Chọn vị trí trước. Bảng gói đổi theo vị trí đã chọn, rồi bạn chọn hệ điều hành ở bước tiếp theo.
-          </p>
-        </div>
-        <a href="#dich-vu" className={LINK_ACCENT_CLASS}>
-          Đổi dịch vụ
-        </a>
+      <div>
+        <h2 className={SECTION_TITLE_CLASS}>Chọn ngay cấu hình phù hợp</h2>
+        <p className={`mt-2 max-w-3xl ${SECTION_LEAD_CLASS}`}>
+          Chọn dịch vụ và vị trí. Bảng gói đổi theo lựa chọn, hệ điều hành chọn ở bước tiếp theo.
+        </p>
       </div>
 
       <div role="tablist" aria-label="Dịch vụ" className="mt-5 flex flex-wrap gap-2">
@@ -89,7 +83,11 @@ export function CloudPlanPicker({
         })}
       </div>
 
-      <div role="tablist" aria-label="Vị trí đặt máy" className="mt-4 grid gap-1 rounded-2xl bg-surface p-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        role="tablist"
+        aria-label="Vị trí đặt máy"
+        className={`mt-4 grid gap-1 rounded-2xl bg-surface p-1 sm:grid-cols-2 ${service.locations.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}
+      >
         {service.locations.map((item) => {
           const selected = item.id === location.id;
           return (
