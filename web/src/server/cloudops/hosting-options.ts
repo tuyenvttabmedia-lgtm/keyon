@@ -7,7 +7,8 @@ const INCLUDED_HOSTING_OPTIONS: Record<string, readonly string[]> = {
   "hosting-performance-1": ["cdn-basic-free", "private-sql-512"],
 };
 
-const HOSTING_DISTRICT = "gra1";
+/** The WE subsidiary only accepts bhs1 at checkout, even though other districts are listed. */
+const HOSTING_DISTRICT = "bhs1";
 const HOSTING_DB_ENGINE = "mysql_8.4";
 
 function asRecord(value: unknown): Record<string, unknown> | null {

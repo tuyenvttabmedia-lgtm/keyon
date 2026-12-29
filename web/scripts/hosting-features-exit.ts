@@ -80,11 +80,11 @@ async function main() {
   );
   setOvhTransportForTest(null);
   for (const expected of [
-    "POST /order/cart/abc/item/1/configuration district=gra1",
+    "POST /order/cart/abc/item/1/configuration district=bhs1",
     "POST /order/cart/abc/webHosting/options cdn-basic-free",
     "POST /order/cart/abc/item/11/configuration webhosting_domain=example.com",
     "POST /order/cart/abc/webHosting/options private-sql-512",
-    "POST /order/cart/abc/item/12/configuration dc=gra1",
+    "POST /order/cart/abc/item/12/configuration dc=bhs1",
     "POST /order/cart/abc/item/12/configuration engine=mysql_8.4",
   ]) {
     assert.ok(calls.includes(expected), expected);
