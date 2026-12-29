@@ -149,6 +149,15 @@ export function hostingCardSpecs(rows: Array<{ label: string; value: string }>) 
   });
 }
 
+/** Every customer-facing hosting feature, in catalog order. */
+export function hostingFeatureSpecs(rows: Array<{ label: string; value: string }>) {
+  return rows.flatMap((row) => {
+    const label = row.label.trim();
+    const value = row.value.trim();
+    return label && value && label !== HOSTING_RENEW_SPEC ? [{ label, value }] : [];
+  });
+}
+
 export function hostingPlanRank(name: string) {
   const index = HOSTING_PLAN_ORDER.indexOf(name);
   return index === -1 ? HOSTING_PLAN_ORDER.length : index;

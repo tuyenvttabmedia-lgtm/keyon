@@ -18,6 +18,7 @@ import {
   cloudTermMonths,
   cloudTermSavingVnd,
   hostingCardSpecs,
+  hostingFeatureSpecs,
 } from "@/storefront/lib/cloud-pdp";
 import { hostingRenewPriceFromSpecs } from "@/lib/hosting-price";
 import { buildPdpQuoteHref, resolvePdpCta } from "@/storefront/lib/pdp-cta";
@@ -160,6 +161,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
   const visibleRegions = regionGroups.grouped.find((continent) => continent.id === regionTab)?.items ?? regionGroups.other;
   const activeOsItems = osGroups.find(([family]) => family === osTab)?.[1] ?? osGroups[0]?.[1] ?? [];
   const catalogOs = cloudOs(variant.planSpecs);
+  const hostingFeatures = hosting ? hostingFeatureSpecs(variant.planSpecs) : [];
   const specs = (
     data.cloudFamily === "hosting"
       ? hostingCardSpecs(variant.planSpecs)
@@ -320,6 +322,19 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                   Đổi gói
                 </Link>
               </div>
+              {hosting && hostingFeatures.length ? (
+                <div className="mt-4 border-t border-border pt-4">
+                  <h3 className={CARD_TITLE_CLASS}>Tính năng đi kèm</h3>
+                  <dl className="mt-2 grid gap-x-6 sm:grid-cols-2">
+                    {hostingFeatures.map((row) => (
+                      <div key={row.label} className="flex items-start justify-between gap-3 border-b border-border/70 py-1.5">
+                        <dt className={FORM_LABEL_CLASS}>{row.label}</dt>
+                        <dd className={`text-right ${FIELD_VALUE_CLASS}`}>{row.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ) : null}
             </section>
 
             <section className={`${PANEL} ${hosting ? "" : "order-4"}`}>

@@ -8,6 +8,7 @@ import {
   cloudOpsProviderDuration,
 } from "@/lib/cloudops-order";
 import { cloudOpsDatacenterCodeFromOrderTitle } from "@/lib/cloudops-manual-delivery";
+import { attachIncludedHostingOptions } from "@/server/cloudops/hosting-options";
 import { assertOvhCostWithinSale, createOvhCart, ovhCheckoutPrice } from "@/server/cloudops/ovh-cart";
 import {
   CLOUDOPS_PROVIDER_ACCOUNT_ID,
@@ -262,6 +263,7 @@ export async function checkoutFamilyCart(input: {
         label: "webhosting_domain",
         value: configValue(required, "webhosting_domain", domain),
       });
+      await attachIncludedHostingOptions(input.credentials, { cartId, itemId, offer, domain });
     }
 
     const preview = await ovhProvisionCall(input.credentials, "GET", `/order/cart/${cartId}/checkout`);

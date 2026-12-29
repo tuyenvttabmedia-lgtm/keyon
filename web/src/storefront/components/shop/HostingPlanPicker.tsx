@@ -55,6 +55,61 @@ function priceNoteFor(location: HostingLocation) {
   return `${base}${backup ? ` Sao lưu: ${backup}.` : ""} Thông số lấy từ gói đang bán.`;
 }
 
+function HostingFeatureCompare({ location }: { location: HostingLocation }) {
+  const labels = [...new Set(location.plans.flatMap((plan) => plan.features.map((row) => row.label)))];
+  if (!labels.length) return null;
+  const shared = labels.filter((label) => {
+    const values = location.plans.map((plan) => spec(plan.features, label));
+    return location.plans.length > 1 && values[0] && values.every((value) => value === values[0]);
+  });
+  const differing = labels.filter((label) => !shared.includes(label));
+  const first = location.plans[0]!.features;
+  return (
+    <div id="tinh-nang-hosting" className={`mt-4 overflow-x-auto rounded-2xl border border-border bg-white ${ELEVATION_HAIRLINE}`}>
+      <div className="border-b border-border bg-surface/70 px-4 py-3">
+        <h3 className={SUBSECTION_TITLE_CLASS}>Tính năng đi kèm từng gói</h3>
+        <p className={`mt-1 ${CARD_META_CLASS}`}>
+          Các tính năng có trong gói đã gồm trong giá.{location.id === "intl" ? " Hộp thư email dùng tên miền chính của gói." : ""}
+        </p>
+      </div>
+      {differing.length ? (
+        <table className="w-full min-w-[760px] text-left">
+          <thead>
+            <tr className={`bg-surface ${TABLE_HEADER_CLASS}`}>
+              <th scope="col" className="px-4 py-3">Tính năng</th>
+              {location.plans.map((plan) => (
+                <th key={plan.key} scope="col" className="px-4 py-3">{plan.name}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {differing.map((label) => (
+              <tr key={label} className={`border-t border-border align-top ${TABLE_CELL_CLASS} ${TRANSITION_UI} ${HOVER_ROW}`}>
+                <th scope="row" className="px-4 py-2.5 font-semibold">{label}</th>
+                {location.plans.map((plan) => (
+                  <td key={plan.key} className="px-4 py-2.5">{spec(plan.features, label) || "—"}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      {shared.length ? (
+        <div className="border-t border-border px-4 py-3">
+          <p className={CARD_TITLE_CLASS}>Thông tin chung của các gói</p>
+          <ul className="mt-2 grid gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {shared.map((label) => (
+              <li key={label} className={TABLE_CELL_CLASS}>
+                {label}: {spec(first, label)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function syncLocation(locationId: HostingLocationId) {
   const url = new URL(window.location.href);
   url.searchParams.set("vi-tri", locationId);
@@ -279,6 +334,7 @@ export function HostingPlanPicker({
           </>
         )}
       </div>
+      {location.plans.length ? <HostingFeatureCompare location={location} /> : null}
     </section>
   );
 }

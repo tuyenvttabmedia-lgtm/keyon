@@ -1,39 +1,13 @@
 /**
- * Update sellable international hosting prices only.
+ * Update sellable international hosting prices and plan specs only.
  * Year 1 uses the 30% markup. Renewal uses the 50% markup on OVH renewal USD.
  * Does not rewrite Windows or dedicated catalog copy.
  *
  * npx tsx --env-file=.env scripts/update-hosting-prices.ts
  */
 import { prisma } from "../src/lib/db";
-import {
-  HOSTING_RENEW_SPEC,
-  hostingCostVnd,
-  hostingRenewSellVnd,
-  hostingYear1SellVnd,
-} from "../src/lib/hosting-price";
-
-const PLANS = [
-  { sku: "KYN-HOST-STARTER-1Y", usd: 22.68, renewUsd: 37.08 },
-  { sku: "KYN-HOST-PERSO-1Y", usd: 43.08, renewUsd: 85.08 },
-  { sku: "KYN-HOST-STARTUP-1Y", usd: 43.08, renewUsd: 85.08 },
-  { sku: "KYN-HOST-PRO-1Y", usd: 28.68, renewUsd: 141.48 },
-  { sku: "KYN-HOST-PERF1-1Y", usd: 99.48, renewUsd: 283.08 },
-] as const;
-
-function withRenewal(specs: unknown, renewPriceVnd: number) {
-  const rows = Array.isArray(specs)
-    ? specs.flatMap((item) => {
-        if (!item || typeof item !== "object") return [];
-        const row = item as { label?: unknown; value?: unknown };
-        if (typeof row.label !== "string" || typeof row.value !== "string") return [];
-        if (row.label.trim() === HOSTING_RENEW_SPEC) return [];
-        return [{ label: row.label, value: row.value }];
-      })
-    : [];
-  rows.push({ label: HOSTING_RENEW_SPEC, value: String(renewPriceVnd) });
-  return rows;
-}
+import { HOSTING_PLANS, hostingPlanSpecs, hostingPlanSummary } from "../src/lib/hosting-plans";
+import { hostingCostVnd, hostingRenewSellVnd, hostingYear1SellVnd } from "../src/lib/hosting-price";
 
 async function main() {
   const product = await prisma.product.findUnique({ where: { slug: "web-hosting" } });
@@ -55,7 +29,7 @@ async function main() {
   });
 
   const updated = [];
-  for (const plan of PLANS) {
+  for (const plan of HOSTING_PLANS) {
     const variant = await prisma.productVariant.findUnique({ where: { sku: plan.sku } });
     if (!variant) throw new Error(`Missing ${plan.sku}`);
     const priceVnd = hostingYear1SellVnd(plan.usd);
@@ -67,10 +41,9 @@ async function main() {
         priceVnd,
         costVnd,
         compareAtPriceVnd: null,
-        planSpecs: withRenewal(variant.planSpecs, renewPriceVnd),
-        planSummary: variant.planSummary?.includes("Gia hạn")
-          ? variant.planSummary
-          : `${variant.planSummary?.trim() || variant.name} Gia hạn 12 tháng tiếp theo theo giá gia hạn của gói.`,
+        planSpecs: hostingPlanSpecs(plan),
+        planSummary: hostingPlanSummary(plan),
+        planFit: plan.fit,
       },
     });
     updated.push({ sku: plan.sku, priceVnd, costVnd, renewPriceVnd });

@@ -7,10 +7,10 @@ const READ_PATH =
   /^\/(?:auth\/time|me|vps|vps\/[A-Za-z0-9._-]+(?:\/(?:ips|serviceInfos|datacenter|images\/current))?|(?:dedicated\/server|hosting\/web)\/[A-Za-z0-9._-]+(?:\/serviceInfos)?)$/;
 
 const PROVISION_GET =
-  /^\/(?:me\/payment\/method|me\/order\/[0-9]+(?:\/(?:status|details|details\/[0-9]+))?|order\/cart\/[A-Za-z0-9-]+(?:\/(?:vps|vps\/options\?planCode=[A-Za-z0-9._-]+|eco|webHosting|checkout|item\/[0-9]+\/requiredConfiguration))?|dedicated\/server\/[A-Za-z0-9._-]+(?:\/serviceInfos)?|hosting\/web\/[A-Za-z0-9._-]+(?:\/serviceInfos)?)$/;
+  /^\/(?:me\/payment\/method|me\/order\/[0-9]+(?:\/(?:status|details|details\/[0-9]+))?|order\/cart\/[A-Za-z0-9-]+(?:\/(?:vps|vps\/options\?planCode=[A-Za-z0-9._-]+|eco|webHosting|webHosting\/options\?planCode=[A-Za-z0-9._-]+|checkout|item\/[0-9]+\/requiredConfiguration))?|dedicated\/server\/[A-Za-z0-9._-]+(?:\/serviceInfos)?|hosting\/web\/[A-Za-z0-9._-]+(?:\/serviceInfos)?)$/;
 
 const PROVISION_POST =
-  /^\/order\/cart(?:\/[A-Za-z0-9-]+\/(?:assign|vps|vps\/options|eco|webHosting|checkout|item\/[0-9]+\/configuration))?$/;
+  /^\/order\/cart(?:\/[A-Za-z0-9-]+\/(?:assign|vps|vps\/options|eco|webHosting|webHosting\/options|checkout|item\/[0-9]+\/configuration))?$/;
 
 const POWER_POST = /^\/vps\/[A-Za-z0-9._-]+\/(?:start|stop|reboot)$/;
 

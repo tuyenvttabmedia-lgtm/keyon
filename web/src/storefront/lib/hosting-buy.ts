@@ -1,6 +1,6 @@
 import { hostingLocationForSlug } from "@/lib/cloud-product-pages";
 import type { HostingCatalogProduct } from "@/server/cloudops/hosting-catalog";
-import { hostingCardSpecs } from "@/storefront/lib/cloud-pdp";
+import { hostingCardSpecs, hostingFeatureSpecs } from "@/storefront/lib/cloud-pdp";
 
 export type HostingLocationId = "vn" | "intl";
 
@@ -8,6 +8,7 @@ export type HostingBuyPlan = {
   key: string;
   name: string;
   specs: Array<{ label: string; value: string }>;
+  features: Array<{ label: string; value: string }>;
   priceVnd: number;
   renewPriceVnd: number | null;
   termLabel: string;
@@ -38,6 +39,7 @@ export function buildHostingLocations(products: HostingCatalogProduct[]): Hostin
         key: plan.key,
         name: plan.name,
         specs: hostingCardSpecs(plan.specs),
+        features: hostingFeatureSpecs(plan.specs),
         priceVnd: price.priceVnd,
         renewPriceVnd: price.renewPriceVnd,
         termLabel: price.termLabel,
