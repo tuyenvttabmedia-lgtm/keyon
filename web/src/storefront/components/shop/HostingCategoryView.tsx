@@ -134,12 +134,14 @@ export function HostingCategoryView({
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
                     <Icon className="h-6 w-6" aria-hidden />
                   </span>
-                  <h3 className={SUBSECTION_TITLE_CLASS}>Hosting {hostingLocationName(location)}</h3>
-                  {location.plans.length ? null : (
-                    <span className={`ml-auto shrink-0 rounded-full bg-surface px-2.5 py-1 ${BADGE_CLASS} text-muted`}>
-                      Chưa mở bán
-                    </span>
-                  )}
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <h3 className={SUBSECTION_TITLE_CLASS}>Hosting {hostingLocationName(location)}</h3>
+                    {location.plans.length ? null : (
+                      <span className={`shrink-0 rounded-full bg-surface px-2.5 py-1 ${BADGE_CLASS} text-muted`}>
+                        Chưa mở bán
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <p className={`mt-3 ${BODY_MUTED_CLASS}`}>{card.summary}</p>
                 {location.plans.length ? (

@@ -34,7 +34,7 @@ function spec(specs: Array<{ label: string; value: string }>, label: string) {
 function resourcesFor(specs: Array<{ label: string; value: string }>) {
   const cpu = spec(specs, "CPU");
   const ram = spec(specs, "RAM");
-  return [cpu, ram && `RAM ${ram}`].filter(Boolean).join(" · ");
+  return [cpu, ram && `RAM ${ram.replace(/^Tối đa/, "tối đa")}`].filter(Boolean).join(" · ");
 }
 
 function sharedSpec(location: HostingLocation, label: string) {
