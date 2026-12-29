@@ -19,6 +19,7 @@ import {
   cloudTermSavingVnd,
   hostingCardSpecs,
 } from "@/storefront/lib/cloud-pdp";
+import { hostingRenewPriceFromSpecs } from "@/lib/hosting-price";
 import { buildPdpQuoteHref, resolvePdpCta } from "@/storefront/lib/pdp-cta";
 import type { PdpVariantOption } from "@/storefront/components/pdp/types";
 import { CLOUDOPS_PILOT_DEFAULT_OS } from "@/lib/cloudops-pilot";
@@ -109,6 +110,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
   );
   const cloudBuy = isCloudOpsOrderSku(variant.sku) && variant.canBuy;
   const hosting = data.cloudFamily === "hosting";
+  const hostingRenewPrice = hosting ? hostingRenewPriceFromSpecs(variant.planSpecs) : null;
   const hostingHref = hostingCategoryHref(hostingLocationForSlug(data.slug));
   const needsMachine = cloudBuy && !hosting;
   const cta = resolvePdpCta({
@@ -560,7 +562,12 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
               <p className={`mt-1 ${CARD_META_CLASS}`}>Tương đương {formatVnd(monthlyEquivalent)}/tháng</p>
             ) : null}
             {termSaving >= 1_000 ? <p className={`mt-1 ${CARD_META_CLASS}`}>Tiết kiệm {formatVnd(termSaving)}</p> : null}
-            <p className={`mt-1 ${CARD_META_CLASS}`}>Giá đã bao gồm VAT. Mỗi đơn một dịch vụ.</p>
+            <p className={`mt-1 ${CARD_META_CLASS}`}>
+              {hosting ? "Giá 12 tháng đầu, đã gồm VAT." : "Giá đã bao gồm VAT. Mỗi đơn một dịch vụ."}
+            </p>
+            {hostingRenewPrice ? (
+              <p className={`mt-1 ${CARD_META_CLASS}`}>Gia hạn từ năm thứ 2: {formatVnd(hostingRenewPrice)} / 12 tháng, đã gồm VAT.</p>
+            ) : null}
             {cta.primaryKind === "BUY" ? (
               <button
                 type="button"
@@ -608,6 +615,9 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
               {termLabel ? ` · ${termLabel}` : ""}
             </p>
             <p className={CARD_PRICE_CLASS}>{formatVnd(variant.priceVnd)}</p>
+            {hostingRenewPrice ? (
+              <p className={CARD_META_CLASS}>Gia hạn {formatVnd(hostingRenewPrice)}</p>
+            ) : null}
           </div>
           {cta.primaryKind === "BUY" ? (
             <button

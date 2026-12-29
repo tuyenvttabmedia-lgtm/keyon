@@ -12,6 +12,7 @@ import { variantAllowsCheckout } from "@/lib/variant-checkout";
 import { quantityRuleViolation } from "@/lib/variant-quantity-rules";
 import { cloudOpsOrderTitle, isCloudOpsLiveSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
 import { assertCloudOpsCheckout, cloudOpsHostingDomainTaken } from "@/server/cloudops/sellable";
+import { hostingRenewPriceFromSpecs } from "@/lib/hosting-price";
 import { resolveSupplierApi } from "@/server/supplier/config";
 import { resolvePayment } from "@/server/payment/config";
 import { generateSepayPaymentCode } from "@/server/payment/providers/sepay-types";
@@ -110,7 +111,15 @@ export async function createCheckoutOrder(input: {
     }
   }
 
-  const totalVnd = variant.priceVnd * qty;
+  let unitPriceVnd = variant.priceVnd;
+  if (input.cloudRenewal === true && cloudOffer?.family === "hosting") {
+    const renewPriceVnd = hostingRenewPriceFromSpecs(variant.planSpecs);
+    if (!renewPriceVnd) {
+      throw new AppError("Giá gia hạn Hosting chưa sẵn sàng.", 409, "RENEW_PRICE");
+    }
+    unitPriceVnd = renewPriceVnd;
+  }
+  const totalVnd = unitPriceVnd * qty;
   const ttlMs = Number(process.env.PAYMENT_EXPIRE_MS ?? 15 * 60 * 1000);
   const expiresAt = new Date(Date.now() + ttlMs);
 
@@ -139,7 +148,7 @@ export async function createCheckoutOrder(input: {
               create: {
                 variantId: variant.id,
                 quantity: qty,
-                unitPriceVnd: variant.priceVnd,
+                unitPriceVnd,
                 title: cloudOffer
                   ? cloudOffer.family === "hosting"
                     ? cloudOpsOrderTitle(variant.product.name, variant.name, cloudOffer.domain)

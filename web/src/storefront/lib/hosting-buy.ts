@@ -9,6 +9,7 @@ export type HostingBuyPlan = {
   name: string;
   specs: Array<{ label: string; value: string }>;
   priceVnd: number;
+  renewPriceVnd: number | null;
   termLabel: string;
   href: string;
 };
@@ -38,6 +39,7 @@ export function buildHostingLocations(products: HostingCatalogProduct[]): Hostin
         name: plan.name,
         specs: hostingCardSpecs(plan.specs),
         priceVnd: price.priceVnd,
+        renewPriceVnd: price.renewPriceVnd,
         termLabel: price.termLabel,
         href: `/products/${product.slug}/configure?plan=${encodeURIComponent(plan.name)}&variant=${price.id}`,
       });

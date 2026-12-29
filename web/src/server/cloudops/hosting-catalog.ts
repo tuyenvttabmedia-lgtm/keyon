@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { HOSTING_RENEW_SPEC, hostingRenewPriceFromSpecs } from "@/lib/hosting-price";
 import { cloudPlanName, cloudTermLabel, hostingPlanRank } from "@/storefront/lib/cloud-pdp";
 import { LICENSE_TERMS } from "@/storefront/lib/license-catalog";
 
@@ -8,6 +9,7 @@ export type HostingCatalogVariant = {
   term: string;
   termLabel: string;
   priceVnd: number;
+  renewPriceVnd: number | null;
   compareAtPriceVnd: number | null;
 };
 
@@ -34,7 +36,7 @@ function asSpecs(value: unknown) {
     if (typeof row.label !== "string" || typeof row.value !== "string") return [];
     const label = row.label.trim();
     const specValue = row.value.trim();
-    if (!label || !specValue) return [];
+    if (!label || !specValue || label === HOSTING_RENEW_SPEC) return [];
     return [{ label, value: specValue }];
   });
 }
@@ -100,6 +102,7 @@ export async function loadHostingCatalog(): Promise<HostingCatalogProduct[]> {
           term: variant.licenseTerm || "",
           termLabel: cloudTermLabel(variant.licenseTerm) || variant.licenseTerm || "Theo gói",
           priceVnd: variant.priceVnd,
+          renewPriceVnd: hostingRenewPriceFromSpecs(variant.planSpecs),
           compareAtPriceVnd: variant.compareAtPriceVnd,
         });
         grouped.set(name, current);

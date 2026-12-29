@@ -47,7 +47,7 @@ function priceNoteFor(location: HostingLocation) {
   const terms = [...new Set(location.plans.map((plan) => plan.termLabel))];
   const base =
     location.id === "intl"
-      ? "Giá cho 12 tháng đầu, đã gồm VAT."
+      ? "Giá cho 12 tháng đầu, đã gồm VAT. Từ năm thứ 2, gia hạn theo giá ghi trên từng gói."
       : terms.length === 1
         ? `Giá cho ${terms[0]!.toLowerCase()}, đã gồm VAT.`
         : "Giá theo thời hạn của từng gói, đã gồm VAT.";
@@ -216,7 +216,10 @@ export function HostingPlanPicker({
                     </div>
                     <p className={`shrink-0 text-right ${CARD_PRICE_CLASS}`}>
                       {formatVnd(plan.priceVnd)}
-                      <span className={`block font-normal ${CARD_META_CLASS}`}>{plan.termLabel}</span>
+                      <span className={`block font-normal ${CARD_META_CLASS}`}>12 tháng đầu</span>
+                      {plan.renewPriceVnd ? (
+                        <span className={`block font-normal ${CARD_META_CLASS}`}>Gia hạn {formatVnd(plan.renewPriceVnd)}</span>
+                      ) : null}
                     </p>
                   </div>
                   <Link
@@ -255,7 +258,10 @@ export function HostingPlanPicker({
                       ))}
                       <td className={`px-4 py-3 ${CARD_PRICE_CLASS}`}>
                         {formatVnd(plan.priceVnd)}
-                        <span className={`block font-normal ${CARD_META_CLASS}`}>{plan.termLabel}</span>
+                        <span className={`block font-normal ${CARD_META_CLASS}`}>12 tháng đầu</span>
+                        {plan.renewPriceVnd ? (
+                          <span className={`block font-normal ${CARD_META_CLASS}`}>Gia hạn {formatVnd(plan.renewPriceVnd)} / 12 tháng</span>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <Link

@@ -497,7 +497,7 @@ const hostingProduct = (slug: string) => ({
       summary: "",
       fit: "",
       specs: [{ label: "Website", value: "1 website" }],
-      variants: [{ id: "v1", sku: "SKU", term: "1_YEAR", termLabel: "12 tháng", priceVnd: 1000, compareAtPriceVnd: null }],
+      variants: [{ id: "v1", sku: "SKU", term: "1_YEAR", termLabel: "12 tháng", priceVnd: 1000, renewPriceVnd: 1600, compareAtPriceVnd: null }],
     },
   ],
 });
@@ -514,6 +514,8 @@ if (
   bothHosting[0]!.plans[0]!.href === "/products/web-hosting-viet-nam/configure?plan=Starter&variant=v1" &&
   storefrontProductHref("web-hosting") === "/categories/hosting?vi-tri=intl#goi-hosting" &&
   hostingPicker.includes(`id="goi-hosting"`) &&
+  hostingPicker.includes("Gia hạn") &&
+  hostingPicker.includes("12 tháng đầu") &&
   category.includes(`initialLocation={sp["vi-tri"]}`) &&
   !/OVH|CloudNest/i.test(hostingView + hostingPicker)
 ) {

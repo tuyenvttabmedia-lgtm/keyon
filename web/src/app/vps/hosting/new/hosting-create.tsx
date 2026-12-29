@@ -190,7 +190,10 @@ export function HostingCreate({
                           {price ? (
                             <p className={`mt-3 ${CARD_PRICE_CLASS}`}>
                               {formatVnd(price.priceVnd)}
-                              <span className={`ml-1 ${CARD_META_CLASS}`}>/ {price.termLabel}</span>
+                              <span className={`mt-0.5 block font-normal ${CARD_META_CLASS}`}>12 tháng đầu</span>
+                              {price.renewPriceVnd ? (
+                                <span className={`block font-normal ${CARD_META_CLASS}`}>Gia hạn {formatVnd(price.renewPriceVnd)} / 12 tháng</span>
+                              ) : null}
                             </p>
                           ) : null}
                           <ul className="mt-3 flex-1 space-y-1.5">
@@ -246,6 +249,8 @@ export function HostingCreate({
                           </div>
                           {item.sku ? <p className={`mt-1 ${CARD_META_CLASS}`}>Mã gói {item.sku}</p> : null}
                           <p className={`mt-2 ${CARD_PRICE_CLASS}`}>{formatVnd(item.priceVnd)}</p>
+                          <p className={`mt-0.5 ${CARD_META_CLASS}`}>12 tháng đầu</p>
+                          {item.renewPriceVnd ? <p className={`mt-0.5 ${CARD_META_CLASS}`}>Gia hạn {formatVnd(item.renewPriceVnd)}</p> : null}
                           {item.compareAtPriceVnd && save ? <p className={`mt-1 ${COMPARE_PRICE_CLASS}`}>{formatVnd(item.compareAtPriceVnd)}</p> : null}
                         </button>
                       );
@@ -294,7 +299,8 @@ export function HostingCreate({
                   <Row label="Gói dịch vụ" value={selected.plan.name} />
                   <Row label="Mã gói" value={variant.sku || "Chưa có"} />
                   <Row label="Thời hạn" value={variant.termLabel} />
-                  <Row label="Giá gói" value={formatVnd(variant.priceVnd)} price />
+                  <Row label="Giá 12 tháng đầu" value={formatVnd(variant.priceVnd)} price />
+                  {variant.renewPriceVnd ? <Row label="Gia hạn 12 tháng tiếp theo" value={formatVnd(variant.renewPriceVnd)} price /> : null}
                   {siteName.trim() ? <Row label="Tên website" value={siteName.trim()} /> : null}
                   <Row label="Tên miền" value={hostingDomain} />
                 </dl>
@@ -336,10 +342,11 @@ export function HostingCreate({
               <Row label="Mã gói" value={variant?.sku || "Chưa chọn"} />
               <Row label="Thời hạn" value={variant?.termLabel || "Chưa chọn"} />
               <Row
-                label="Giá gói"
+                label="Giá 12 tháng đầu"
                 value={variant ? formatVnd(discount && variant.compareAtPriceVnd ? variant.compareAtPriceVnd : variant.priceVnd) : "Chưa có"}
                 price={Boolean(variant)}
               />
+              {variant?.renewPriceVnd ? <Row label="Gia hạn 12 tháng tiếp theo" value={formatVnd(variant.renewPriceVnd)} price /> : null}
               {discount && savings > 0 ? <Row label={`Giảm giá (${discount}%)`} value={`-${formatVnd(savings)}`} price /> : null}
             </dl>
             <div className="mt-4 border-t border-border pt-3">

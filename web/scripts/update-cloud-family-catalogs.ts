@@ -1,11 +1,18 @@
 /**
  * Align VPS Windows, Dedicated Server, and Web Hosting to live OVHcloud WE offers.
- * Sell price = OVH USD × 1.05 × 1.10 × 1.50 × 26,150, rounded up to 1,000 VND.
+ * Sell price = OVH USD × 1.05 × 1.10 × markup × 26,150, rounded up to 1,000 VND.
+ * Markup is 1.50, except hosting year 1 uses 1.30. Hosting renewal uses 1.50 on the renewal USD.
  * Cost = OVH USD × 1.05 × 26,150.
  *
  * npx tsx --env-file=.env scripts/update-cloud-family-catalogs.ts
  */
 import { prisma } from "../src/lib/db";
+import {
+  HOSTING_RENEW_SPEC,
+  hostingCostVnd,
+  hostingRenewSellVnd,
+  hostingYear1SellVnd,
+} from "../src/lib/hosting-price";
 import {
   CLOUDOPS_DEDICATED_OS,
   CLOUDOPS_DEDICATED_SKUS,
@@ -123,6 +130,7 @@ const HOSTING_PLANS = [
     key: "Starter",
     sku: "KYN-HOST-STARTER-1Y",
     usd: 22.68,
+    renewUsd: 37.08,
     sites: "1 website",
     email: "2 hộp thư",
     disk: "1 GB SSD",
@@ -142,6 +150,7 @@ const HOSTING_PLANS = [
     key: "Perso",
     sku: "KYN-HOST-PERSO-1Y",
     usd: 43.08,
+    renewUsd: 85.08,
     sites: "15 website",
     email: "10 hộp thư",
     disk: "100 GB SSD",
@@ -161,6 +170,7 @@ const HOSTING_PLANS = [
     key: "Startup",
     sku: "KYN-HOST-STARTUP-1Y",
     usd: 43.08,
+    renewUsd: 85.08,
     sites: "15 website",
     email: "10 hộp thư",
     disk: "100 GB SSD",
@@ -180,6 +190,7 @@ const HOSTING_PLANS = [
     key: "Pro",
     sku: "KYN-HOST-PRO-1Y",
     usd: 28.68,
+    renewUsd: 141.48,
     sites: "100 website",
     email: "100 hộp thư",
     disk: "250 GB SSD",
@@ -199,6 +210,7 @@ const HOSTING_PLANS = [
     key: "Performance 1",
     sku: "KYN-HOST-PERF1-1Y",
     usd: 99.48,
+    renewUsd: 283.08,
     sites: "150 website",
     email: "1.000 hộp thư",
     disk: "500 GB SSD",
@@ -237,6 +249,7 @@ function hostingSpecs(plan: (typeof HOSTING_PLANS)[number]) {
     { label: "Gửi mail PHP", value: plan.mailQuota },
     { label: "Liên tục dịch vụ", value: plan.continuity },
     { label: "Tên miền", value: "Nhập khi đặt hàng" },
+    { label: HOSTING_RENEW_SPEC, value: String(hostingRenewSellVnd(plan.renewUsd)) },
   ];
 }
 
@@ -267,6 +280,8 @@ async function upsertVariants(input: {
     licenseTerm: string;
     months: number;
     usd: number;
+    priceVnd?: number;
+    costVnd?: number;
     planSpecs: Array<{ label: string; value: string }>;
     planSummary: string;
     planFit: string;
@@ -284,8 +299,8 @@ async function upsertVariants(input: {
       fulfillmentStrategy: "MANUAL" as const,
       deliverableType: "ACCOUNT" as const,
       salesMotion: "SELF_SERVE" as const,
-      priceVnd: sellVnd(row.usd),
-      costVnd: costVnd(row.usd),
+      priceVnd: row.priceVnd ?? sellVnd(row.usd),
+      costVnd: row.costVnd ?? costVnd(row.usd),
       compareAtPriceVnd: null,
       licenseTerm: row.licenseTerm,
       planSpecs: row.planSpecs,
@@ -421,7 +436,7 @@ async function main() {
     offeringProfile: "INFRASTRUCTURE",
     shortDescription: "Hosting website theo gói Starter, Perso, Startup, Pro và Performance 1. Mỗi gói ghi website, email, dung lượng và cơ sở dữ liệu. Thời hạn 12 tháng đầu.",
     description:
-      "<p>Web Hosting dùng để chạy website và hộp thư theo gói đã chọn. Khách nhập tên miền khi đặt hàng. Giá là 12 tháng đầu của dịch vụ mới, đã gồm VAT. Mỗi đơn một gói.</p>",
+      "<p>Web Hosting dùng để chạy website và hộp thư theo gói đã chọn. Khách nhập tên miền khi đặt hàng. Giá là 12 tháng đầu của dịch vụ mới, đã gồm VAT. Từ năm thứ 2, gia hạn theo giá gia hạn ghi trên từng gói. Mỗi đơn một gói.</p>",
     features: [
       "Hosting website|Chạy website theo gói đã chọn",
       "WordPress|Catalog gói hỗ trợ WordPress",
@@ -433,7 +448,7 @@ async function main() {
       { label: "Thời hạn", value: "12 tháng đầu" },
     ],
     seoTitle: "Web Hosting",
-    seoDescription: "Web Hosting Starter, Perso, Startup, Pro và Performance 1. Giá 12 tháng đầu.",
+    seoDescription: "Web Hosting Starter, Perso, Startup, Pro và Performance 1. Giá 12 tháng đầu, gia hạn theo giá từng gói.",
     focusKeyword: "Web Hosting",
     active: true,
   };
@@ -452,8 +467,10 @@ async function main() {
       licenseTerm: "1_YEAR",
       months: 12,
       usd: plan.usd,
+      priceVnd: hostingYear1SellVnd(plan.usd),
+      costVnd: hostingCostVnd(plan.usd),
       planSpecs: hostingSpecs(plan),
-      planSummary: `Hosting ${plan.key}: ${plan.sites}, ${plan.email}, ${plan.disk}, ${plan.databases}. Giá cho 12 tháng đầu.`,
+      planSummary: `Hosting ${plan.key}: ${plan.sites}, ${plan.email}, ${plan.disk}, ${plan.databases}. Giá cho 12 tháng đầu. Gia hạn 12 tháng tiếp theo theo giá gia hạn của gói.`,
       planFit: plan.fit,
       family: "HOSTING" as const,
       datacenter: "HOSTING",

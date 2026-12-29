@@ -2,6 +2,7 @@ import type { ShopCategoryId } from "@/storefront/components/shop/types";
 import type { SecurityEditionCompare } from "@/storefront/components/pdp/types";
 import { LICENSE_TERM_LABELS, LICENSE_TERMS, type LicenseTermCode } from "@/storefront/lib/license-catalog";
 import { demoteSecurityCmsHeadings } from "@/storefront/lib/security-pdp";
+import { HOSTING_RENEW_SPEC } from "@/lib/hosting-price";
 
 /** Plan PDP template for rented servers and web hosting. */
 export function usesCloudPdpTemplate(categoryId: ShopCategoryId | string): boolean {
@@ -350,7 +351,7 @@ export function buildCloudPlanCompare(
   for (const plan of plans) {
     for (const spec of plan.planSpecs) {
       const label = localizeCloudSpecRow(spec).label;
-      if (!label || labels.some((item) => norm(item) === norm(label))) continue;
+      if (!label || label === HOSTING_RENEW_SPEC || labels.some((item) => norm(item) === norm(label))) continue;
       labels.push(label);
     }
   }
