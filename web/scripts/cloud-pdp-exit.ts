@@ -31,6 +31,8 @@ import {
   usesCloudPdpTemplate,
 } from "../src/storefront/lib/cloud-pdp";
 import { orderThumbMark } from "../src/storefront/lib/order-thumb";
+import { buildHostingLocations, initialHostingLocation } from "../src/storefront/lib/hosting-buy";
+import { storefrontProductHref } from "../src/lib/cloud-product-pages";
 
 const root = path.join(__dirname, "..");
 const fail = (id: string, msg: string) => {
@@ -475,10 +477,47 @@ if (
   retiredPages.includes("vps-windows") &&
   retiredPages.includes("dedicated-server") &&
   retiredPages.includes("CLOUDOPS_VN_PRODUCT_SLUGS") &&
-  shopCatalog.includes("isRetiredCloudProductSlug(p.slug)") &&
+  retiredPages.includes('"web-hosting"') &&
+  shopCatalog.includes("isHiddenVietnamCloudSlug(p.slug)") &&
+  shopCatalog.includes("storefrontProductHref(p.slug)") &&
   sitemap.includes("isRetiredCloudProductSlug(p.slug)")
 ) {
-  pass("20", "retired cloud product pages return not found and stay out of shop and sitemap");
+  pass("20", "retired cloud and hosting product pages return not found, shop links to category, sitemap skips them");
 } else {
   fail("20", "retired cloud product pages are still public or redirected");
+}
+
+const hostingProduct = (slug: string) => ({
+  slug,
+  name: "Web Hosting",
+  plans: [
+    {
+      key: `${slug}:Starter`,
+      name: "Starter",
+      summary: "",
+      fit: "",
+      specs: [{ label: "Website", value: "1 website" }],
+      variants: [{ id: "v1", sku: "SKU", term: "1_YEAR", termLabel: "12 tháng", priceVnd: 1000, compareAtPriceVnd: null }],
+    },
+  ],
+});
+const intlOnly = buildHostingLocations([hostingProduct("web-hosting")]);
+const bothHosting = buildHostingLocations([hostingProduct("web-hosting"), hostingProduct("web-hosting-viet-nam")]);
+const hostingView = read("src/storefront/components/shop/HostingCategoryView.tsx");
+const hostingPicker = read("src/storefront/components/shop/HostingPlanPicker.tsx");
+if (
+  intlOnly.map((item) => item.id).join() === "vn,intl" &&
+  intlOnly[0]!.plans.length === 0 &&
+  initialHostingLocation(intlOnly) === "intl" &&
+  initialHostingLocation(intlOnly, "vn") === "vn" &&
+  initialHostingLocation(bothHosting) === "vn" &&
+  bothHosting[0]!.plans[0]!.href === "/products/web-hosting-viet-nam/configure?plan=Starter&variant=v1" &&
+  storefrontProductHref("web-hosting") === "/categories/hosting?vi-tri=intl#goi-hosting" &&
+  hostingPicker.includes(`id="goi-hosting"`) &&
+  category.includes(`initialLocation={sp["vi-tri"]}`) &&
+  !/OVH|CloudNest/i.test(hostingView + hostingPicker)
+) {
+  pass("21", "hosting category splits Vietnam and international plans");
+} else {
+  fail("21", "hosting category locations are wrong");
 }

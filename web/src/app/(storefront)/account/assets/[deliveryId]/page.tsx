@@ -1,3 +1,4 @@
+import { storefrontProductHref } from "@/lib/cloud-product-pages";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { readSession, isStaff } from "@/lib/auth";
@@ -205,7 +206,7 @@ export default async function AssetDetailPage({
             customerNote={vps ? null : delivery.customerNote}
             guideTitle={guide.title}
             guideSteps={guide.steps}
-            guideHref={`/products/${product.slug}`}
+            guideHref={storefrontProductHref(product.slug)}
           />
         </div>
       </div>

@@ -4,6 +4,7 @@ import { CloudConfigureView } from "@/storefront/components/pdp/cloud/CloudConfi
 import { loadCloudConfigureData } from "@/storefront/lib/cloud-configure-load";
 import { CloudVnConfigureView } from "@/storefront/components/pdp/cloud/CloudVnConfigureView";
 import { isCloudVnProductSlug, loadCloudVnConfigureData } from "@/storefront/lib/cloud-vn-configure-load";
+import { HOSTING_PRODUCT_SLUGS, isRetiredCloudProductSlug } from "@/lib/cloud-product-pages";
 
 export const dynamic = "force-dynamic";
 
@@ -13,10 +14,12 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const hosting = slug === HOSTING_PRODUCT_SLUGS.intl || slug === HOSTING_PRODUCT_SLUGS.vn;
+  const canonical = hosting ? "/categories/hosting" : isRetiredCloudProductSlug(slug) ? "/categories/cloud" : `/products/${slug}`;
   return {
-    title: slug === "web-hosting" ? `Cấu hình Hosting | KEYON` : `Cấu hình máy chủ | KEYON`,
+    title: hosting ? `Cấu hình Hosting | KEYON` : `Cấu hình máy chủ | KEYON`,
     robots: { index: false, follow: true },
-    alternates: { canonical: `/products/${slug}` },
+    alternates: { canonical },
   };
 }
 

@@ -1,3 +1,4 @@
+import { isHiddenVietnamCloudSlug, storefrontProductHref } from "@/lib/cloud-product-pages";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
@@ -134,11 +135,11 @@ async function loadCloudFeatured(): Promise<{
         ? p.categoryKey
         : inferCategory(p.brand.name, p.name);
     // D1: Cloud solution features infrastructure SKUs only (categoryKey=cloud).
-    if (cat !== "cloud") continue;
+    if (cat !== "cloud" || isHiddenVietnamCloudSlug(p.slug)) continue;
     cloudish.push({
       id: p.id,
       title: p.name,
-      href: `/products/${p.slug}`,
+      href: storefrontProductHref(p.slug),
       specs: [
         p.brand.name,
         variant.sku ? `Mã gói ${variant.sku}` : "Hạ tầng Cloud",
@@ -209,7 +210,7 @@ async function loadProductivityFeatured(): Promise<{
       item: {
         id: p.id,
         title: p.name,
-        href: `/products/${p.slug}`,
+        href: storefrontProductHref(p.slug),
         description: `${p.brand.name} · License / gói số trên KEYON`,
         priceLabel: `Từ ${variant.priceVnd.toLocaleString("vi-VN")}đ`,
         imageUrl: parseStringList(p.galleryUrls)[0],
@@ -277,7 +278,7 @@ async function loadSecurityFeatured(): Promise<{
       item: {
         id: p.id,
         title: p.name,
-        href: `/products/${p.slug}`,
+        href: storefrontProductHref(p.slug),
         brandLabel: p.brand.name,
         meta: "License · theo gói",
         priceLabel: `Từ ${variant.priceVnd.toLocaleString("vi-VN")}đ`,
@@ -387,7 +388,7 @@ async function loadBackupFeatured(): Promise<{
     scored.push({
       id: p.id,
       title: p.name,
-      href: `/products/${p.slug}`,
+      href: storefrontProductHref(p.slug),
       brandLabel: p.brand.name,
       meta: "License · theo gói",
       priceLabel: `Từ ${variant.priceVnd.toLocaleString("vi-VN")}đ`,

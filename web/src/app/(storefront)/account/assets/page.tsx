@@ -1,3 +1,4 @@
+import { storefrontProductHref } from "@/lib/cloud-product-pages";
 import { redirect } from "next/navigation";
 import type { DeliverableType } from "@prisma/client";
 import { readSession } from "@/lib/auth";
@@ -213,7 +214,7 @@ export default async function AssetsPage() {
       orderId: d.orderItem.order.id,
       orderCode: d.orderItem.order.code,
       customerNote: vps ? null : d.customerNote,
-      guideHref: `/products/${product.slug}`,
+      guideHref: storefrontProductHref(product.slug),
       locked: !emailVerified,
     };
   });

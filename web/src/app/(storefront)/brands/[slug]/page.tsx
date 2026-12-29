@@ -1,3 +1,4 @@
+import { isHiddenVietnamCloudSlug, storefrontProductHref } from "@/lib/cloud-product-pages";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
@@ -93,7 +94,7 @@ export default async function BrandLandingPage({
   const products = brand.products
     .map((p) => {
       const variant = p.variants[0];
-      if (!variant) return null;
+      if (!variant || isHiddenVietnamCloudSlug(p.slug)) return null;
       const gallery = parseStringList(p.galleryUrls);
       const categoryId =
         p.categoryKey &&
@@ -109,7 +110,7 @@ export default async function BrandLandingPage({
         priceVnd: variant.priceVnd,
         receiveLabel: receive.label,
         receiveKind: receive.kind,
-        href: `/products/${p.slug}`,
+        href: storefrontProductHref(p.slug),
         imageUrl: gallery[0],
         mark: inferMark(categoryId, p.name),
         ctaLabel: "Xem chi tiết",

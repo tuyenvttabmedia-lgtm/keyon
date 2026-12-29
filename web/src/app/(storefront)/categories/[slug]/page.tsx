@@ -135,7 +135,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       {cat === "cloud" && !initialQuery ? (
         <CloudCategoryView services={cloudServices} initialService={initialService} initialLocation={initialLocation} />
       ) : cat === "hosting" && !initialQuery ? (
-        <HostingCategoryView products={hostingCatalog} />
+        <HostingCategoryView products={hostingCatalog} initialLocation={sp["vi-tri"]} />
       ) : (
         <Suspense fallback={null}>
           <ShopView

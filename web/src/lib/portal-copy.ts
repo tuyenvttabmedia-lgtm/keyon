@@ -1,3 +1,5 @@
+import { cloudCategoryHrefForSlug, isRetiredCloudProductSlug } from "@/lib/cloud-product-pages";
+
 export function portalCustomerActionError(error: string | null | undefined) {
   const value = (error ?? "").trim();
   if (!value) return "Chưa thực hiện được thao tác trên máy";
@@ -44,6 +46,7 @@ export function portalQueryMatch(query: string, ...parts: Array<string | null | 
 }
 
 export function portalProductHref(storefront: string, slug: string, variantId?: string | null) {
+  if (isRetiredCloudProductSlug(slug)) return `${storefront.replace(/\/$/, "")}${cloudCategoryHrefForSlug(slug)}`;
   const base = `${storefront.replace(/\/$/, "")}/products/${slug}`;
   return variantId ? `${base}?variant=${encodeURIComponent(variantId)}` : base;
 }

@@ -22,6 +22,7 @@ import {
 import { buildPdpQuoteHref, resolvePdpCta } from "@/storefront/lib/pdp-cta";
 import type { PdpVariantOption } from "@/storefront/components/pdp/types";
 import { CLOUDOPS_PILOT_DEFAULT_OS } from "@/lib/cloudops-pilot";
+import { hostingCategoryHref, hostingLocationForSlug } from "@/lib/cloud-product-pages";
 import {
   CLOUDOPS_DEDICATED_OS,
   CLOUDOPS_WINDOWS_DEFAULT_OS,
@@ -108,6 +109,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
   );
   const cloudBuy = isCloudOpsOrderSku(variant.sku) && variant.canBuy;
   const hosting = data.cloudFamily === "hosting";
+  const hostingHref = hostingCategoryHref(hostingLocationForSlug(data.slug));
   const needsMachine = cloudBuy && !hosting;
   const cta = resolvePdpCta({
     canBuy: variant.canBuy,
@@ -264,15 +266,15 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
         <nav aria-label="Breadcrumb" className={`flex flex-wrap items-center gap-2 ${BREADCRUMB_CLASS}`}>
           <Link href="/" className="hover:text-accent">Trang chủ</Link>
           <span aria-hidden>/</span>
-          <Link href={hosting ? `/categories/${data.categoryId}` : `/categories/cloud?dich-vu=${data.cloudFamily === "windows" ? "windows" : data.cloudFamily === "dedicated" ? "dedicated" : "linux"}#cau-hinh`} className="hover:text-accent">{data.categoryLabel}</Link>
+          <Link href={hosting ? "/categories/hosting" : `/categories/cloud?dich-vu=${data.cloudFamily === "windows" ? "windows" : data.cloudFamily === "dedicated" ? "dedicated" : "linux"}#cau-hinh`} className="hover:text-accent">{data.categoryLabel}</Link>
           <span aria-hidden>/</span>
-          <Link href={hosting ? `/products/${data.slug}` : `/categories/cloud?dich-vu=${data.cloudFamily === "windows" ? "windows" : data.cloudFamily === "dedicated" ? "dedicated" : "linux"}#cau-hinh`} className="hover:text-accent">{data.name}</Link>
+          <Link href={hosting ? hostingHref : `/categories/cloud?dich-vu=${data.cloudFamily === "windows" ? "windows" : data.cloudFamily === "dedicated" ? "dedicated" : "linux"}#cau-hinh`} className="hover:text-accent">{data.name}</Link>
           <span aria-hidden>/</span>
           <span className="font-semibold text-navy">Cấu hình {planName}</span>
         </nav>
 
         <ol className="mt-5 flex flex-wrap gap-2">
-          {["Chọn dịch vụ", "Chọn vị trí", "Cấu hình và hệ điều hành", "Thanh toán"].map((label, index) => (
+          {(hosting ? ["Chọn vị trí", "Chọn gói", "Thời hạn và tên miền", "Thanh toán"] : ["Chọn dịch vụ", "Chọn vị trí", "Cấu hình và hệ điều hành", "Thanh toán"]).map((label, index) => (
             <li
               key={label}
               className={`rounded-full px-3 py-1 ${BADGE_CLASS} ${
@@ -308,7 +310,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                 <Link
                   href={
                     hosting
-                      ? `/products/${data.slug}#goi`
+                      ? hostingHref
                       : `/categories/cloud?dich-vu=${data.cloudFamily === "windows" ? "windows" : data.cloudFamily === "dedicated" ? "dedicated" : "linux"}${["sgp", "ynm", "syd"].includes(regionCode.toLowerCase()) ? `&vi-tri=${regionCode.toLowerCase()}` : ""}#cau-hinh`
                   }
                   className={LINK_ACCENT_CLASS}
@@ -539,7 +541,7 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
             </h2>
             <p className={`mt-1 ${CARD_META_CLASS}`}>
               {termLabel}
-              {regionLabel ? ` · ${regionLabel}` : ""}
+              {hosting ? ` · ${hostingLocationForSlug(data.slug) === "vn" ? "Việt Nam" : "Nước ngoài"}` : regionLabel ? ` · ${regionLabel}` : ""}
               {needsMachine ? ` · ${osImage}` : hosting && domain ? ` · ${domain}` : catalogOs ? ` · ${catalogOs}` : ""}
             </p>
             <dl className="mt-4">

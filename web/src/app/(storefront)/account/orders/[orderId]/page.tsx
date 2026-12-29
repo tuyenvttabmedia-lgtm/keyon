@@ -1,3 +1,4 @@
+import { storefrontProductHref } from "@/lib/cloud-product-pages";
 import { notFound, redirect } from "next/navigation";
 import { readSession, isStaff } from "@/lib/auth";
 import { decryptPayload } from "@/lib/crypto";
@@ -283,7 +284,7 @@ export default async function OrderDetailPage({
       customerNote: delivery?.customerNote ?? null,
       guideTitle: guide.title,
       guideSteps: delivery ? guide.steps : [],
-      guideHref: `/products/${product.slug}`,
+      guideHref: storefrontProductHref(product.slug),
       statusNote: liveSku
         ? cloudCustomerProvisionLabel({
             orderStatus: order.status,

@@ -1,3 +1,4 @@
+import { storefrontProductHref } from "@/lib/cloud-product-pages";
 import { notFound } from "next/navigation";
 import { readSession } from "@/lib/auth";
 import { decryptPayload } from "@/lib/crypto";
@@ -223,7 +224,7 @@ export default async function CheckoutSuccessPage({
         qtyLabel: line ? quantityLabel(line.quantity, profile) : "1 gói",
         guideTitle: guide.title,
         guideSteps: guide.steps,
-        guideHref: product ? `/products/${product.slug}` : "/products",
+        guideHref: product ? storefrontProductHref(product.slug) : "/products",
         licenseHref,
       }}
       order={{
@@ -231,7 +232,7 @@ export default async function CheckoutSuccessPage({
         code: order.code,
         email: displayEmail,
         totalVnd: order.totalVnd,
-        productHref: product ? `/products/${product.slug}` : "/products",
+        productHref: product ? storefrontProductHref(product.slug) : "/products",
       }}
       item={
         line && product

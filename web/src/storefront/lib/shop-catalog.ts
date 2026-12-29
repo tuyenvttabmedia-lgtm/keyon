@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/db";
-import { isRetiredCloudProductSlug } from "@/lib/cloud-product-pages";
+import { isHiddenVietnamCloudSlug, storefrontProductHref } from "@/lib/cloud-product-pages";
 import {
   variantAllowsCheckout,
   variantShowsQuoteCta,
@@ -82,7 +82,7 @@ export async function loadShopCatalog(): Promise<ShopCatalogPayload> {
   for (const p of products) {
     const variant = p.variants[0];
     if (!variant) continue;
-    if (isRetiredCloudProductSlug(p.slug)) continue;
+    if (isHiddenVietnamCloudSlug(p.slug)) continue;
     const receive = customerReceiveForProduct(variant.deliverableType, p.name);
     const action = deliveryPromiseLabel(variant.fulfillmentStrategy);
     const categoryId: ShopCategoryId =
@@ -139,7 +139,7 @@ export async function loadShopCatalog(): Promise<ShopCatalogPayload> {
       deliveryLabel: action,
       deliveryActionLabel: action,
       deliveryKind: variant.fulfillmentStrategy === "INSTANT" ? "instant" : "manual",
-      href: `/products/${p.slug}`,
+      href: storefrontProductHref(p.slug),
       rating: undefined,
       reviewCount: undefined,
       mark: inferMark(categoryId, p.name),
