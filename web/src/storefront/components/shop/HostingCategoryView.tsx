@@ -1,8 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, Check, Globe, Headset, LayoutTemplate, MapPin, Receipt } from "lucide-react";
 import { hostingCategoryHref } from "@/lib/cloud-product-pages";
 import { formatVnd } from "@/storefront/components/shop/shop-utils";
+import { CloudHeroArt } from "@/storefront/components/shop/CloudHeroArt";
 import { HostingLocationCta, HostingPlanPicker } from "@/storefront/components/shop/HostingPlanPicker";
 import type { HostingCatalogProduct } from "@/server/cloudops/hosting-catalog";
 import { buildHostingLocations, hostingLocationName, initialHostingLocation, type HostingLocation } from "@/storefront/lib/hosting-buy";
@@ -62,7 +62,7 @@ export function HostingCategoryView({
     <div className="bg-white">
       <section className="border-b border-border bg-gradient-to-br from-sky-50 via-white to-accent-soft/40">
         <div className="home-container pb-10 pt-6 lg:pb-12">
-          <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)]">
+          <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
             <div className="flex flex-col justify-center">
               <nav className={BREADCRUMB_CLASS} aria-label="Breadcrumb">
                 <ol className="flex flex-wrap items-center gap-1.5">
@@ -83,21 +83,11 @@ export function HostingCategoryView({
               </nav>
               <p className={`mt-4 inline-flex w-fit self-start rounded-full bg-accent px-3 py-1 ${OVERLINE_CLASS} text-white`}>Cloud và hạ tầng</p>
               <h1 className={`mt-3 ${HERO_TITLE_CLASS}`}>Web Hosting</h1>
-              <p className={`mt-3 max-w-xl ${PAGE_LEAD_CLASS}`}>
+              <p className={`mt-3 max-w-2xl ${PAGE_LEAD_CLASS}`}>
                 Chọn Web Hosting tại Việt Nam hoặc nước ngoài cho website và email theo tên miền. Bạn chọn gói, thời hạn và nhập tên miền trước khi thanh toán.
               </p>
             </div>
-            <div className="relative mx-auto flex h-32 w-full max-w-[11rem] items-center justify-center sm:h-36 lg:h-full lg:max-w-none lg:justify-start">
-              <Image
-                src="/services/cloud-hero-servers.webp"
-                alt="Máy chủ Hosting"
-                width={389}
-                height={280}
-                priority
-                className="h-full w-auto max-h-full max-w-full object-contain lg:-translate-x-3"
-                sizes="(min-width: 1024px) 320px, 45vw"
-              />
-            </div>
+            <CloudHeroArt kind="hosting" />
           </div>
           <ul className="mt-8 grid gap-4 sm:grid-cols-3">
             {[

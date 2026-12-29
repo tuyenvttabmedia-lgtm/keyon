@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, Check, Cloud, Headset, MapPin, Monitor, Receipt, Server, Zap } from "lucide-react";
+import { CloudHeroArt } from "@/storefront/components/shop/CloudHeroArt";
 import { CloudPlanPicker } from "@/storefront/components/shop/CloudPlanPicker";
 import type { CloudBuyService, CloudBuyServiceId } from "@/storefront/lib/cloud-buy-catalog";
 import {
@@ -52,7 +53,7 @@ export function CloudCategoryView({
     <div className="bg-white">
       <section className="border-b border-border bg-gradient-to-br from-sky-50 via-white to-accent-soft/40">
         <div className="home-container pb-10 pt-6 lg:pb-12">
-          <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)]">
+          <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <div className="flex flex-col justify-center">
             <nav className={BREADCRUMB_CLASS} aria-label="Breadcrumb">
               <ol className="flex flex-wrap items-center gap-1.5">
@@ -77,17 +78,7 @@ export function CloudCategoryView({
               Chọn VPS Linux, VPS Windows hoặc Dedicated Server cho website, ứng dụng và hệ thống. Bạn chọn vị trí, cấu hình và hệ điều hành trước khi thanh toán.
             </p>
           </div>
-          <div className="relative mx-auto flex h-32 w-full max-w-[11rem] items-center justify-center sm:h-36 lg:h-full lg:max-w-none lg:justify-start">
-            <Image
-              src="/services/cloud-hero-servers.webp"
-              alt="Máy chủ"
-              width={389}
-              height={280}
-              priority
-              className="h-full w-auto max-h-full max-w-full object-contain lg:-translate-x-3"
-              sizes="(min-width: 1024px) 320px, 45vw"
-            />
-          </div>
+          <CloudHeroArt kind="vps" />
           </div>
           <ul className="mt-8 grid gap-4 sm:grid-cols-3">
             {[
