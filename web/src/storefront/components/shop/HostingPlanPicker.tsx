@@ -56,7 +56,11 @@ function priceNoteFor(location: HostingLocation) {
 }
 
 function HostingFeatureCompare({ location }: { location: HostingLocation }) {
-  const labels = [...new Set(location.plans.flatMap((plan) => plan.features.map((row) => row.label)))];
+  const labels = [...new Set(
+    [...location.plans]
+      .sort((left, right) => right.features.length - left.features.length)
+      .flatMap((plan) => plan.features.map((row) => row.label)),
+  )];
   if (!labels.length) return null;
   const shared = labels.filter((label) => {
     const values = location.plans.map((plan) => spec(plan.features, label));
