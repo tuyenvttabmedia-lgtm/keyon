@@ -69,7 +69,7 @@ function HostingFeatureCompare({ location }: { location: HostingLocation }) {
   const differing = labels.filter((label) => !shared.includes(label));
   const first = location.plans[0]!.features;
   return (
-    <div id="tinh-nang-hosting" className={`mt-4 overflow-x-auto rounded-2xl border border-border bg-white ${ELEVATION_HAIRLINE}`}>
+    <div id="tinh-nang-hosting" className={`mt-4 scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-white ${ELEVATION_HAIRLINE}`}>
       <div className="border-b border-border bg-surface/70 px-4 py-3">
         <h3 className={SUBSECTION_TITLE_CLASS}>Tính năng đi kèm từng gói</h3>
         <p className={`mt-1 ${CARD_META_CLASS}`}>
@@ -77,26 +77,28 @@ function HostingFeatureCompare({ location }: { location: HostingLocation }) {
         </p>
       </div>
       {differing.length ? (
-        <table className="w-full min-w-[760px] text-left">
-          <thead>
-            <tr className={`bg-surface ${TABLE_HEADER_CLASS}`}>
-              <th scope="col" className="px-4 py-3">Tính năng</th>
-              {location.plans.map((plan) => (
-                <th key={plan.key} scope="col" className="px-4 py-3">{plan.name}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {differing.map((label) => (
-              <tr key={label} className={`border-t border-border align-top ${TABLE_CELL_CLASS} ${TRANSITION_UI} ${HOVER_ROW}`}>
-                <th scope="row" className="px-4 py-2.5 font-semibold">{label}</th>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left">
+            <thead>
+              <tr className={`bg-surface ${TABLE_HEADER_CLASS}`}>
+                <th scope="col" className="px-4 py-3">Tính năng</th>
                 {location.plans.map((plan) => (
-                  <td key={plan.key} className="px-4 py-2.5">{spec(plan.features, label) || "—"}</td>
+                  <th key={plan.key} scope="col" className="px-4 py-3">{plan.name}</th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {differing.map((label) => (
+                <tr key={label} className={`border-t border-border align-top ${TABLE_CELL_CLASS} ${TRANSITION_UI} ${HOVER_ROW}`}>
+                  <th scope="row" className="px-4 py-2.5 font-semibold">{label}</th>
+                  {location.plans.map((plan) => (
+                    <td key={plan.key} className="px-4 py-2.5">{spec(plan.features, label) || "—"}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : null}
       {shared.length ? (
         <div className="border-t border-border px-4 py-3">
