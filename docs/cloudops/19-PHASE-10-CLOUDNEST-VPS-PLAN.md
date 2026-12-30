@@ -8,7 +8,8 @@
 - Giá bán = giá cấp Đồng × 1,1 × 1,3, làm tròn lên đến nghìn đồng.
 - Giá niêm yết đã bao gồm VAT, giống toàn bộ KEYON.
 - Chu kỳ 1, 6 và 12 tháng. Chu kỳ 12 tháng tính trên giá vốn đã giảm 10% của CloudNest.
-- Mỗi đơn một máy. Khu vực đặt máy dùng `auto`.
+- Mỗi đơn một máy. Khách chọn khu vực `auto`, `hcm` hoặc `hn`.
+- Cấu hình thêm khi đặt máy: CPU, RAM, ổ cứng theo bội số 10 GB, IPv4 và sao lưu 7 hoặc 30 ngày. Giá bán cấu hình thêm dùng cùng công thức với gói: giá vốn gồm VAT × 1,3, làm tròn lên đến nghìn đồng. Gia hạn tính lại phần thêm theo giá vốn hiện tại. Giám sát chưa bán vì cảnh báo đang về tài khoản nhà cung cấp, chưa về khách. Coolify và aaPanel chưa có trên API tạo máy.
 - Windows dùng cùng giá với Linux, chỉ bán từ VN-3.
 
 ## Danh mục
@@ -70,7 +71,7 @@ Giữ luồng SePay → Payment → Fulfillment → CloudOps worker. Không đ�
 - Thông báo máy sẵn sàng, thao tác hoàn tất, sắp hết hạn, tạm ngưng, sắp xóa.
 - Quản trị: nhà cung cấp, số dư ví, cảnh báo Telegram, gán SKU, lợi nhuận, đối soát.
 
-Đợt 2: hỗ trợ dạng hội thoại, sao lưu và giám sát bán thêm, nâng cấp cấu hình, thông tin hóa đơn, tìm kiếm Ctrl+K, dòng Doanh Nghiệp.
+Đợt 2: hỗ trợ dạng hội thoại, giám sát bán thêm, nâng cấp cấu hình sau khi máy đã chạy, thông tin hóa đơn, tìm kiếm Ctrl+K, dòng Doanh Nghiệp. Sao lưu và cấu hình thêm lúc đặt máy đã mở cùng công thức giá của gói.
 Đợt 3: báo giá PDF, bảo mật trong portal, thanh điều hướng điện thoại, Telegram cho khách.
 
 ## Lộ trình và điều kiện hoàn thành

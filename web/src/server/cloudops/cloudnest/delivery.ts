@@ -25,13 +25,14 @@ export function cloudNestDeliveryRecord(input: {
   os: string;
   access: ProviderAccess;
   expiresAt: Date;
+  datacenter?: string;
 }): CloudOpsManualRecord {
   return {
     kind: CLOUDOPS_MANUAL_KIND,
     serviceName: cloudNestHostname(input.orderItemId),
     ipv4: input.ipv4,
     os: input.os,
-    datacenter: CLOUDOPS_VN_REGION_LABEL,
+    datacenter: input.datacenter || CLOUDOPS_VN_REGION_LABEL,
     username: input.access.username,
     password: input.access.password,
     expiresOn: vnDate(input.expiresAt),

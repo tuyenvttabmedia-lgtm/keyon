@@ -127,6 +127,15 @@ export type CloudOpsCheckoutOffer = {
   domain: string;
   osImages: string[];
   regions: Array<{ code: string; label: string; available: boolean }>;
+  saleExtraVnd?: number;
+  addons?: {
+    addCpu: number;
+    addRamGb: number;
+    addDiskGb: number;
+    addIp: number;
+    backup: "" | "7d" | "30d";
+    region: "auto" | "hcm" | "hn";
+  };
 };
 
 export async function assertCloudOpsCheckout(input: {
@@ -135,11 +144,13 @@ export async function assertCloudOpsCheckout(input: {
   osImage?: string;
   datacenter?: string;
   domain?: string;
+  addons?: unknown;
   renewal?: boolean;
 }): Promise<CloudOpsCheckoutOffer | null> {
   const cloudPrefix = /^(KYN-CS-|KYN-VPSW-|KYN-DS-|KYN-HOST-)/.test(input.sku);
   if (!cloudPrefix) return null;
   if (isCloudOpsVnSku(input.sku)) return assertCloudNestCheckout(input);
+  if (input.addons != null) throw new AppError("Cấu hình thêm chỉ áp dụng cho VPS Việt Nam.", 400, "ADDON_INVALID");
   if (!isCloudOpsOrderSku(input.sku)) {
     throw new AppError("Sản phẩm cloud này chưa mở bán.", 400, "CLOUD_NOT_FOR_SALE");
   }

@@ -79,14 +79,42 @@ function orderBody(input: ProviderOrderInput) {
   if (!/^[a-z0-9_-]{2,64}$/i.test(input.planCode) || !/^[A-Za-z0-9._-]{2,64}$/.test(input.osTemplate)) {
     throw new Error("CloudNest order input is invalid");
   }
+  const addCpu = input.addCpu ?? 0;
+  const addRamGb = input.addRamGb ?? 0;
+  const addDiskGb = input.addDiskGb ?? 0;
+  const addIp = input.addIp ?? 0;
+  const backup = input.backup ?? "";
+  const region = input.region || "auto";
+  if (![addCpu, addRamGb, addDiskGb, addIp].every((n) => Number.isInteger(n) && n >= 0) || addDiskGb % 10 !== 0) {
+    throw new Error("CloudNest order input is invalid");
+  }
+  if (backup !== "" && backup !== "7d" && backup !== "30d") throw new Error("CloudNest order input is invalid");
+  if (region !== "auto" && region !== "hcm" && region !== "hn") throw new Error("CloudNest order input is invalid");
   return {
     plan: input.planCode,
     os: input.osTemplate,
     term_months: input.termMonths,
     quantity: 1,
-    region: input.region || "auto",
+    region,
+    ...(addCpu ? { add_cpu: addCpu } : {}),
+    ...(addRamGb ? { add_ram_gb: addRamGb } : {}),
+    ...(addDiskGb ? { add_disk: addDiskGb } : {}),
+    ...(addIp ? { add_ip: addIp } : {}),
+    ...(backup ? { backup } : {}),
     ...(input.hostname && /^[a-z0-9-]{3,40}$/.test(input.hostname) ? { hostname: input.hostname } : {}),
   };
+}
+
+function quoteMatches(input: ProviderOrderInput, config: Record<string, unknown>) {
+  const disk = input.addDiskGb ?? 0;
+  return (
+    (int(config.add_cpu) ?? 0) === (input.addCpu ?? 0) &&
+    (int(config.add_ram_gb) ?? 0) === (input.addRamGb ?? 0) &&
+    (int(config.add_disk) ?? 0) === disk &&
+    (int(config.add_ip) ?? 0) === (input.addIp ?? 0) &&
+    str(config.backup) === (input.backup ?? "") &&
+    config.monitor !== true
+  );
 }
 
 export function createCloudNestAdapter(credentials: CloudNestCredentials): CloudProviderAdapter {
@@ -139,8 +167,7 @@ export function createCloudNestAdapter(credentials: CloudNestCredentials): Cloud
       if (!total) throw new CloudNestHttpError(0, "invalid_response");
       const minimum = rec(body.os_minimum);
       const config = rec(body.config);
-      const extras = ["add_cpu", "add_ram_gb", "add_disk", "add_ip"].some((key) => (int(config[key]) ?? 0) > 0);
-      return { total, affordable: body.affordable === true, osFits: minimum.applied !== true && !extras };
+      return { total, affordable: body.affordable === true, osFits: minimum.applied !== true && quoteMatches(input, config) };
     },
 
     async provision(input, idempotencyKey) {

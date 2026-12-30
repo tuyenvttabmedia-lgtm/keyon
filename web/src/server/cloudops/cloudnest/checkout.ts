@@ -1,7 +1,15 @@
 import { prisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
-import { CLOUDOPS_VN_REGION, CLOUDOPS_VN_REGION_LABEL, cloudOpsVnOsAllowed, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { CLOUDOPS_VN_REGION, cloudOpsVnOsAllowed, cloudOpsVnOsKnown, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
+import {
+  cloudVnAddonsEmpty,
+  cloudVnRegionLabel,
+  normalizeCloudVnAddons,
+  type CloudVnAddons,
+} from "@/lib/cloudops-vn-addons";
+import { cloudOpsVnProviderChargeVnd } from "@/lib/cloudops-vn";
 import { openCloudOpsAlert } from "@/server/cloudops/alerts";
+import { cloudVnOsChoices, priceCloudVnAddons } from "@/server/cloudops/cloudnest/addons";
 import {
   cloudNestCostAcceptable,
   cloudNestErrorCode,
@@ -30,9 +38,9 @@ export async function readCloudNestOffer(sku: string) {
   return {
     family: parsed.family,
     datacenter: CLOUDOPS_VN_REGION,
-    datacenterLabel: CLOUDOPS_VN_REGION_LABEL,
+    datacenterLabel: cloudVnRegionLabel(CLOUDOPS_VN_REGION),
     osImages: mapping.osImages.filter((os) => cloudOpsVnOsAllowed(sku, os)),
-    regions: [{ code: CLOUDOPS_VN_REGION, label: CLOUDOPS_VN_REGION_LABEL, available: true }],
+    regions: [{ code: CLOUDOPS_VN_REGION, label: cloudVnRegionLabel(CLOUDOPS_VN_REGION), available: true }],
     regionsLive: true,
   };
 }
@@ -41,8 +49,10 @@ export async function assertCloudNestCheckout(input: {
   sku: string;
   quantity: number;
   osImage?: string;
+  datacenter?: string;
+  addons?: unknown;
   renewal?: boolean;
-}): Promise<CloudOpsCheckoutOffer> {
+}): Promise<CloudOpsCheckoutOffer & { saleExtraVnd: number; expectedChargeVnd: number; addons: CloudVnAddons }> {
   if (input.quantity !== 1) throw new AppError("Mỗi đơn cloud mua một dịch vụ.", 400, "QUANTITY_RULE");
   const parsed = parseCloudOpsVnSku(input.sku);
   const mapping = await readMappedVnPlan(input.sku);
@@ -51,13 +61,26 @@ export async function assertCloudNestCheckout(input: {
   const open = input.renewal ? cloudNestGateOpen(provider, "renewal") : mapping.enabled && cloudNestGateOpen(provider, "provision") && cloudNestGateOpen(provider, "auto_provision");
   if (!open) throw new AppError("Gói cloud này hiện chưa mở bán.", 400, "CLOUD_SKU_DISABLED");
 
+  const addons = normalizeCloudVnAddons({
+    ...(typeof input.addons === "object" && input.addons ? input.addons : {}),
+    region: input.datacenter ?? (typeof input.addons === "object" && input.addons && "region" in input.addons ? (input.addons as { region?: unknown }).region : "auto"),
+  });
+  if (!addons) throw new AppError("Cấu hình thêm không hợp lệ.", 400, "ADDON_INVALID");
+  const priced = input.renewal
+    ? { saleVnd: 0, chargeVnd: 0, regionLabel: cloudVnRegionLabel(addons.region) }
+    : await priceCloudVnAddons(input.sku, addons);
+  if (!priced) throw new AppError(UNAVAILABLE, 503, "CLOUD_UNAVAILABLE");
+
   const osImage = input.osImage?.trim() ?? "";
-  const allowed = cloudOpsVnOsAllowed(input.sku, osImage);
-  const order = allowed && !input.renewal ? cloudNestOrderInput(mapping, osImage) : null;
+  const choices = cloudVnOsChoices(input.sku, mapping.osImages, addons);
+  const allowed = input.renewal ? cloudOpsVnOsKnown(input.sku, osImage) : choices.includes(osImage);
+  const order = allowed && !input.renewal ? cloudNestOrderInput(mapping, osImage, undefined, addons, choices) : null;
   if (!allowed || (!input.renewal && !order)) throw new AppError("Chọn hệ điều hành cho máy chủ.", 400, "OS_REQUIRED");
 
+  const expectedChargeVnd = cloudOpsVnProviderChargeVnd(parsed.plan, parsed.term) + priced.chargeVnd;
   if (order) {
     const variant = await prisma.productVariant.findUnique({ where: { sku: input.sku }, select: { priceVnd: true } });
+    const salePriceVnd = (variant?.priceVnd ?? 0) + priced.saleVnd;
     try {
       const plan = await readCloudNestPlan(provider, mapping.planCode);
       if (plan === null || plan?.soldOut || plan?.termsOff.includes(String(mapping.termMonths))) {
@@ -65,7 +88,7 @@ export async function assertCloudNestCheckout(input: {
       }
       const quote = await provider.quote(order);
       if (!quote.osFits) throw new AppError("Hệ điều hành này chưa phù hợp với gói đã chọn.", 400, "OS_REQUIRED");
-      if (!variant || !cloudNestCostAcceptable(input.sku, variant.priceVnd, quote.total.amount)) {
+      if (!variant || !cloudNestCostAcceptable(input.sku, salePriceVnd, quote.total.amount, expectedChargeVnd)) {
         await openCloudOpsAlert({
           level: "error",
           code: "CLOUDNEST_COST_HIGH",
@@ -99,10 +122,17 @@ export async function assertCloudNestCheckout(input: {
   return {
     family: parsed.family,
     osImage,
-    datacenter: CLOUDOPS_VN_REGION,
-    datacenterLabel: CLOUDOPS_VN_REGION_LABEL,
+    datacenter: addons.region,
+    datacenterLabel: priced.regionLabel,
     domain: "",
-    osImages: mapping.osImages.filter((os) => cloudOpsVnOsAllowed(input.sku, os)),
-    regions: [{ code: CLOUDOPS_VN_REGION, label: CLOUDOPS_VN_REGION_LABEL, available: true }],
+    osImages: choices,
+    regions: [{ code: addons.region, label: priced.regionLabel, available: true }],
+    saleExtraVnd: priced.saleVnd,
+    expectedChargeVnd,
+    addons,
   };
+}
+
+export function cloudNestCheckoutHasAddons(addons: CloudVnAddons) {
+  return !cloudVnAddonsEmpty(addons);
 }

@@ -1,7 +1,9 @@
 import { randomUUID } from "crypto";
 import type { CloudOperation, CloudOperationType, CloudResource, CloudService } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { cloudOpsVnOsAllowed, cloudOpsVnOsLabel, cloudOpsVnOsTemplate } from "@/lib/cloudops-vn";
+import { cloudOpsVnOsLabel, cloudOpsVnOsTemplate } from "@/lib/cloudops-vn";
+import { cloudVnOsChoices, readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
+import { readMappedVnPlan } from "@/server/cloudops/providers";
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import {
   CLOUDNEST_ID,
@@ -190,7 +192,10 @@ export async function runCloudNestReinstall(
   if (!input.confirm || !input.confirmAgain) return fail(400, "Xác nhận mất dữ liệu hai lần trước khi cài lại máy.");
   const os = input.osImage?.trim() || service.osImage;
   const template = cloudOpsVnOsTemplate(os);
-  if (!template || !cloudOpsVnOsAllowed(service.sku, os)) return fail(400, "Hệ điều hành này chưa được hỗ trợ.");
+  const addons = await readCloudVnOrderConfig(service.orderItemId);
+  const mapping = await readMappedVnPlan(service.sku);
+  const choices = mapping ? cloudVnOsChoices(service.sku, mapping.osImages, addons) : [];
+  if (!template || (!choices.includes(os) && os !== service.osImage)) return fail(400, "Hệ điều hành này chưa được hỗ trợ.");
   const ctx = await prepare(service, "reinstall");
   if (!ctx.ok) return ctx;
   const started = await begin(service, ctx.resource, actor, "REINSTALL", null, template);

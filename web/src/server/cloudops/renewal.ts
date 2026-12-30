@@ -305,6 +305,7 @@ export async function cloudRenewalOffers(service: {
   sku: string;
   family: string;
   providerAccountId: string;
+  orderItemId: string;
   resources: Array<{ providerResourceId: string }>;
 }) {
   if (service.family !== "VPS") return [];
@@ -320,7 +321,20 @@ export async function cloudRenewalOffers(service: {
     select: { sku: true, priceVnd: true },
   });
   const prices = new Map(variants.map((row) => [row.sku, row.priceVnd]));
-  return skus.flatMap((sku) => (prices.has(sku) ? [{ sku, priceVnd: prices.get(sku)! }] : []));
+  if (service.providerAccountId !== CLOUDOPS_CLOUDNEST_ACCOUNT_ID) {
+    return skus.flatMap((sku) => (prices.has(sku) ? [{ sku, priceVnd: prices.get(sku)! }] : []));
+  }
+  const { readCloudVnOrderConfig, priceCloudVnAddons } = await import("@/server/cloudops/cloudnest/addons");
+  const addons = await readCloudVnOrderConfig(service.orderItemId);
+  const offers = [];
+  for (const sku of skus) {
+    const base = prices.get(sku);
+    if (base == null) continue;
+    const priced = await priceCloudVnAddons(sku, addons);
+    if (!priced) continue;
+    offers.push({ sku, priceVnd: base + priced.saleVnd });
+  }
+  return offers;
 }
 
 /** Frees a machine whose renewal order expired or failed payment. */
@@ -419,6 +433,7 @@ export async function createCloudRenewalOrder(input: {
         osImage: service.osImage,
         datacenter: service.datacenter,
         cloudRenewal: true,
+        cloudServiceId: service.id,
       });
       break;
     } catch (error) {

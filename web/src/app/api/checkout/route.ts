@@ -13,6 +13,16 @@ const schema = z.object({
   osImage: z.string().trim().min(1).max(80).optional(),
   datacenter: z.string().trim().min(2).max(32).optional(),
   domain: z.string().trim().min(3).max(253).optional(),
+  addons: z
+    .object({
+      addCpu: z.number().int().min(0).max(16).optional(),
+      addRamGb: z.number().int().min(0).max(64).optional(),
+      addDiskGb: z.number().int().min(0).max(500).optional(),
+      addIp: z.number().int().min(0).max(8).optional(),
+      backup: z.enum(["", "7d", "30d"]).optional(),
+      region: z.enum(["auto", "hcm", "hn"]).optional(),
+    })
+    .optional(),
 });
 
 export async function POST(req: Request) {
@@ -32,6 +42,7 @@ export async function POST(req: Request) {
       osImage: body.osImage,
       datacenter: body.datacenter,
       domain: body.domain,
+      addons: body.addons,
     });
     return NextResponse.json({
       orderId: result.order.id,

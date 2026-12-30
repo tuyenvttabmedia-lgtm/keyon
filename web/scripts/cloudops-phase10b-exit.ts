@@ -54,9 +54,37 @@ async function fake(url: string, init?: RequestInit) {
   if (path === "/api/v1/plans") {
     return json({ plans: CLOUDOPS_VN_PLANS.map((row) => ({ code: row.planCode, price_month_vnd: row.providerMonthlyVnd, sold_out: false, term_discounts: { "12": 10 } })) });
   }
+  if (path === "/api/v1/addons") {
+    return json({ addons: { extra_cpu: 27_000, extra_ram_gb: 27_000, extra_disk_gb: 1_800, extra_ip: 45_000, backup7: 500, backup30: 700, monitor: 9_000 } });
+  }
+  if (path === "/api/v1/regions") {
+    return json({ regions: [{ code: "hcm", name: "Hồ Chí Minh", selectable: true, surcharge_vnd: 10_000, state: "open" }, { code: "hn", name: "Hà Nội", selectable: true, surcharge_vnd: 10_000, state: "open" }] });
+  }
   if (path === "/api/v1/quote") {
-    const total = quoteOverride ?? cloudOpsVnProviderChargeVnd(plan!, body.term_months);
-    return json({ total_vnd: total, affordable: balance >= total, os_minimum: { applied: false }, config: {} });
+    const disk = plan!.diskGb + (Number(body.add_disk) || 0);
+    const monthly =
+      plan!.providerMonthlyVnd +
+      (Number(body.add_cpu) || 0) * 27_000 +
+      (Number(body.add_ram_gb) || 0) * 27_000 +
+      (Number(body.add_disk) || 0) * 1_800 +
+      (Number(body.add_ip) || 0) * 45_000 +
+      (body.region === "hcm" || body.region === "hn" ? 10_000 : 0) +
+      (body.backup === "7d" ? disk * 500 : body.backup === "30d" ? disk * 700 : 0);
+    const discount = body.term_months === 12 ? 10 : 0;
+    const total = quoteOverride ?? Math.round((monthly * body.term_months * (100 - discount)) / 100);
+    return json({
+      total_vnd: total,
+      affordable: balance >= total,
+      os_minimum: { applied: false },
+      config: {
+        add_cpu: Number(body.add_cpu) || 0,
+        add_ram_gb: Number(body.add_ram_gb) || 0,
+        add_disk: Number(body.add_disk) || 0,
+        add_ip: Number(body.add_ip) || 0,
+        backup: typeof body.backup === "string" ? body.backup : "",
+        monitor: false,
+      },
+    });
   }
   if (path === "/api/v1/vps" && (init?.method ?? "GET").toUpperCase() === "GET") {
     return json({ vps: [...machines.values()], has_more: false });
@@ -67,7 +95,17 @@ async function fake(url: string, init?: RequestInit) {
     failNextCreate = null;
     if (mode === "timeout") throw new Error("timeout");
     if (mode === "pending") return json({ order_no: "ORD-P", state: "pending", fulfilled: 0 }, 201);
-    const total = cloudOpsVnProviderChargeVnd(plan!, body.term_months);
+    const disk = plan!.diskGb + (Number(body.add_disk) || 0);
+    const monthly =
+      plan!.providerMonthlyVnd +
+      (Number(body.add_cpu) || 0) * 27_000 +
+      (Number(body.add_ram_gb) || 0) * 27_000 +
+      (Number(body.add_disk) || 0) * 1_800 +
+      (Number(body.add_ip) || 0) * 45_000 +
+      (body.region === "hcm" || body.region === "hn" ? 10_000 : 0) +
+      (body.backup === "7d" ? disk * 500 : body.backup === "30d" ? disk * 700 : 0);
+    const discount = body.term_months === 12 ? 10 : 0;
+    const total = Math.round((monthly * body.term_months * (100 - discount)) / 100);
     balance -= total;
     const machine: Machine = {
       id: randomUUID(),
@@ -80,7 +118,7 @@ async function fake(url: string, init?: RequestInit) {
       root_password: `pw-${randomUUID()}`,
       expires_at: vn(addMonths(new Date(), body.term_months)),
       auto_renew: true,
-      price_month_vnd: plan!.providerMonthlyVnd,
+      price_month_vnd: monthly,
       term_months: body.term_months,
     };
     machines.set(machine.id, machine);
@@ -180,6 +218,33 @@ async function main() {
       await assert.rejects(order(), /chưa nhận đơn/);
       quoteOverride = null;
     }
+    if (!REAL_KEY) {
+      await assert.rejects(
+        createCheckoutOrder({
+          variantId: variant.id,
+          email: user.email,
+          userId: user.id,
+          quantity: 1,
+          osImage: "Ubuntu 24.04",
+          datacenter: "auto",
+          addons: { addDiskGb: 7 },
+        }),
+        /không hợp lệ/,
+      );
+      const extra = await createCheckoutOrder({
+        variantId: variant.id,
+        email: user.email,
+        userId: user.id,
+        quantity: 1,
+        osImage: "Ubuntu 24.04",
+        datacenter: "hcm",
+        addons: { addCpu: 1, addDiskGb: 10, backup: "7d", region: "hcm" },
+      });
+      assert.equal(extra.order.totalVnd, variant.priceVnd + 101_000);
+      const extraItem = await prisma.orderItem.findFirstOrThrow({ where: { orderId: extra.order.id } });
+      assert.match(extraItem.title, /Hồ Chí Minh — \+1 vCPU, \+10 GB ổ cứng, sao lưu 7 ngày — Ubuntu 24\.04$/);
+      assert.equal((await prisma.cloudVnOrderConfig.findUniqueOrThrow({ where: { orderItemId: extraItem.id } })).addCpu, 1);
+    }
     console.log("PASS catalog and checkout checks");
 
     const first = await order();
@@ -222,6 +287,20 @@ async function main() {
     if (!REAL_KEY) assert.equal(creates, 1);
     assert.ok((await loadPortalCloudOrders(actor)).some((row) => row.id === first.id));
     assert.equal((await loadPortalCloudOrders(stranger)).length, 0);
+    if (!REAL_KEY) {
+      const extraItem = await prisma.orderItem.findFirstOrThrow({
+        where: { order: { userId: user.id }, cloudVnConfig: { addCpu: 1 } },
+      });
+      const extraPaid = await pay(extraItem.orderId);
+      const extraProvision = await provisionPaidCloudOrder(extraPaid);
+      assert.equal(extraProvision.status, "WAITING_MACHINE", extraProvision.note ?? "");
+      const extraMachine = [...machines.values()].find((row) => row.hostname === `keyon-${extraPaid.slice(-10).toLowerCase().replace(/[^a-z0-9]/g, "")}`);
+      assert.equal(extraMachine?.price_month_vnd, 169_000);
+      if (extraMachine) extraMachine.state = "active";
+      await runCloudNestSweep(provisionPaidCloudOrder);
+      const extraService = await prisma.cloudService.findUniqueOrThrow({ where: { orderItemId: extraPaid } });
+      assert.equal(extraService.datacenter, "hcm");
+    }
     console.log("PASS provision, webhook and delivery");
 
     if (!REAL_KEY) {
@@ -357,6 +436,7 @@ async function main() {
     await prisma.cloudRenewal.deleteMany({ where: { orderItemId: { in: itemIds } } });
     await prisma.cloudResource.deleteMany({ where: { cloudServiceId: { in: services } } });
     await prisma.cloudService.deleteMany({ where: { id: { in: services } } });
+    await prisma.cloudVnOrderConfig.deleteMany({ where: { orderItemId: { in: itemIds } } });
     await prisma.cloudProvisionAttempt.deleteMany({ where: { orderItemId: { in: itemIds } } });
     await prisma.delivery.deleteMany({ where: { orderItemId: { in: itemIds } } });
     await prisma.fulfillmentJob.deleteMany({ where: { orderId: { in: orderIds } } });

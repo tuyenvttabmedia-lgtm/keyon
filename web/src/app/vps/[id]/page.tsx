@@ -10,6 +10,8 @@ import { cloudRenewalOffers } from "@/server/cloudops/renewal";
 import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
 import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID } from "@/lib/cloudops-providers";
 import { cloudOpsVnOsFor, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { cloudVnEffectiveResources, cloudVnRegionLabel } from "@/lib/cloudops-vn-addons";
+import { readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
 import { cloudNestGateOpen, cloudNestProvider, vnDateLabel } from "@/server/cloudops/cloudnest/common";
 import { refreshCloudNestService } from "@/server/cloudops/cloudnest/lifecycle";
 import { cloudNestDeleteAfter } from "@/server/cloudops/cloudnest/renewal";
@@ -127,6 +129,9 @@ export default async function VpsPortalDetailPage({
         })),
   );
   const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
+  const vnPlan = vn ? parseCloudOpsVnSku(service.sku) : null;
+  const vnAddons = vn ? await readCloudVnOrderConfig(service.orderItemId) : null;
+  const vnResources = vnPlan && vnAddons ? cloudVnEffectiveResources(vnPlan.plan, vnAddons) : null;
   const ipv6 = resource?.providerResourceId ? await readCustomerCloudIpv6(resource.providerResourceId, resource.providerAccountId) : null;
   const usable = service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now();
   const latestRenewal = service.renewals[0];
@@ -136,11 +141,11 @@ export default async function VpsPortalDetailPage({
   const vnLifecycle = Boolean(vnProvider && cloudNestGateOpen(vnProvider, "lifecycle"));
   const vnReinstall = Boolean(vnProvider && cloudNestGateOpen(vnProvider, "reinstall"));
   const vnBusy = vn && operations.some((row) => row.status === "RUNNING" || row.status === "UNKNOWN" || row.status === "PENDING");
-  const vnPlan = vn ? parseCloudOpsVnSku(service.sku) : null;
+  const vnOsFit = vnPlan && vnResources ? cloudOpsVnOsFor(vnResources, vnPlan.family) : [];
   const vnOsGroups = vnPlan
-    ? [...new Set(cloudOpsVnOsFor(vnPlan.plan, vnPlan.family).map((os) => os.group))].map((group) => ({
+    ? [...new Set(vnOsFit.map((os) => os.group))].map((group) => ({
         group,
-        items: cloudOpsVnOsFor(vnPlan.plan, vnPlan.family).filter((os) => os.group === group).map((os) => os.label),
+        items: vnOsFit.filter((os) => os.group === group).map((os) => os.label),
       }))
     : [];
   const vnNav: Array<readonly [string, string]> = [
@@ -206,15 +211,15 @@ export default async function VpsPortalDetailPage({
           )}
           <div>
             <dt className={FORM_LABEL_CLASS}>CPU</dt>
-            <dd className={FIELD_VALUE_CLASS}>{specs.cpu || "Chưa có trên gói đã mua"}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{vnResources ? `${vnResources.vcpu} vCPU` : specs.cpu || "Chưa có trên gói đã mua"}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>RAM</dt>
-            <dd className={FIELD_VALUE_CLASS}>{specs.ram || "Chưa có trên gói đã mua"}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{vnResources ? `${vnResources.ramGb} GB` : specs.ram || "Chưa có trên gói đã mua"}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Ổ cứng</dt>
-            <dd className={FIELD_VALUE_CLASS}>{specs.storage || "Chưa có trên gói đã mua"}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{vnResources ? `${vnResources.diskGb} GB` : specs.storage || "Chưa có trên gói đã mua"}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Ngày tạo</dt>
@@ -242,7 +247,7 @@ export default async function VpsPortalDetailPage({
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Khu vực</dt>
-            <dd className={FIELD_VALUE_CLASS}>{cloudOpsDatacenterLabel(service.datacenter) || service.datacenter}</dd>
+            <dd className={FIELD_VALUE_CLASS}>{vn ? cloudVnRegionLabel(service.datacenter) : cloudOpsDatacenterLabel(service.datacenter) || service.datacenter}</dd>
           </div>
           <div>
             <dt className={FORM_LABEL_CLASS}>Trạng thái</dt>
@@ -261,6 +266,18 @@ export default async function VpsPortalDetailPage({
             <dt className={FORM_LABEL_CLASS}>Hệ điều hành</dt>
             <dd className={FIELD_VALUE_CLASS}>{service.osImage}</dd>
           </div>
+          {vnAddons?.backup ? (
+            <div>
+              <dt className={FORM_LABEL_CLASS}>Sao lưu</dt>
+              <dd className={FIELD_VALUE_CLASS}>{vnAddons.backup === "30d" ? "Giữ 30 ngày" : "Giữ 7 ngày"}</dd>
+            </div>
+          ) : null}
+          {vnAddons?.addIp ? (
+            <div>
+              <dt className={FORM_LABEL_CLASS}>IPv4 thêm</dt>
+              <dd className={FIELD_VALUE_CLASS}>{vnAddons.addIp}</dd>
+            </div>
+          ) : null}
           <div>
             <dt className={FORM_LABEL_CLASS}>Đồng bộ gần nhất</dt>
             <dd className={FIELD_VALUE_CLASS}>

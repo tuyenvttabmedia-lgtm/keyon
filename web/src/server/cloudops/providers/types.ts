@@ -8,6 +8,11 @@ export type ProviderOrderInput = {
   termMonths: number;
   region: string;
   hostname?: string;
+  addCpu?: number;
+  addRamGb?: number;
+  addDiskGb?: number;
+  addIp?: number;
+  backup?: "" | "7d" | "30d";
 };
 
 export type ProviderPlan = {

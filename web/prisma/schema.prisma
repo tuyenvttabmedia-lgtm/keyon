@@ -557,6 +557,20 @@ model OrderItem {
   cloudService     CloudService?
   cloudProvisionAttempt CloudProvisionAttempt?
   cloudRenewal     CloudRenewal?
+  cloudVnConfig    CloudVnOrderConfig?
+}
+
+/// Extra CPU, RAM, disk, IP, backup and region chosen for one Vietnam VPS order.
+model CloudVnOrderConfig {
+  orderItemId String    @id
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id])
+  addCpu      Int       @default(0)
+  addRamGb    Int       @default(0)
+  addDiskGb   Int       @default(0)
+  addIp       Int       @default(0)
+  backup      String    @default("")
+  region      String    @default("auto")
+  createdAt   DateTime  @default(now())
 }
 
 model Payment {

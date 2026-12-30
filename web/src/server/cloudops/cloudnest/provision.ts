@@ -1,7 +1,8 @@
 import type { CloudProvisionAttempt, CloudProvisionStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { childLogger } from "@/lib/logger";
-import { CLOUDOPS_VN_REGION, CLOUDOPS_VN_SKUS, cloudOpsVnOsFromTitle, cloudOpsVnOsTemplate, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { CLOUDOPS_VN_SKUS, cloudOpsVnOsFromTitle, cloudOpsVnOsTemplate, cloudOpsVnProviderChargeVnd, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { cloudVnRegionLabel } from "@/lib/cloudops-vn-addons";
 import { openCloudOpsAlert, resolveCloudOpsAlerts } from "@/server/cloudops/alerts";
 import {
   CLOUDNEST_ID,
@@ -17,6 +18,7 @@ import {
   readCloudNestPlan,
   vndCost,
 } from "@/server/cloudops/cloudnest/common";
+import { cloudVnOsChoices, priceCloudVnAddons, readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
 import { cloudNestDeliveryRecord, deliverCloudNestAccess } from "@/server/cloudops/cloudnest/delivery";
 import { notifyCloudCustomer } from "@/server/cloudops/customer-notice";
 import { beginCloudOperation, finishCloudOperation } from "@/server/cloudops/operations";
@@ -118,8 +120,13 @@ export async function provisionPaidCloudNestOrder(orderItemId: string): Promise<
   const mapping = await readMappedVnPlan(item.variant.sku);
   if (!mapping) return failPreCheckout(attempt, "SKU chưa khớp plan cấp phát");
   const os = cloudOpsVnOsFromTitle(item.title, item.variant.sku);
-  const input = os ? cloudNestOrderInput(mapping, os, cloudNestHostname(item.id)) : null;
+  const addons = await readCloudVnOrderConfig(item.id);
+  const choices = cloudVnOsChoices(item.variant.sku, mapping.osImages, addons);
+  const input = os ? cloudNestOrderInput(mapping, os, cloudNestHostname(item.id), addons, choices) : null;
   if (!input) return failPreCheckout(attempt, "Đơn thiếu hệ điều hành hợp lệ");
+  const priced = await priceCloudVnAddons(item.variant.sku, addons);
+  const parsedPlan = parseCloudOpsVnSku(item.variant.sku);
+  if (!priced || !parsedPlan) return failPreCheckout(attempt, "Chưa đọc được giá cấu hình thêm");
 
   try {
     const plan = await readCloudNestPlan(provider, mapping.planCode);
@@ -127,7 +134,8 @@ export async function provisionPaidCloudNestOrder(orderItemId: string): Promise<
     if (plan?.soldOut || plan?.termsOff.includes(String(mapping.termMonths))) return failPreCheckout(attempt, "CloudNest tạm hết chỗ cho gói này");
     const quote = await provider.quote(input);
     if (!quote.osFits) return failPreCheckout(attempt, "Cấu hình máy chưa đủ cho hệ điều hành đã chọn");
-    if (!cloudNestCostAcceptable(item.variant.sku, item.unitPriceVnd, quote.total.amount)) {
+    const expected = cloudOpsVnProviderChargeVnd(parsedPlan.plan, parsedPlan.term) + priced.chargeVnd;
+    if (!cloudNestCostAcceptable(item.variant.sku, item.unitPriceVnd, quote.total.amount, expected)) {
       return failPreCheckout(attempt, `Giá vốn CloudNest ${quote.total.amount.toLocaleString("vi-VN")}đ vượt ngưỡng cho phép`);
     }
     if (!quote.affordable) {
@@ -213,7 +221,7 @@ async function attachMachine(item: Item, machine: ProviderMachine, os: string, p
       providerAccountId: CLOUDNEST_ID,
       planCode,
       osImage: os,
-      datacenter: CLOUDOPS_VN_REGION,
+      datacenter: (await readCloudVnOrderConfig(item.id)).region,
       providerRef: item.cloudProvisionAttempt?.providerOrderId ?? null,
       status: "ACTIVE",
       salePriceVnd: item.unitPriceVnd,
@@ -226,7 +234,7 @@ async function attachMachine(item: Item, machine: ProviderMachine, os: string, p
           providerResourceId: machine.id,
           hostname: cloudNestHostname(item.id),
           ipv4: machine.ipv4,
-          region: CLOUDOPS_VN_REGION,
+          region: (await readCloudVnOrderConfig(item.id)).region,
           osImage: os,
           status: "SYNCED",
           providerState: cloudNestResourceState(machine),
@@ -329,7 +337,14 @@ export async function reconcileCloudNestProvision(orderItemId: string): Promise<
   }
   const delivered = await deliverCloudNestAccess(
     orderItemId,
-    cloudNestDeliveryRecord({ orderItemId, ipv4: machine.ipv4, os, access, expiresAt: machine.expiresAt }),
+    cloudNestDeliveryRecord({
+      orderItemId,
+      ipv4: machine.ipv4,
+      os,
+      access,
+      expiresAt: machine.expiresAt,
+      datacenter: cloudVnRegionLabel((await readCloudVnOrderConfig(orderItemId)).region),
+    }),
   );
   if (!delivered) return waiting("WAITING_MACHINE", "Chưa có việc giao cho đơn", machine.ipv4);
 

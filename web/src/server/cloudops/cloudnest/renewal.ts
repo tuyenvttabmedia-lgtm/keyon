@@ -3,7 +3,8 @@ import { AppError } from "@/lib/errors";
 import { childLogger } from "@/lib/logger";
 import {
   CLOUDOPS_VN_DELETE_AFTER_DAYS,
-  cloudOpsVnOsAllowed,
+  cloudOpsVnOsKnown,
+  cloudOpsVnProviderChargeVnd,
   cloudOpsVnRenewSkus,
   cloudOpsVnSamePlan,
   cloudOpsVnTermDiscountPercent,
@@ -24,6 +25,7 @@ import {
   vnDateLabel,
   vndCost,
 } from "@/server/cloudops/cloudnest/common";
+import { priceCloudVnAddons, readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
 import { applyCloudNestMachineState, updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
 import { beginCloudOperation, finishCloudOperation } from "@/server/cloudops/operations";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
@@ -78,11 +80,11 @@ export async function cloudNestRenewalChoices(service: { sku: string; resources:
 }
 
 export async function assertCloudNestRenewalOrder(
-  service: { sku: string; osImage: string; planCode: string; expiresAt: Date; resources: Array<{ providerResourceId: string }> },
+  service: { sku: string; osImage: string; planCode: string; expiresAt: Date; orderItemId: string; resources: Array<{ providerResourceId: string }> },
   sku: string,
 ) {
   if (!cloudOpsVnSamePlan(service.sku, sku)) throw new AppError("Chọn thời hạn của đúng gói VPS đang dùng.", 400, "RENEW_PLAN");
-  if (!cloudOpsVnOsAllowed(sku, service.osImage)) throw new AppError("Máy thiếu hệ điều hành để gia hạn.", 409, "OS_REQUIRED");
+  if (!cloudOpsVnOsKnown(sku, service.osImage)) throw new AppError("Máy thiếu hệ điều hành để gia hạn.", 409, "OS_REQUIRED");
   const provider = await cloudNestProvider();
   if (!provider || !cloudNestGateOpen(provider, "renewal")) {
     throw new AppError("Gia hạn cho máy này tạm thời chưa mở. Vui lòng liên hệ hỗ trợ.", 409, "RENEWAL_LIVE_OFF");
@@ -105,7 +107,12 @@ export async function assertCloudNestRenewalOrder(
   const variant = await prisma.productVariant.findUnique({ where: { sku }, select: { priceVnd: true } });
   const plan = await readCloudNestPlan(provider, service.planCode).catch(() => undefined);
   const estimate = cloudNestRenewEstimate(machine, sku, plan);
-  if (!variant || estimate == null || !cloudNestCostAcceptable(sku, variant.priceVnd, estimate)) {
+  const addons = await readCloudVnOrderConfig(service.orderItemId);
+  const priced = await priceCloudVnAddons(sku, addons);
+  const parsedRenew = parseCloudOpsVnSku(sku);
+  const expected = parsedRenew && priced ? cloudOpsVnProviderChargeVnd(parsedRenew.plan, parsedRenew.term) + priced.chargeVnd : undefined;
+  const salePriceVnd = variant && priced ? variant.priceVnd + priced.saleVnd : 0;
+  if (!variant || !priced || estimate == null || !cloudNestCostAcceptable(sku, salePriceVnd, estimate, expected)) {
     await openCloudOpsAlert({
       level: "error",
       code: "CLOUDNEST_COST_HIGH",
@@ -238,7 +245,10 @@ export async function renewPaidCloudNestService(renewalId: string, finish: Finis
     const plan = await readCloudNestPlan(provider, renewal.cloudService.planCode).catch(() => undefined);
     const estimate = cloudNestRenewEstimate(machine, renewal.sku, plan);
     if (estimate == null) return settle(renewal, "FAILED", "CloudNest không nhận chu kỳ gia hạn này");
-    if (!cloudNestCostAcceptable(renewal.sku, renewal.orderItem.unitPriceVnd, estimate)) {
+    const addons = await readCloudVnOrderConfig(renewal.cloudService.orderItemId);
+    const priced = await priceCloudVnAddons(renewal.sku, addons);
+    const expected = priced ? cloudOpsVnProviderChargeVnd(parsed.plan, parsed.term) + priced.chargeVnd : undefined;
+    if (!priced || !cloudNestCostAcceptable(renewal.sku, renewal.orderItem.unitPriceVnd, estimate, expected)) {
       return settle(renewal, "FAILED", `Giá gia hạn CloudNest ${estimate.toLocaleString("vi-VN")}đ vượt ngưỡng`);
     }
     const balance = await provider.balance();

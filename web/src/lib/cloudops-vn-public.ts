@@ -74,7 +74,10 @@ export function isCloudOpsVnSku(sku: string | null | undefined) {
   return parseCloudOpsVnPublicSku(sku) !== null;
 }
 
-export function cloudOpsVnOsFor(plan: CloudOpsVnPublicPlan, family: "linux" | "windows") {
+export function cloudOpsVnOsFor(
+  plan: Pick<CloudOpsVnPublicPlan, "vcpu" | "ramGb" | "diskGb">,
+  family: "linux" | "windows",
+) {
   return CLOUDOPS_VN_OS.filter(
     (os) =>
       os.family === family &&
@@ -82,6 +85,12 @@ export function cloudOpsVnOsFor(plan: CloudOpsVnPublicPlan, family: "linux" | "w
       plan.ramGb >= os.minRamGb &&
       plan.diskGb >= os.minDiskGb,
   );
+}
+
+/** OS already installed on a sold machine, including one unlocked by extra resources. */
+export function cloudOpsVnOsKnown(sku: string | null | undefined, label: string | null | undefined) {
+  const parsed = parseCloudOpsVnPublicSku(sku);
+  return Boolean(parsed && label && CLOUDOPS_VN_OS.some((os) => os.family === parsed.family && os.label === label));
 }
 
 export function cloudOpsVnOsTemplate(label: string) {
@@ -108,7 +117,7 @@ export function cloudOpsVnOsAllowed(sku: string | null | undefined, label: strin
 
 export function cloudOpsVnOsFromTitle(title: string, sku: string | null | undefined) {
   const os = title.split(" — ").at(-1)?.trim() ?? "";
-  return cloudOpsVnOsAllowed(sku, os) ? os : null;
+  return cloudOpsVnOsKnown(sku, os) ? os : null;
 }
 
 export function cloudOpsVnRenewSkus(sku: string | null | undefined) {

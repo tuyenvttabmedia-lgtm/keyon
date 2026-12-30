@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CLOUDOPS_VN_OS } from "@/lib/cloudops-vn-public";
+import { CLOUD_VN_ADDONS_NONE, cloudVnAddonSummary, type CloudVnAddons } from "@/lib/cloudops-vn-addons";
 import { useRouter } from "next/navigation";
 import { formatVnd } from "@/storefront/components/shop/shop-utils";
 import type { CloudVnConfigureData, CloudVnConfigurePlan } from "@/storefront/lib/cloud-vn-configure-load";
@@ -60,13 +62,55 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
   const [months, setMonths] = useState(initial.terms.find((term) => term.variantId === data.initialVariantId)?.months ?? initial.terms[0]!.months);
   const [os, setOs] = useState(() => defaultOs(initial, data.family));
   const [email, setEmail] = useState(data.defaultEmail);
+  const [addons, setAddons] = useState<CloudVnAddons>({ ...CLOUD_VN_ADDONS_NONE });
+  const [quote, setQuote] = useState<{ priceVnd: number; osImages: string[]; cpu: number; ramGb: number; diskGb: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const plan = data.plans.find((item) => item.key === planKey) ?? initial;
   const term = plan.terms.find((item) => item.months === months) ?? plan.terms[0]!;
   const monthly = plan.terms.find((item) => item.months === 1);
-  const buyable = term.canBuy && Boolean(os);
+  const priceVnd = quote?.priceVnd ?? term.priceVnd;
+  const osChoices = quote?.osImages ?? osList(plan);
+  const osGroups = useMemo(() => {
+    const groups = new Map<string, string[]>();
+    for (const item of CLOUDOPS_VN_OS) {
+      if (!osChoices.includes(item.label)) continue;
+      groups.set(item.group, [...(groups.get(item.group) ?? []), item.label]);
+    }
+    return [...groups].map(([group, items]) => ({ group, items }));
+  }, [osChoices]);
+  const buyable = term.canBuy && Boolean(os) && osChoices.includes(os);
+
+  useEffect(() => {
+    let cancel = false;
+    const timer = window.setTimeout(() => {
+      void fetch("/api/cloud/vn-price", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sku: term.sku, addons }),
+      })
+        .then(async (response) => {
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.error ?? "Chưa tính được giá.");
+          if (cancel) return;
+          setQuote({
+            priceVnd: body.priceVnd,
+            osImages: Array.isArray(body.osImages) ? body.osImages : [],
+            cpu: body.resources?.vcpu ?? 0,
+            ramGb: body.resources?.ramGb ?? 0,
+            diskGb: body.resources?.diskGb ?? 0,
+          });
+        })
+        .catch(() => {
+          if (!cancel) setQuote(null);
+        });
+    }, 200);
+    return () => {
+      cancel = true;
+      window.clearTimeout(timer);
+    };
+  }, [addons, term.sku]);
 
   function go(next: number) {
     setError("");
@@ -95,7 +139,14 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ variantId: term.variantId, email: email.trim(), quantity: 1, osImage: os, datacenter: "auto" }),
+        body: JSON.stringify({
+          variantId: term.variantId,
+          email: email.trim(),
+          quantity: 1,
+          osImage: os,
+          datacenter: addons.region,
+          addons,
+        }),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok || !body.orderId) throw new Error(body.error ?? "Không tạo được đơn.");
@@ -108,8 +159,12 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
 
   const action = step < 3 ? "Tiếp tục" : loading ? "Đang tạo đơn…" : "Thanh toán";
   const onAction = () => {
-    if (step === 2 && !os) {
-      setError("Chọn hệ điều hành.");
+    if (step === 2 && (!os || !osChoices.includes(os))) {
+      setError("Chọn hệ điều hành phù hợp với cấu hình.");
+      return;
+    }
+    if (step === 1 && !quote && (addons.addCpu || addons.addRamGb || addons.addDiskGb || addons.addIp || addons.backup || addons.region !== "auto")) {
+      setError("Chưa tính được giá cấu hình thêm.");
       return;
     }
     if (step < 3) go(step + 1);
@@ -117,8 +172,9 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
   };
   const summary: Array<[string, string]> = [
     ["Gói", plan.key],
-    ["Cấu hình", `${plan.cpu} · ${plan.ram} RAM · ${plan.storage}`],
-    ["Khu vực", "Việt Nam"],
+    ["Cấu hình", quote ? `${quote.cpu} vCPU · ${quote.ramGb} GB RAM · ${quote.diskGb} GB` : `${plan.cpu} · ${plan.ram} RAM · ${plan.storage}`],
+    ["Khu vực", data.regions.find((row) => row.code === addons.region)?.label ?? "Việt Nam"],
+    ["Thêm", cloudVnAddonSummary(addons) || "Không"],
     ["Hệ điều hành", os || "Chưa chọn"],
     ["Thời hạn", `${term.months} tháng`],
   ];
@@ -248,6 +304,76 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
                     })}
                   </div>
                 </section>
+                <section className={PANEL}>
+                  <h2 className={SUBSECTION_TITLE_CLASS}>Khu vực đặt máy</h2>
+                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                    {data.regions.map((item) => (
+                      <button
+                        key={item.code}
+                        type="button"
+                        aria-pressed={addons.region === item.code}
+                        onClick={() => setAddons((current) => ({ ...current, region: item.code }))}
+                        className={choice(addons.region === item.code)}
+                      >
+                        <span className={`block ${CARD_TITLE_CLASS}`}>{item.label}</span>
+                        {item.note ? <span className={`mt-1 block ${CARD_META_CLASS}`}>{item.note}</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                {data.addonsOpen ? (
+                  <section className={PANEL}>
+                    <h2 className={SUBSECTION_TITLE_CLASS}>Cấu hình thêm</h2>
+                    <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Giá đã gồm VAT và được cộng vào tổng của thời hạn đã chọn.</p>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      {(
+                        [
+                          ["addCpu", "Thêm vCPU", 1, 16],
+                          ["addRamGb", "Thêm RAM (GB)", 1, 64],
+                          ["addDiskGb", "Thêm ổ cứng (GB)", 10, 500],
+                          ["addIp", "Thêm IPv4", 1, 8],
+                        ] as const
+                      ).map(([key, label, step, max]) => (
+                        <label key={key} className={`block ${FORM_LABEL_CLASS}`}>
+                          {label}
+                          <input
+                            type="number"
+                            min={0}
+                            max={max}
+                            step={step}
+                            value={addons[key]}
+                            onChange={(event) => {
+                              const next = Number(event.target.value);
+                              if (!Number.isInteger(next)) return;
+                              setAddons((current) => ({ ...current, [key]: Math.min(max, Math.max(0, next - (next % step))) }));
+                            }}
+                            className={`mt-1 h-11 w-full rounded-xl border border-border px-3 ${INPUT_TEXT_CLASS}`}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                      {(
+                        [
+                          ["", "Không sao lưu thêm"],
+                          ["7d", "Sao lưu 7 ngày"],
+                          ["30d", "Sao lưu 30 ngày"],
+                        ] as const
+                      ).map(([value, label]) => (
+                        <button
+                          key={value || "none"}
+                          type="button"
+                          aria-pressed={addons.backup === value}
+                          onClick={() => setAddons((current) => ({ ...current, backup: value }))}
+                          className={choice(addons.backup === value)}
+                        >
+                          <span className={`block ${CARD_TITLE_CLASS}`}>{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className={`mt-3 ${BODY_MUTED_CLASS}`}>Sao lưu chạy mỗi ngày trên toàn bộ ổ đĩa của máy.</p>
+                  </section>
+                ) : null}
               </>
             ) : null}
 
@@ -256,7 +382,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
                 <h2 className={SUBSECTION_TITLE_CLASS}>Hệ điều hành</h2>
                 <p className={`mt-1 ${SECTION_LEAD_CLASS}`}>Chỉ hiển thị các phiên bản phù hợp với gói {plan.key}.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {plan.os.map((group) => {
+                  {osGroups.map((group) => {
                     const active = group.items.includes(os);
                     return (
                       <div key={group.group} className={`rounded-xl border p-3 ${TRANSITION_UI} ${active ? "border-accent bg-accent-soft" : "border-border bg-white"}`}>
@@ -330,7 +456,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
             </dl>
             <div className="mt-4 flex items-baseline justify-between gap-3">
               <span className={FORM_LABEL_CLASS}>Tổng thanh toán</span>
-              <span className={SUMMARY_TOTAL_CLASS}>{formatVnd(term.priceVnd)}</span>
+              <span className={SUMMARY_TOTAL_CLASS}>{formatVnd(priceVnd)}</span>
             </div>
             <p className={`mt-1 ${CARD_META_CLASS}`}>Giá đã bao gồm VAT. Mỗi đơn một máy.</p>
             <button
@@ -349,7 +475,7 @@ export function CloudVnConfigureView({ data }: { data: CloudVnConfigureData }) {
       <div className={`fixed inset-x-0 bottom-0 flex items-center justify-between gap-3 border-t border-border bg-white px-4 py-3 lg:hidden ${Z_STICKY} ${ELEVATION_STICKY_UP}`}>
         <div className="min-w-0">
           <p className={`truncate ${CARD_META_CLASS}`}>{plan.key} · {term.months} tháng</p>
-          <p className={CARD_PRICE_CLASS}>{formatVnd(term.priceVnd)}</p>
+          <p className={CARD_PRICE_CLASS}>{formatVnd(priceVnd)}</p>
         </div>
         <button
           type="button"

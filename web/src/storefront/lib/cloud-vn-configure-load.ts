@@ -5,6 +5,7 @@ import { readSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID } from "@/lib/cloudops-providers";
 import { CLOUDOPS_VN_OS, CLOUDOPS_VN_PRODUCT_SLUGS, cloudOpsVnOsAllowed, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { readCloudVnAddonCatalog } from "@/server/cloudops/cloudnest/addons";
 import { variantAllowsCheckout } from "@/lib/variant-checkout";
 import { cloudNestGateOpen, cloudNestProvider } from "@/server/cloudops/cloudnest/common";
 
@@ -15,7 +16,7 @@ export type CloudVnConfigurePlan = {
   storage: string;
   fit: string;
   os: Array<{ group: string; items: string[] }>;
-  terms: Array<{ variantId: string; months: number; priceVnd: number; canBuy: boolean }>;
+  terms: Array<{ variantId: string; sku: string; months: number; priceVnd: number; canBuy: boolean }>;
 };
 
 export type CloudVnConfigureData = {
@@ -27,6 +28,8 @@ export type CloudVnConfigureData = {
   initialVariantId: string | null;
   defaultEmail: string;
   loggedIn: boolean;
+  regions: Array<{ code: "auto" | "hcm" | "hn"; label: string; note: string }>;
+  addonsOpen: boolean;
 };
 
 export function isCloudVnProductSlug(slug: string) {
@@ -44,12 +47,13 @@ export async function loadCloudVnConfigureData(slug: string, planRaw?: string, v
     return parsed ? [{ variant, parsed }] : [];
   });
   if (variants.length === 0) notFound();
-  const [mappings, provider, session] = await Promise.all([
+  const [mappings, provider, session, catalog] = await Promise.all([
     prisma.cloudPlanMapping.findMany({
       where: { sku: { in: variants.map((row) => row.variant.sku) }, providerAccountId: CLOUDOPS_CLOUDNEST_ACCOUNT_ID, enabled: true },
     }),
     cloudNestProvider(),
     readSession(),
+    readCloudVnAddonCatalog(),
   ]);
   const open = Boolean(provider && cloudNestGateOpen(provider, "provision"));
   const bySku = new Map(mappings.map((row) => [row.sku, row]));
@@ -73,7 +77,7 @@ export async function loadCloudVnConfigureData(slug: string, planRaw?: string, v
     }
     const mapping = bySku.get(variant.sku);
     const canBuy = open && Boolean(mapping) && variantAllowsCheckout(variant);
-    entry.terms.push({ variantId: variant.id, months: term, priceVnd: variant.priceVnd, canBuy });
+    entry.terms.push({ variantId: variant.id, sku: variant.sku, months: term, priceVnd: variant.priceVnd, canBuy });
     const images = Array.isArray(mapping?.osImages) ? mapping.osImages : [];
     for (const image of images) {
       if (typeof image === "string" && cloudOpsVnOsAllowed(variant.sku, image)) entry.allowed.add(image);
@@ -108,5 +112,7 @@ export async function loadCloudVnConfigureData(slug: string, planRaw?: string, v
     initialVariantId: initial.terms.find((term) => term.variantId === variantRaw)?.variantId ?? null,
     defaultEmail: session?.email ?? "",
     loggedIn: Boolean(session),
+    regions: catalog?.regions.map((row) => ({ code: row.code, label: row.label, note: row.note })) ?? [{ code: "auto", label: "Tự động", note: "Đặt máy ở nơi còn chỗ" }],
+    addonsOpen: Boolean(catalog),
   };
 }

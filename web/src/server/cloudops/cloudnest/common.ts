@@ -79,10 +79,10 @@ export function cloudNestFailureNote(error: unknown) {
 }
 
 /** Highest provider charge KEYON accepts for this SKU. */
-export function cloudNestCostCeiling(sku: string, salePriceVnd: number) {
+export function cloudNestCostCeiling(sku: string, salePriceVnd: number, expectedChargeVnd?: number) {
   const parsed = parseCloudOpsVnSku(sku);
   if (!parsed) return 0;
-  const expected = cloudOpsVnProviderChargeVnd(parsed.plan, parsed.term);
+  const expected = expectedChargeVnd ?? cloudOpsVnProviderChargeVnd(parsed.plan, parsed.term);
   const tolerance = Number(process.env.CLOUDOPS_CLOUDNEST_COST_TOLERANCE_PERCENT ?? "5");
   const pct = Number.isFinite(tolerance) && tolerance >= 0 && tolerance <= 30 ? tolerance : 5;
   const ceiling = Math.floor((expected * (100 + pct)) / 100);
@@ -90,14 +90,32 @@ export function cloudNestCostCeiling(sku: string, salePriceVnd: number) {
   return Math.min(ceiling, breakEven);
 }
 
-export function cloudNestCostAcceptable(sku: string, salePriceVnd: number, chargeVnd: number) {
-  return chargeVnd > 0 && chargeVnd <= cloudNestCostCeiling(sku, salePriceVnd);
+export function cloudNestCostAcceptable(sku: string, salePriceVnd: number, chargeVnd: number, expectedChargeVnd?: number) {
+  return chargeVnd > 0 && chargeVnd <= cloudNestCostCeiling(sku, salePriceVnd, expectedChargeVnd);
 }
 
-export function cloudNestOrderInput(mapping: MappedCloudPlan, osLabel: string, hostname?: string): ProviderOrderInput | null {
+export function cloudNestOrderInput(
+  mapping: MappedCloudPlan,
+  osLabel: string,
+  hostname?: string,
+  addons?: { addCpu: number; addRamGb: number; addDiskGb: number; addIp: number; backup: "" | "7d" | "30d"; region: string },
+  allowedOs?: string[],
+): ProviderOrderInput | null {
   const osTemplate = cloudOpsVnOsTemplate(osLabel);
-  if (!osTemplate || !mapping.osImages.includes(osLabel)) return null;
-  return { planCode: mapping.planCode, osTemplate, termMonths: mapping.termMonths, region: mapping.region, hostname };
+  const allowed = allowedOs ?? mapping.osImages;
+  if (!osTemplate || !allowed.includes(osLabel)) return null;
+  return {
+    planCode: mapping.planCode,
+    osTemplate,
+    termMonths: mapping.termMonths,
+    region: addons?.region || mapping.region,
+    hostname,
+    addCpu: addons?.addCpu ?? 0,
+    addRamGb: addons?.addRamGb ?? 0,
+    addDiskGb: addons?.addDiskGb ?? 0,
+    addIp: addons?.addIp ?? 0,
+    backup: addons?.backup ?? "",
+  };
 }
 
 export async function readCloudNestPlan(provider: CloudProviderAdapter, planCode: string): Promise<ProviderPlan | null | undefined> {

@@ -57,10 +57,21 @@ export function cloudOpsVnCostWithVatVnd(providerChargeVnd: number) {
 }
 
 /** Sale price including VAT, rounded up to the next 1,000 VND. */
-export function cloudOpsVnSalePriceVnd(plan: CloudOpsVnPlan, term: CloudOpsVnTerm) {
-  const charge = cloudOpsVnProviderChargeVnd(plan, term);
-  const scaled = charge * (100 + CLOUDOPS_VN_VAT_PERCENT) * (100 + CLOUDOPS_VN_MARKUP_PERCENT);
+export function cloudOpsVnMarkedUpSaleVnd(providerChargeVnd: number) {
+  if (providerChargeVnd <= 0) return 0;
+  const scaled = providerChargeVnd * (100 + CLOUDOPS_VN_VAT_PERCENT) * (100 + CLOUDOPS_VN_MARKUP_PERCENT);
   return Math.ceil(scaled / (10_000 * 1_000)) * 1_000;
+}
+
+/** Sale price including VAT, rounded up to the next 1,000 VND. */
+export function cloudOpsVnSalePriceVnd(plan: CloudOpsVnPlan, term: CloudOpsVnTerm) {
+  return cloudOpsVnMarkedUpSaleVnd(cloudOpsVnProviderChargeVnd(plan, term));
+}
+
+/** Provider charge before VAT for one add-on amount over one term. 12 months uses the plan discount. */
+export function cloudOpsVnAddonChargeVnd(monthlyVnd: number, term: CloudOpsVnTerm) {
+  if (monthlyVnd <= 0) return 0;
+  return Math.round((monthlyVnd * term * (100 - cloudOpsVnTermDiscountPercent(term))) / 100);
 }
 
 export function cloudOpsVnCatalog() {

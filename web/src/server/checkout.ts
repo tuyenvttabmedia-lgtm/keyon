@@ -11,6 +11,8 @@ import { randomBytes } from "crypto";
 import { variantAllowsCheckout } from "@/lib/variant-checkout";
 import { quantityRuleViolation } from "@/lib/variant-quantity-rules";
 import { cloudOpsOrderTitle, isCloudOpsLiveSku, isCloudOpsOrderSku } from "@/lib/cloudops-order";
+import { cloudVnAddonSummary } from "@/lib/cloudops-vn-addons";
+import { isCloudOpsVnSku } from "@/lib/cloudops-vn-public";
 import { assertCloudOpsCheckout, cloudOpsHostingDomainTaken } from "@/server/cloudops/sellable";
 import { hostingRenewPriceFromSpecs } from "@/lib/hosting-price";
 import { resolveSupplierApi } from "@/server/supplier/config";
@@ -48,7 +50,9 @@ export async function createCheckoutOrder(input: {
   osImage?: string;
   datacenter?: string;
   domain?: string;
+  addons?: unknown;
   cloudRenewal?: boolean;
+  cloudServiceId?: string;
 }) {
   const qty = input.quantity ?? 1;
   const variant = await prisma.productVariant.findUnique({
@@ -65,6 +69,7 @@ export async function createCheckoutOrder(input: {
     osImage: input.osImage,
     datacenter: input.datacenter,
     domain: input.domain,
+    addons: input.addons,
     renewal: input.cloudRenewal === true,
   });
   const cloudOrder = Boolean(cloudOffer) || isCloudOpsOrderSku(variant.sku);
@@ -111,13 +116,27 @@ export async function createCheckoutOrder(input: {
     }
   }
 
-  let unitPriceVnd = variant.priceVnd;
+  let unitPriceVnd = variant.priceVnd + (cloudOffer?.saleExtraVnd ?? 0);
   if (input.cloudRenewal === true && cloudOffer?.family === "hosting") {
     const renewPriceVnd = hostingRenewPriceFromSpecs(variant.planSpecs);
     if (!renewPriceVnd) {
       throw new AppError("Giá gia hạn Hosting chưa sẵn sàng.", 409, "RENEW_PRICE");
     }
     unitPriceVnd = renewPriceVnd;
+  }
+  if (input.cloudRenewal === true && input.cloudServiceId && isCloudOpsVnSku(variant.sku)) {
+    const service = await prisma.cloudService.findUnique({
+      where: { id: input.cloudServiceId },
+      select: { orderItemId: true, sku: true },
+    });
+    if (!service) throw new AppError("Không tìm thấy máy", 404, "SERVICE_NOT_FOUND");
+    const { readCloudVnOrderConfig, priceCloudVnAddons } = await import("@/server/cloudops/cloudnest/addons");
+    const { parseCloudOpsVnSku } = await import("@/lib/cloudops-vn");
+    const addons = await readCloudVnOrderConfig(service.orderItemId);
+    const renewSku = parseCloudOpsVnSku(variant.sku);
+    const priced = renewSku ? await priceCloudVnAddons(variant.sku, addons) : null;
+    if (!priced) throw new AppError("Gia hạn cho máy này tạm thời chưa mở. Vui lòng liên hệ hỗ trợ.", 409, "RENEW_UNAVAILABLE");
+    unitPriceVnd = variant.priceVnd + priced.saleVnd;
   }
   const totalVnd = unitPriceVnd * qty;
   const ttlMs = Number(process.env.PAYMENT_EXPIRE_MS ?? 15 * 60 * 1000);
@@ -156,7 +175,9 @@ export async function createCheckoutOrder(input: {
                         variant.product.name,
                         variant.name,
                         cloudOffer.datacenterLabel,
-                        cloudOffer.osImage,
+                        cloudOffer.addons && cloudVnAddonSummary(cloudOffer.addons)
+                          ? `${cloudVnAddonSummary(cloudOffer.addons)} — ${cloudOffer.osImage}`
+                          : cloudOffer.osImage,
                       )
                   : `${variant.product.name} — ${variant.name}`,
               },
@@ -175,6 +196,20 @@ export async function createCheckoutOrder(input: {
             expiresAt,
           },
         });
+        if (cloudOffer?.addons && isCloudOpsVnSku(variant.sku) && input.cloudRenewal !== true) {
+          // Stored even when every add-on is zero, so renewal reads one shape.
+          await tx.cloudVnOrderConfig.create({
+            data: {
+              orderItemId: o.items[0]!.id,
+              addCpu: cloudOffer.addons.addCpu,
+              addRamGb: cloudOffer.addons.addRamGb,
+              addDiskGb: cloudOffer.addons.addDiskGb,
+              addIp: cloudOffer.addons.addIp,
+              backup: cloudOffer.addons.backup,
+              region: cloudOffer.addons.region,
+            },
+          });
+        }
         return o;
       });
       break;
