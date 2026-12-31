@@ -11,6 +11,9 @@ import { cloudNestGateOpen, cloudNestProvider } from "@/server/cloudops/cloudnes
 
 export type CloudVnConfigurePlan = {
   key: string;
+  vcpu: number;
+  ramGb: number;
+  diskGb: number;
   cpu: string;
   ram: string;
   storage: string;
@@ -55,7 +58,7 @@ export async function loadCloudVnConfigureData(slug: string, planRaw?: string, v
     readSession(),
     readCloudVnAddonCatalog(),
   ]);
-  const open = Boolean(provider && cloudNestGateOpen(provider, "provision"));
+  const open = Boolean(provider && cloudNestGateOpen(provider, "provision") && cloudNestGateOpen(provider, "auto_provision"));
   const bySku = new Map(mappings.map((row) => [row.sku, row]));
   const plans = new Map<string, CloudVnConfigurePlan & { index: number; allowed: Set<string> }>();
   for (const { variant, parsed } of variants) {
@@ -64,6 +67,9 @@ export async function loadCloudVnConfigureData(slug: string, planRaw?: string, v
     if (!entry) {
       entry = {
         key: plan.key,
+        vcpu: plan.vcpu,
+        ramGb: plan.ramGb,
+        diskGb: plan.diskGb,
         index: plan.index,
         cpu: `${plan.vcpu} vCPU`,
         ram: `${plan.ramGb} GB`,
@@ -93,6 +99,9 @@ export async function loadCloudVnConfigureData(slug: string, planRaw?: string, v
       }
       return {
         key: entry.key,
+        vcpu: entry.vcpu,
+        ramGb: entry.ramGb,
+        diskGb: entry.diskGb,
         cpu: entry.cpu,
         ram: entry.ram,
         storage: entry.storage,

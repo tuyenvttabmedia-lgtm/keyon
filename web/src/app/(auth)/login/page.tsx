@@ -38,7 +38,7 @@ export default async function LoginPage({
 
   return (
     <AuthSplitShell
-      headline={portal ? "Đăng nhập Cloud Portal KEYON" : "Quản lý giấy phép trong Tài khoản KEYON"}
+      headline={next?.startsWith("/products/") ? "Đăng nhập để đặt VPS" : portal ? "Đăng nhập Cloud Portal KEYON" : "Quản lý giấy phép trong Tài khoản KEYON"}
       subtext={
         portal
           ? "Đăng nhập Tài khoản KEYON để quản lý VPS, Hosting và đơn dịch vụ cloud."

@@ -9,7 +9,7 @@ import { CARD_PORTAL } from "@/storefront/effects";
 import { PortalEmptyPanel, PortalKpi, PortalPageHeader } from "../portal-ui";
 import {
   PORTAL_ACTIVITY_TAKE,
-  portalCustomerActionError,
+  portalOperationMessage,
   portalListCapped,
   portalListHref,
   portalQueryMatch,
@@ -56,7 +56,7 @@ export default async function VpsActivityPage({
       row.cloudService?.sku,
       row.cloudService?.resources[0]?.ipv4,
       row.cloudService?.order.code,
-      row.safeErrorMessage,
+      portalOperationMessage(row),
     ),
   );
   return (
@@ -109,7 +109,7 @@ export default async function VpsActivityPage({
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>
                       {cloudOperationStatusLabel(row.status)}
-                      {row.safeErrorMessage ? ` · ${portalCustomerActionError(row.safeErrorMessage)}` : ""}
+                      {portalOperationMessage(row) ? ` · ${portalOperationMessage(row)}` : ""}
                     </td>
                     <td className={`py-3 pr-3 ${CARD_META_CLASS}`}>{row.createdAt.toLocaleString("vi-VN")}</td>
                     <td className="py-3">

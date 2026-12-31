@@ -29,7 +29,7 @@ export type CloudProviderFeature =
 
 export const CLOUD_PROVIDER_FEATURES: Record<CloudProviderKind, readonly CloudProviderFeature[]> = {
   ovhcloud: ["provision", "renew", "power", "console", "snapshot", "backup"],
-  cloudnest: ["provision", "renew", "power", "password_reset", "reinstall", "metrics", "console"],
+  cloudnest: ["provision", "renew", "power", "password_reset", "reinstall", "metrics", "console", "backup"],
 };
 
 export function cloudProviderSupports(accountId: string | null | undefined, feature: CloudProviderFeature) {

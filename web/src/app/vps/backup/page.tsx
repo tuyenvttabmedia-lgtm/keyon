@@ -1,4 +1,3 @@
-import { isCloudOpsVnSku } from "@/lib/cloudops-vn";
 import { CalendarClock, LifeBuoy, Server } from "lucide-react";
 import { requirePortalPage } from "../portal-gate";
 import { loadPortalDashboard } from "@/server/cloudops/portal-dashboard";
@@ -24,7 +23,8 @@ export default async function VpsBackupPage({
     countCustomerCloudServices(actor, { family: "VPS", active: true }),
     countCustomerCloudServices(actor, { family: "VPS", expiringDays: 7 }),
   ]);
-  const recorded = data.machines.filter((machine) => machine.family === "VPS" && !isCloudOpsVnSku(machine.sku));
+  const recorded = data.machines.filter((machine) => machine.family === "VPS" && machine.hasBackup);
+  const none = vpsTotal > 0 && recorded.length === 0;
   const machines = recorded.filter((machine) =>
     portalQueryMatch(query, machine.name, machine.ipv4, machine.plan, machine.sku, machine.orderCode),
   );
@@ -33,7 +33,7 @@ export default async function VpsBackupPage({
       <PortalPageHeader
         icon={LifeBuoy}
         title="Sao lưu & khôi phục"
-        lead="Chọn máy để xem điểm sao lưu tự động và khôi phục dữ liệu trên trang chi tiết. Khôi phục sao lưu sẽ ghi đè dữ liệu hiện tại. Phí sao lưu chỉ hiện khi đã có số liệu xác minh."
+        lead="Chọn máy để xem điểm sao lưu tự động và khôi phục dữ liệu trên trang chi tiết. Khôi phục sao lưu sẽ ghi đè dữ liệu hiện tại."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <PortalKpi icon={Server} tone="bg-sky-50 text-sky-700" label="VPS đã ghi nhận" value={vpsTotal} />
@@ -43,11 +43,11 @@ export default async function VpsBackupPage({
       </div>
       <PortalResourceList
         machines={machines}
-        emptyTitle={vpsTotal === 0 ? "Chưa có VPS để quản lý sao lưu" : "Không có máy khớp từ khóa"}
-        emptyBody={vpsTotal === 0 ? "Sao lưu hiện khi tài khoản đã có VPS được ghi nhận." : "Thử lại với tên máy, IP, mã gói hoặc mã đơn khác."}
+        emptyTitle={vpsTotal === 0 ? "Chưa có VPS để quản lý sao lưu" : none ? "Chưa có VPS kèm gói sao lưu" : "Không có máy khớp từ khóa"}
+        emptyBody={vpsTotal === 0 ? "Sao lưu hiện khi tài khoản đã có VPS được ghi nhận." : none ? "Gói sao lưu tự động được chọn khi đặt VPS Việt Nam. Gửi yêu cầu hỗ trợ nếu bạn muốn thêm sao lưu cho máy đang dùng." : "Thử lại với tên máy, IP, mã gói hoặc mã đơn khác."}
         actionLabel="Quản lý sao lưu"
         hash="backup"
-        emptyLinks={vpsTotal === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support?topic=vps", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/backup", label: "Xem tất cả máy" }]}
+        emptyLinks={vpsTotal === 0 ? [{ href: "/buy", label: "Đặt mua dịch vụ" }, { href: "/support?topic=vps", label: "Hỗ trợ kỹ thuật" }] : none ? [{ href: "/servers", label: "Xem danh sách VPS" }, { href: "/support?topic=vps", label: "Hỗ trợ kỹ thuật" }] : [{ href: "/backup", label: "Xem tất cả máy" }]}
         listCapped={portalListCapped(data.services.length, PORTAL_SERVICE_TAKE)}
       />
       <PortalQuickGrid

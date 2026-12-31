@@ -1,3 +1,5 @@
+import { CLOUDOPS_VN_PRODUCT_SLUGS } from "@/lib/cloudops-vn-public";
+
 export const CLOUDOPS_PORTAL_COOKIE = "keyon_vps_session";
 export const CLOUDOPS_PORTAL_AUDIENCE = "vps";
 
@@ -73,6 +75,8 @@ export function portalLoginNext(returnPath?: string | null) {
 export function safePortalLoginNext(value: string | null | undefined) {
   const raw = (value ?? "").trim();
   if (raw === "/portal/vps") return "/portal/vps";
+  const configure = Object.values(CLOUDOPS_VN_PRODUCT_SLUGS).find((slug) => raw === `/products/${slug}/configure`);
+  if (configure) return `/products/${configure}/configure`;
   if (!raw.startsWith("/portal/vps?")) return null;
   try {
     const url = new URL(raw, "https://keyon.vn");

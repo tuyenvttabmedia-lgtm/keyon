@@ -12,6 +12,7 @@ import {
   cloudOpsHostingDomainFromTitle,
   isCloudOpsOrderSku,
 } from "@/lib/cloudops-order";
+import { ensureOvhAutoRenewOff } from "@/server/cloudops/ovh-autorenew";
 import { checkoutFamilyCart, readFamilyResource, recordFamilyService } from "@/server/cloudops/provision-family";
 import {
   assertOvhCostWithinSale,
@@ -454,15 +455,16 @@ export async function reconcileCloudProvision(orderItemId: string): Promise<Clou
       await markAttempt(attempt.id, { status: "UNKNOWN", serviceName, errorNote: note(message) });
       return { orderItemId, status: "UNKNOWN", serviceName, ipv4: resource.ipv4, note: message };
     }
+    const renewNote = await ensureOvhAutoRenewOff(credentials, family, serviceName);
     await markAttempt(attempt.id, { status: "SUCCEEDED", serviceName, errorNote: null });
     await notifyProvisionReady(orderItemId, serviceName);
     await prisma.fulfillmentJob.updateMany({
       where: { orderItemId, status: "WAITING_HUMAN" },
       data: {
         notes: note(
-          family === "hosting"
+          (family === "hosting"
             ? `Hosting ${serviceName}. Ghi thông tin truy cập để giao khách.`
-            : `Máy ${serviceName}, IPv4 ${resource.ipv4}. Ghi tài khoản và mật khẩu để giao khách.`,
+            : `Máy ${serviceName}, IPv4 ${resource.ipv4}. Ghi tài khoản và mật khẩu để giao khách.`) + ` ${renewNote}`,
         ),
       },
     });

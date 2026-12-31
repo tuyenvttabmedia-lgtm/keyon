@@ -6,6 +6,9 @@ import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { cloudServiceLifecycleLabel } from "@/server/cloudops/lifecycle";
 import { cloudFamilyLabel, cloudFamilyLifecycleLabel } from "@/server/cloudops/family";
 import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
+import { parseCloudOpsVnPublicSku } from "@/lib/cloudops-vn-public";
+import { CLOUD_VN_ADDONS_NONE, cloudVnEffectiveResources } from "@/lib/cloudops-vn-addons";
+import { readCloudVnOrderConfigs } from "@/server/cloudops/cloudnest/addons";
 
 export type PortalMachineRow = {
   id: string;
@@ -33,15 +36,26 @@ export type PortalMachineRow = {
   active: boolean;
   lastSyncedLabel: string;
   providerExpiresLabel: string;
+  /** False for a Vietnam VPS bought without a backup plan. */
+  hasBackup: boolean;
+  hasSnapshot: boolean;
 };
 
 export async function loadPortalDashboard(actor: { id: string; email: string }) {
   const services = await listCustomerCloudServices(actor);
+  const configs = await readCloudVnOrderConfigs(services.filter((row) => parseCloudOpsVnPublicSku(row.sku)).map((row) => row.orderItemId));
+  const specsOf = (service: (typeof services)[number]) => {
+    const vn = parseCloudOpsVnPublicSku(service.sku);
+    const config = configs.get(service.orderItemId);
+    if (!vn || !config) return cloudServiceSpecs(service.orderItem.variant.planSpecs);
+    const total = cloudVnEffectiveResources(vn.plan, config);
+    return { cpu: `${total.vcpu} vCPU`, ram: `${total.ramGb} GB`, storage: `${total.diskGb} GB` };
+  };
   const machines: PortalMachineRow[] = services.map((service) => {
     const resource =
       service.resources.find((row) => row.kind === "VPS" || row.kind === "DEDICATED_SERVER" || row.kind === "PROJECT") ??
       service.resources[0];
-    const specs = cloudServiceSpecs(service.orderItem.variant.planSpecs);
+    const specs = specsOf(service);
     const plan = portalPlanLabel(service.orderItem.variant.product.name, service.orderItem.variant.name);
     const spec = [specs.cpu, specs.ram, specs.storage].filter(Boolean).join(" / ") || plan;
     const daysLeft = Math.ceil((service.expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
@@ -91,6 +105,8 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
       active: service.status === "ACTIVE" && service.expiresAt.getTime() >= Date.now(),
       lastSyncedLabel: resource?.lastSyncedAt ? resource.lastSyncedAt.toLocaleString("vi-VN") : "Chưa đồng bộ",
       providerExpiresLabel: resource?.providerExpiresAt ? resource.providerExpiresAt.toLocaleDateString("vi-VN") : "",
+      hasBackup: parseCloudOpsVnPublicSku(service.sku) ? Boolean((configs.get(service.orderItemId) ?? CLOUD_VN_ADDONS_NONE).backup) : true,
+      hasSnapshot: !parseCloudOpsVnPublicSku(service.sku),
     };
   });
 
@@ -148,7 +164,7 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
     focus?.resources.find((row) => row.kind === "VPS" || row.kind === "DEDICATED_SERVER" || row.kind === "PROJECT") ??
     focus?.resources[0] ??
     null;
-  const focusSpecs = focus ? cloudServiceSpecs(focus.orderItem.variant.planSpecs) : null;
+  const focusSpecs = focus ? specsOf(focus) : null;
 
   return {
     services,
@@ -174,6 +190,8 @@ export async function loadPortalDashboard(actor: { id: string; email: string }) 
     focus: focus
       ? {
           id: focus.id,
+          hasSnapshot: !parseCloudOpsVnPublicSku(focus.sku),
+          hasBackup: parseCloudOpsVnPublicSku(focus.sku) ? Boolean(configs.get(focus.orderItemId)?.backup) : true,
           name: focusResource?.hostname || focusResource?.providerResourceId || focus.osImage,
           cpu: focusSpecs?.cpu || null,
           ram: focusSpecs?.ram || null,

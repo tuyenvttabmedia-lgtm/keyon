@@ -19,7 +19,7 @@ import {
   cloudOpsOvhRenewSkus,
   cloudOpsRenewDuration,
 } from "@/lib/cloudops-renewal";
-import { cloudOpsOrderOsAllowed } from "@/lib/cloudops-order";
+import { cloudOpsOrderOsAllowed, cloudOpsSkuTermMonths } from "@/lib/cloudops-order";
 import { assertOvhCostWithinSale } from "@/server/cloudops/ovh-cart";
 import { childLogger } from "@/lib/logger";
 import { createCheckoutOrder } from "@/server/checkout";
@@ -324,13 +324,13 @@ export async function cloudRenewalOffers(service: {
   if (service.providerAccountId !== CLOUDOPS_CLOUDNEST_ACCOUNT_ID) {
     return skus.flatMap((sku) => (prices.has(sku) ? [{ sku, priceVnd: prices.get(sku)! }] : []));
   }
-  const { readCloudVnOrderConfig, priceCloudVnAddons } = await import("@/server/cloudops/cloudnest/addons");
+  const { readCloudVnOrderConfig, priceCloudVnSoldAddons } = await import("@/server/cloudops/cloudnest/addons");
   const addons = await readCloudVnOrderConfig(service.orderItemId);
   const offers = [];
   for (const sku of skus) {
     const base = prices.get(sku);
     if (base == null) continue;
-    const priced = await priceCloudVnAddons(sku, addons);
+    const priced = await priceCloudVnSoldAddons(sku, addons);
     if (!priced) continue;
     offers.push({ sku, priceVnd: base + priced.saleVnd });
   }
@@ -614,7 +614,10 @@ export async function renewPaidCloudService(renewalId: string, force = false) {
     }
     const choices = await ovhRenewCall(credentials, "GET", `/service/${infos.serviceId}/renew?includeOptions=true`);
     const choice = Array.isArray(choices)
-      ? choices.map(asRecord).find((item) => asString(item?.renewPeriod) === renewal.duration) ?? null
+      ? choices.map(asRecord).find((item) => {
+          const period = asString(item?.renewPeriod);
+          return period === renewal.duration || (renewal.duration === "P1Y" && period === "P12M");
+        }) ?? null
       : null;
     if (!choice) {
       const errorNote = note("OVHcloud không nhận thời hạn gia hạn này");
@@ -627,7 +630,7 @@ export async function renewPaidCloudService(renewalId: string, force = false) {
     const preview = renewPrice(
       await ovhRenewCall(credentials, "POST", `/service/${infos.serviceId}/renew`, {
         dryRun: true,
-        duration: renewal.duration,
+        duration: asString(choice.renewPeriod),
         services,
       }),
     );
@@ -657,7 +660,7 @@ export async function renewPaidCloudService(renewalId: string, force = false) {
     const created = renewPrice(
       await ovhRenewCall(credentials, "POST", `/service/${infos.serviceId}/renew`, {
         dryRun: false,
-        duration: renewal.duration,
+        duration: asString(choice.renewPeriod),
         services,
       }),
     );
@@ -894,7 +897,7 @@ function serviceNoun(family: string) {
 /** Walks matching services and returns up to 50 that have not had this notice for their current expiry. */
 export async function servicesWithoutNotice(
   where: Prisma.CloudServiceWhereInput,
-  kindFor: (service: { expiresAt: Date }) => string,
+  kindFor: (service: { expiresAt: Date; family: string; sku: string }) => string,
 ) {
   const found: Array<Awaited<ReturnType<typeof prisma.cloudService.findFirstOrThrow>>> = [];
   let cursor: string | undefined;
@@ -918,6 +921,16 @@ export async function servicesWithoutNotice(
   return found;
 }
 
+/** Yearly hosting and dedicated terms are renewed through support, so their reminders start earlier. */
+export function cloudReminderKind(service: { expiresAt: Date; family: string; sku: string }, now = Date.now()) {
+  const remaining = service.expiresAt.getTime() - now;
+  if (remaining <= DAY_MS) return "D1";
+  if (remaining <= 7 * DAY_MS) return "D7";
+  if (service.family === "VPS" || cloudOpsSkuTermMonths(service.sku) !== 12) return null;
+  if (remaining <= 14 * DAY_MS) return "D14";
+  return remaining <= 30 * DAY_MS ? "D30" : null;
+}
+
 export async function sendCloudRenewalReminders() {
   const now = Date.now();
   const graceMs = cloudOpsGraceMs();
@@ -933,13 +946,19 @@ export async function sendCloudRenewalReminders() {
       providerAccountId: { not: CLOUDOPS_CLOUDNEST_ACCOUNT_ID },
       family: families,
       status: "ACTIVE",
-      expiresAt: { gt: new Date(now), lte: new Date(now + 7 * DAY_MS) },
+      OR: [
+        { expiresAt: { gt: new Date(now), lte: new Date(now + 7 * DAY_MS) } },
+        {
+          family: { in: ["DEDICATED", "HOSTING"] },
+          OR: [{ sku: { endsWith: "-1Y" } }, { sku: { endsWith: "-12M" } }],
+          expiresAt: { gt: new Date(now), lte: new Date(now + 30 * DAY_MS) },
+        },
+      ],
     },
-    (service) => (service.expiresAt.getTime() - now <= DAY_MS ? "D1" : "D7"),
+    (service) => cloudReminderKind(service, now) ?? "D7",
   );
   for (const service of upcoming) {
-    const remaining = service.expiresAt.getTime() - now;
-    const kind = remaining <= DAY_MS ? "D1" : "D7";
+    const kind = cloudReminderKind(service, now) ?? "D7";
     const until = service.expiresAt.toLocaleDateString("vi-VN");
     const noun = serviceNoun(service.family);
     const ok = await recordRenewalNotice({
@@ -952,7 +971,9 @@ export async function sendCloudRenewalReminders() {
       text:
         kind === "D1"
           ? `${noun} của bạn đến hạn gia hạn ngày ${until}.`
-          : `${noun} của bạn sắp hết hạn ngày ${until}.`,
+          : service.family === "VPS"
+            ? `${noun} của bạn sắp hết hạn ngày ${until}.`
+            : `${noun} của bạn sắp hết hạn ngày ${until}. Liên hệ hỗ trợ KEYON sớm để gia hạn kịp thời.`,
     });
     if (ok) sent += 1;
   }

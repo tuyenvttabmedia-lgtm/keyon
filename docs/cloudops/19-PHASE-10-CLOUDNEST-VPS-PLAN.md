@@ -113,3 +113,14 @@ Giữ luồng SePay → Payment → Fulfillment → CloudOps worker. Không đ�
 3. Tạo danh mục và bật riêng SKU dùng để thử.
 4. Bật các công tắc CloudNest cần thử trên máy chủ.
 
+
+## Bổ sung sau rà soát 31/12/2026
+
+- VPS Việt Nam: khách phải đăng nhập trước khi đặt. Tạm ẩn Ubuntu 26.04, Debian 13, Alpine 3.24 (`customize=false`).
+- Sao lưu: xem và khôi phục trên trang chi tiết máy, dùng công tắc `CLOUDOPS_CLOUDNEST_LIVE_LIFECYCLE`. Lỗi sao lưu, khôi phục, mở rộng ổ đĩa tạo cảnh báo.
+- Gia hạn máy đã bán không phụ thuộc chỗ trống của khu vực; thiếu đơn giá thì dùng đơn giá gần nhất hoặc đơn giá tham chiếu.
+- OVHcloud: `ovh-cost.ts` chặn đơn có giá vốn cao hơn giá bán trước khi thu tiền. Không đọc được tồn kho khi đang bán thật thì không nhận đơn.
+- `ovh-autorenew.ts` tắt tự gia hạn Hosting và Dedicated sau khi cấp. Nếu OVHcloud chỉ cho chấm dứt khi hết hạn, nhân viên phải hủy lệnh đó khi khách gia hạn.
+- Gói năm Hosting và Dedicated được nhắc trước 30 và 14 ngày.
+- Tỷ giá vốn tự lấy giá bán USD của Vietcombank mỗi 12 giờ; tắt bằng `CLOUDOPS_FX_SOURCE=off`. Giá bán giữ nguyên.
+- `npm run test:cloudops-phase11`.

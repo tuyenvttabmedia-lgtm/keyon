@@ -1,4 +1,5 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type CloudResource, type CloudService } from "@prisma/client";
+import { readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
 import { prisma } from "@/lib/db";
 import { childLogger } from "@/lib/logger";
 import { openCloudOpsAlert, resolveCloudOpsAlerts } from "@/server/cloudops/alerts";
@@ -11,15 +12,15 @@ import {
   cloudNestFailureNote,
   cloudNestProvider,
 } from "@/server/cloudops/cloudnest/common";
-import { applyCloudNestMachineState } from "@/server/cloudops/cloudnest/delivery";
-import { isCloudNestLifecycleOperation, settleCloudNestOperation } from "@/server/cloudops/cloudnest/lifecycle";
+import { applyCloudNestMachineState, cloudNestDeliveryNote, readCloudNestDelivery, updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
+import { CLOUDNEST_LIFECYCLE_TYPES, isCloudNestLifecycleOperation, settleCloudNestOperation } from "@/server/cloudops/cloudnest/lifecycle";
 import { reconcileCloudNestProvision, runCloudNestProvisions } from "@/server/cloudops/cloudnest/provision";
 import { notifyCloudCustomer } from "@/server/cloudops/customer-notice";
 import { finishCloudOperation } from "@/server/cloudops/operations";
 import { cloudProviderModeAllowed } from "@/server/cloudops/providers";
 import { CloudNestHttpError, verifyCloudNestWebhook } from "@/server/cloudops/providers/cloudnest-client";
 import { readCloudProviderSecret } from "@/server/cloudops/providers/secrets";
-import type { CloudProviderAdapter } from "@/server/cloudops/providers/types";
+import type { CloudProviderAdapter, ProviderMachine } from "@/server/cloudops/providers/types";
 import { findConflictingCloudOperation } from "@/server/cloudops/resource-lock";
 import type { CloudOpsProvisionResult } from "@/server/cloudops/provision";
 
@@ -28,7 +29,7 @@ const SYNC_EVERY_MS = 5 * 60_000;
 const BALANCE_EVERY_MS = 15 * 60_000;
 const MAX_EVENT_ATTEMPTS = 6;
 
-const SAFE_FIELDS = ["id", "vps_code", "state", "via", "reason", "kind", "stage", "order_no", "expires_at", "auto", "mode"];
+const SAFE_FIELDS = ["id", "vps_code", "state", "via", "reason", "kind", "stage", "order_no", "expires_at", "auto", "mode", "code", "version", "status", "tier"];
 
 function rec(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -55,7 +56,8 @@ export async function receiveCloudNestWebhook(rawBody: string, headers: Headers)
   const test = body.mode === "test" || data.mode === "test";
   const mode = test ? "SANDBOX" : "LIVE";
   const ignored = mode !== secret.mode || !event.startsWith("vps.");
-  const resourceId = typeof data.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(data.id) ? data.id : null;
+  const rawId = typeof data.vps_id === "string" && data.vps_id ? data.vps_id : data.id;
+  const resourceId = typeof rawId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(rawId) ? rawId : null;
   const payload: Record<string, string | boolean> = {};
   for (const key of SAFE_FIELDS) {
     const value = data[key];
@@ -82,6 +84,103 @@ export async function receiveCloudNestWebhook(rawBody: string, headers: Headers)
     throw error;
   }
   return { status: 200, body: { ok: true } };
+}
+
+const BACKUP_CHECK_MS = 60 * 60_000;
+const backupCheckedAt = new Map<string, number>();
+
+async function backupFailing(resource: CloudResource, service: CloudService) {
+  await openCloudOpsAlert({
+    level: "error",
+    code: "CLOUDNEST_BACKUP_FAILED",
+    message: `Sao lưu tự động của máy CloudNest ${resource.providerResourceId} thất bại.`,
+    correlationId: `cloudnest-backup:${resource.id}`,
+    cloudServiceId: service.id,
+  });
+  await notifyCloudCustomer({
+    userId: service.userId,
+    email: service.customerEmail,
+    title: `Sao lưu VPS chưa thành công — ${resource.hostname || resource.ipv4}`,
+    body: "Các lần sao lưu tự động gần đây của máy VPS chưa thành công. KEYON đang kiểm tra. Bạn nên giữ thêm một bản sao dữ liệu quan trọng.",
+    href: `/account/assets#backup-${service.id}-${new Date().toISOString().slice(0, 10)}`,
+  });
+}
+
+async function backupOff(resource: CloudResource, service: CloudService, reason: string) {
+  await openCloudOpsAlert({
+    level: "error",
+    code: "CLOUDNEST_BACKUP_OFF",
+    message: `Gói sao lưu khách đã mua trên máy CloudNest ${resource.providerResourceId} đang tắt${reason ? ` (${reason})` : ""}.`,
+    correlationId: `cloudnest-backup-off:${resource.id}`,
+    cloudServiceId: service.id,
+  });
+}
+
+/** Keeps access notes current and catches backup trouble even without a webhook. */
+async function checkSoldAddons(resource: CloudResource, service: CloudService, provider: CloudProviderAdapter, machine: ProviderMachine, event?: string) {
+  if (service.status !== "ACTIVE" || (machine.state !== "running" && machine.state !== "stopped")) return;
+  const addons = await readCloudVnOrderConfig(service.orderItemId);
+  if (addons.addIp > 0 || machine.extraIps?.length || machine.remotePort || event === "vps.port_changed" || event === "vps.ip_removed") {
+    const note = cloudNestDeliveryNote(service.osImage, machine);
+    const delivery = await readCloudNestDelivery(service.orderItemId);
+    if (delivery && delivery.record.note !== note && delivery.record.os === service.osImage) {
+      await updateCloudNestDelivery(service.orderItemId, { note });
+    }
+  }
+  if (!addons.backup || !provider.readBackup) return;
+  if (Date.now() - (backupCheckedAt.get(resource.id) ?? 0) < BACKUP_CHECK_MS) return;
+  backupCheckedAt.set(resource.id, Date.now());
+  const backup = await provider.readBackup(resource.providerResourceId).catch(() => null);
+  if (!backup) return;
+  if (backup.failing) await backupFailing(resource, service);
+  else if (backup.lastOkAt) await resolveCloudOpsAlerts(`cloudnest-backup:${resource.id}`);
+  if (backup.status === "active") await resolveCloudOpsAlerts(`cloudnest-backup-off:${resource.id}`);
+  else if ((backup.status === "off" || backup.status === "cancelled") && Date.now() - service.startsAt.getTime() > BACKUP_CHECK_MS) {
+    await backupOff(resource, service, backup.status);
+  }
+}
+
+async function handleAddonEvent(resource: CloudResource, event: string, payload: Record<string, unknown>, deliveryId: string) {
+  const service = await prisma.cloudService.findUnique({ where: { id: resource.cloudServiceId } });
+  if (!service) return;
+  const disk = `cloudnest-disk:${resource.providerResourceId}`;
+  switch (event) {
+    case "vps.backup_failed":
+      return backupFailing(resource, service);
+    case "vps.backup_completed":
+      return resolveCloudOpsAlerts(`cloudnest-backup:${resource.id}`);
+    case "vps.backup_status": {
+      const reason = typeof payload.reason === "string" ? payload.reason : "";
+      if (!["cancel_end", "stopped", "cancelled", "admin_off"].includes(reason) || service.status !== "ACTIVE") return;
+      if ((await readCloudVnOrderConfig(service.orderItemId)).backup) await backupOff(resource, service, reason);
+      return;
+    }
+    case "vps.restore_failed": {
+      const recent = await prisma.cloudOperation.count({
+        where: { cloudServiceId: service.id, type: "BACKUP_RESTORE", status: "FAILED", finishedAt: { gt: new Date(Date.now() - 60 * 60_000) } },
+      });
+      if (recent) return;
+      await openCloudOpsAlert({
+        level: "error",
+        code: "CLOUDNEST_RESTORE_FAILED",
+        message: `Khôi phục sao lưu trên máy CloudNest ${resource.providerResourceId} thất bại.`,
+        correlationId: `cloudnest-restore:${deliveryId}`,
+        cloudServiceId: service.id,
+      });
+      return;
+    }
+    case "vps.disk_extend_failed":
+      await openCloudOpsAlert({
+        level: "error",
+        code: "CLOUDNEST_DISK_EXTEND_FAILED",
+        message: `Chưa mở rộng được ổ đĩa trong máy CloudNest ${resource.providerResourceId}${typeof payload.code === "string" && payload.code ? ` (${payload.code})` : ""}.`,
+        correlationId: disk,
+        cloudServiceId: service.id,
+      });
+      return;
+    case "vps.disk_extended":
+      return resolveCloudOpsAlerts(disk);
+  }
 }
 
 export async function syncCloudNestService(resourceId: string, provider: CloudProviderAdapter, event?: string) {
@@ -128,6 +227,10 @@ export async function syncCloudNestService(resourceId: string, provider: CloudPr
 
   const open = await findConflictingCloudOperation(service.id);
   if (open && isCloudNestLifecycleOperation(open.type)) await settleCloudNestOperation(open, service, resource, provider, machine, event);
+
+  await checkSoldAddons(resource, service, provider, machine, event).catch((error) =>
+    log.warn({ err: cloudNestFailureNote(error), resourceId: resource.id }, "cloudnest addon check failed"),
+  );
 
   const name = resource.hostname || resource.ipv4;
   if (machine.state === "terminated" && service.status !== "CANCELLED") {
@@ -189,6 +292,7 @@ export async function processCloudNestWebhooks(provider: CloudProviderAdapter) {
       });
       if (resource) {
         await syncCloudNestService(resource.id, provider, row.event);
+        await handleAddonEvent(resource, row.event, rec(row.payload), row.deliveryId);
         if (row.event === "vps.service_notice") {
           const kind = String(rec(row.payload).kind ?? "");
           await openCloudOpsAlert({
@@ -203,6 +307,14 @@ export async function processCloudNestWebhooks(provider: CloudProviderAdapter) {
         const attempt = await prisma.cloudProvisionAttempt.findFirst({
           where: { providerAccountId: CLOUDNEST_ID, serviceName: row.providerResourceId, status: "WAITING_MACHINE" },
         });
+        if (attempt && row.event === "vps.disk_extend_failed") {
+          await openCloudOpsAlert({
+            level: "error",
+            code: "CLOUDNEST_DISK_EXTEND_FAILED",
+            message: `Chưa mở rộng được ổ đĩa trong máy CloudNest ${row.providerResourceId}.`,
+            correlationId: `cloudnest-disk:${row.providerResourceId}`,
+          });
+        }
         if (attempt) await reconcileCloudNestProvision(attempt.orderItemId);
       }
       await prisma.cloudProviderWebhookEvent.update({ where: { id: row.id }, data: { status: "DONE", processedAt: new Date(), errorNote: null } });
@@ -228,7 +340,7 @@ export async function syncCloudNestResources(provider: CloudProviderAdapter, for
             OR: [
               { lastSyncedAt: null },
               { lastSyncedAt: { lt: new Date(Date.now() - SYNC_EVERY_MS) } },
-              { cloudService: { operations: { some: { status: { in: ["RUNNING", "UNKNOWN"] }, type: { in: ["START", "STOP", "REBOOT", "PASSWORD_RESET", "REINSTALL"] } } } } },
+              { cloudService: { operations: { some: { status: { in: ["RUNNING", "UNKNOWN"] }, type: { in: CLOUDNEST_LIFECYCLE_TYPES } } } } },
             ],
           }),
     },

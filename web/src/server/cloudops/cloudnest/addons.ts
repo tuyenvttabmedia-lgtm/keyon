@@ -2,9 +2,13 @@ import { prisma } from "@/lib/db";
 import {
   CLOUD_VN_ADDONS_NONE,
   cloudVnAddonsEmpty,
+  cloudVnBackupLabel,
   cloudVnEffectiveResources,
   cloudVnRegionLabel,
+  type CloudVnAddonKey,
+  type CloudVnAddonPrices,
   type CloudVnAddons,
+  type CloudVnRegion,
 } from "@/lib/cloudops-vn-addons";
 import {
   cloudOpsVnAddonChargeVnd,
@@ -34,9 +38,24 @@ export type CloudVnRegionOffer = {
 };
 
 type Catalog = { rates: CloudVnAddonRates; regions: CloudVnRegionOffer[]; at: number };
+/** Rates as published. Null means the provider did not list that item. */
+type Published = { rates: Record<keyof CloudVnAddonRates, number | null>; surcharges: Partial<Record<CloudVnRegion, number>> };
 
-let cached: Catalog | null = null;
+/** Reference rates for machines already sold, used when the provider omits a rate. */
+const REFERENCE_RATES: CloudVnAddonRates = { cpu: 27_000, ramGb: 27_000, diskGb: 1_800, ip: 45_000, backup7: 500, backup30: 700 };
+const REFERENCE_REGION_SURCHARGE = 10_000;
+
+let cached: { catalog: Catalog | null; published: Published; at: number } | null = null;
+let lastPublished: Published | null = null;
+let failedAt = 0;
 const CACHE_MS = 5 * 60_000;
+const RETRY_MS = 30_000;
+
+export function resetCloudVnAddonCacheForTest() {
+  cached = null;
+  lastPublished = null;
+  failedAt = 0;
+}
 
 function rec(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -52,8 +71,9 @@ async function liveCredentials() {
   return { apiKey: secret.value, mode: secret.mode };
 }
 
-export async function readCloudVnAddonCatalog(): Promise<Catalog | null> {
+async function loadCatalog() {
   if (cached && Date.now() - cached.at < CACHE_MS) return cached;
+  if (failedAt && Date.now() - failedAt < RETRY_MS) return null;
   const credentials = await liveCredentials();
   if (!credentials) return null;
   try {
@@ -62,22 +82,26 @@ export async function readCloudVnAddonCatalog(): Promise<Catalog | null> {
       cloudNestCall(credentials, "GET", "/api/v1/regions"),
     ]);
     const table = rec(addons.body.addons);
-    const rates: CloudVnAddonRates = {
-      cpu: money(table.extra_cpu) ?? -1,
-      ramGb: money(table.extra_ram_gb) ?? -1,
-      diskGb: money(table.extra_disk_gb) ?? -1,
-      ip: money(table.extra_ip) ?? -1,
-      backup7: money(table.backup7) ?? -1,
-      backup30: money(table.backup30) ?? -1,
+    const published: Published = {
+      rates: {
+        cpu: money(table.extra_cpu),
+        ramGb: money(table.extra_ram_gb),
+        diskGb: money(table.extra_disk_gb),
+        ip: money(table.extra_ip),
+        backup7: money(table.backup7),
+        backup30: money(table.backup30),
+      },
+      surcharges: {},
     };
-    if (Object.values(rates).some((value) => value < 0)) return null;
     const rows = Array.isArray(regions.body.regions) ? regions.body.regions : [];
     const offers: CloudVnRegionOffer[] = [{ code: "auto", label: "Tự động", surchargeVnd: 0, note: "Đặt máy ở nơi còn chỗ" }];
     for (const item of rows) {
       const row = rec(item);
       const code = row.code === "hcm" || row.code === "hn" ? row.code : null;
       const surcharge = money(row.surcharge_vnd);
-      if (!code || surcharge == null || row.selectable !== true) continue;
+      if (!code || surcharge == null) continue;
+      published.surcharges[code] = surcharge;
+      if (row.selectable !== true) continue;
       if (row.state !== "open" && row.state !== "near") continue;
       offers.push({
         code,
@@ -86,11 +110,27 @@ export async function readCloudVnAddonCatalog(): Promise<Catalog | null> {
         note: row.state === "near" ? "Còn ít chỗ" : "",
       });
     }
-    cached = { rates, regions: offers, at: Date.now() };
+    const at = Date.now();
+    const complete = Object.values(published.rates).every((value) => value != null);
+    cached = { catalog: complete ? { rates: published.rates as CloudVnAddonRates, regions: offers, at } : null, published, at };
+    lastPublished = published;
+    failedAt = 0;
     return cached;
   } catch {
+    failedAt = Date.now();
     return null;
   }
+}
+
+export async function readCloudVnAddonCatalog(): Promise<Catalog | null> {
+  return (await loadCatalog())?.catalog ?? null;
+}
+
+/** True when the chosen fixed region is known but has no room for a new machine. */
+export async function cloudVnRegionFull(region: CloudVnRegion) {
+  if (region === "auto") return false;
+  const catalog = await readCloudVnAddonCatalog();
+  return Boolean(catalog && !catalog.regions.some((row) => row.code === region));
 }
 
 export function cloudVnAddonMonthlyVnd(
@@ -134,6 +174,67 @@ export async function priceCloudVnAddons(sku: string, addons: CloudVnAddons) {
   };
 }
 
+/**
+ * Add-on price for a machine already sold or paid for. Free capacity in its region does not matter,
+ * and a rate the provider stops publishing falls back to the last known one.
+ */
+export async function priceCloudVnSoldAddons(sku: string, addons: CloudVnAddons) {
+  const parsed = parseCloudOpsVnSku(sku);
+  if (!parsed) return null;
+  const regionLabel = cloudVnRegionLabel(addons.region);
+  if (cloudVnAddonsEmpty(addons)) return { monthlyVnd: 0, chargeVnd: 0, saleVnd: 0, regionLabel };
+  const published = (await loadCatalog())?.published ?? lastPublished;
+  const rates = { ...REFERENCE_RATES };
+  for (const key of Object.keys(rates) as Array<keyof CloudVnAddonRates>) {
+    rates[key] = published?.rates[key] ?? REFERENCE_RATES[key];
+  }
+  const surcharge = addons.region === "auto" ? 0 : (published?.surcharges[addons.region] ?? REFERENCE_REGION_SURCHARGE);
+  const monthlyVnd = cloudVnAddonMonthlyVnd(parsed.plan, addons, rates, surcharge);
+  return {
+    monthlyVnd,
+    chargeVnd: cloudOpsVnAddonChargeVnd(monthlyVnd, parsed.term),
+    saleVnd: cloudVnAddonSaleVnd(monthlyVnd, parsed.term),
+    regionLabel,
+  };
+}
+
+/** Customer-facing price of each add-on for one term. */
+export async function cloudVnAddonPrices(sku: string, addons: CloudVnAddons): Promise<CloudVnAddonPrices | null> {
+  const parsed = parseCloudOpsVnSku(sku);
+  const catalog = parsed ? await readCloudVnAddonCatalog() : null;
+  if (!parsed || !catalog) return null;
+  const { rates } = catalog;
+  const sale = (monthly: number) => cloudVnAddonSaleVnd(monthly, parsed.term);
+  const diskGb = parsed.plan.diskGb + addons.addDiskGb;
+  const surcharge = catalog.regions.find((row) => row.code === addons.region)?.surchargeVnd ?? 0;
+  const items: Array<{ key: CloudVnAddonKey; label: string; monthly: number }> = [
+    { key: "addCpu", label: `+${addons.addCpu} vCPU`, monthly: addons.addCpu * rates.cpu },
+    { key: "addRamGb", label: `+${addons.addRamGb} GB RAM`, monthly: addons.addRamGb * rates.ramGb },
+    { key: "addDiskGb", label: `+${addons.addDiskGb} GB ổ cứng`, monthly: addons.addDiskGb * rates.diskGb },
+    { key: "addIp", label: `+${addons.addIp} IPv4`, monthly: addons.addIp * rates.ip },
+    { key: "backup", label: cloudVnBackupLabel(addons.backup), monthly: addons.backup === "7d" ? diskGb * rates.backup7 : addons.backup === "30d" ? diskGb * rates.backup30 : 0 },
+    { key: "region", label: `Khu vực ${cloudVnRegionLabel(addons.region)}`, monthly: surcharge },
+  ].filter((item) => item.monthly > 0) as Array<{ key: CloudVnAddonKey; label: string; monthly: number }>;
+  // The total is rounded once, so each line takes its share of that rounded total.
+  const monthlyTotal = items.reduce((sum, item) => sum + item.monthly, 0);
+  const total = sale(monthlyTotal);
+  let running = 0;
+  let given = 0;
+  const lines = items.map((item) => {
+    running += item.monthly;
+    const upTo = running === monthlyTotal ? total : Math.round((total * running) / monthlyTotal / 1_000) * 1_000;
+    const priceVnd = upTo - given;
+    given = upTo;
+    return { key: item.key, label: item.label, priceVnd };
+  });
+  return {
+    unit: { addCpu: sale(rates.cpu), addRamGb: sale(rates.ramGb), addDiskGb: sale(rates.diskGb * 10), addIp: sale(rates.ip) },
+    backup: { "7d": sale(diskGb * rates.backup7), "30d": sale(diskGb * rates.backup30) },
+    region: Object.fromEntries(catalog.regions.map((row) => [row.code, sale(row.surchargeVnd)])),
+    lines,
+  };
+}
+
 export function cloudVnOsChoices(
   sku: string,
   mappingImages: string[],
@@ -150,15 +251,12 @@ export function cloudVnOsChoices(
 
 export async function readCloudVnOrderConfig(orderItemId: string): Promise<CloudVnAddons> {
   const row = await prisma.cloudVnOrderConfig.findUnique({ where: { orderItemId } });
-  if (!row) return { ...CLOUD_VN_ADDONS_NONE };
-  return {
-    addCpu: row.addCpu,
-    addRamGb: row.addRamGb,
-    addDiskGb: row.addDiskGb,
-    addIp: row.addIp,
-    backup: row.backup === "7d" || row.backup === "30d" ? row.backup : "",
-    region: row.region === "hcm" || row.region === "hn" ? row.region : "auto",
-  };
+  return row ? cloudVnOrderAddons(row) : { ...CLOUD_VN_ADDONS_NONE };
+}
+
+export async function readCloudVnOrderConfigs(orderItemIds: string[]) {
+  const rows = orderItemIds.length ? await prisma.cloudVnOrderConfig.findMany({ where: { orderItemId: { in: orderItemIds } } }) : [];
+  return new Map(rows.map((row) => [row.orderItemId, cloudVnOrderAddons(row)]));
 }
 
 export function cloudVnOrderAddons(input: ProviderAddonFields): CloudVnAddons {

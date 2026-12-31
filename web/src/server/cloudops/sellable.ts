@@ -7,6 +7,7 @@ import { openCloudOpsAlert } from "@/server/cloudops/alerts";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { cloudOpsLiveProvisionEnabled, cloudOpsLiveRenewalEnabled, cloudOpsRenewalBlockReason } from "@/server/cloudops/gates";
 import { ovhProvisionCall } from "@/server/cloudops/ovh-client";
+import { assertOvhCheckoutCost } from "@/server/cloudops/ovh-cost";
 import {
   CLOUDOPS_DEDICATED_OS,
   CLOUDOPS_WINDOWS_DEFAULT_OS,
@@ -41,6 +42,7 @@ export function cloudOpsDatacenterLabel(code: string | null | undefined) {
 
 const HOSTING_DOMAIN_HOLD = ["PENDING_PAYMENT", "PAID", "FULFILLING", "COMPLETED"] as const;
 const CLOUD_UNAVAILABLE = "Gói này tạm thời chưa nhận đơn mới. Vui lòng thử lại sau.";
+const STOCK_UNKNOWN = "Chưa kiểm tra được tình trạng còn hàng. Vui lòng thử lại sau ít phút.";
 
 type HostingDomainDb = Pick<Prisma.TransactionClient, "orderItem" | "cloudResource">;
 
@@ -169,6 +171,7 @@ export async function assertCloudOpsCheckout(input: {
     if (!cloudOpsOrderOsAllowed(input.sku, osImage)) throw new AppError("Chọn hệ điều hành cho máy chủ.", 400, "OS_REQUIRED");
     const requested = normalizeCloudOpsVpsDatacenter(input.datacenter);
     const datacenter = isCloudOpsVpsDatacenter(requested) ? requested : CLOUDOPS_PILOT_DATACENTER;
+    if (cloudOpsLiveRenewalEnabled()) await assertOvhCheckoutCost({ sku: input.sku, datacenter, renewal: true });
     return {
       family,
       osImage,
@@ -195,6 +198,7 @@ export async function assertCloudOpsCheckout(input: {
     if (await cloudOpsHostingDomainTaken(domain)) {
       throw new AppError("Tên miền này đã được dùng cho một gói Hosting khác.", 409, "DOMAIN_TAKEN");
     }
+    if (cloudOpsLiveProvisionEnabled()) await assertOvhCheckoutCost({ sku: input.sku, datacenter: "HOSTING" });
     return {
       family,
       osImage: "",
@@ -216,6 +220,7 @@ export async function assertCloudOpsCheckout(input: {
   if (family === "dedicated") {
     const requested = (input.datacenter ?? "").trim().toLowerCase();
     const offer = await readDedicatedPlanRegions(cloudOpsOrderPlanCode(input.sku) ?? "");
+    if (!offer.live && !offer.regions.some((item) => item.available)) throw new AppError(STOCK_UNKNOWN, 503, "CLOUD_UNAVAILABLE");
     const selected = requested ? offer.regions.find((item) => item.code === requested) : pickDefaultRegion(offer.regions);
     if (!selected || !cloudOpsDedicatedPlanCode(input.sku, selected.code)) {
       throw new AppError("Chọn khu vực đặt máy chủ.", 400, "DATACENTER_REQUIRED");
@@ -227,6 +232,7 @@ export async function assertCloudOpsCheckout(input: {
     if (!available) {
       throw new AppError("Khu vực này hiện hết hàng cho gói đã chọn.", 400, "DATACENTER_UNAVAILABLE");
     }
+    if (cloudOpsLiveProvisionEnabled()) await assertOvhCheckoutCost({ sku: input.sku, datacenter: available.code });
     return {
       family,
       osImage,
@@ -243,6 +249,7 @@ export async function assertCloudOpsCheckout(input: {
     osImage,
     family: family === "windows" ? "windows" : "linux",
   });
+  if (!offer.live && !offer.regions.some((item) => item.available)) throw new AppError(STOCK_UNKNOWN, 503, "CLOUD_UNAVAILABLE");
   const requested = normalizeCloudOpsVpsDatacenter(input.datacenter) || pickDefaultRegion(offer.regions)?.code || "";
   if (!isCloudOpsVpsDatacenter(requested)) {
     throw new AppError("Chọn khu vực đặt máy chủ.", 400, "DATACENTER_REQUIRED");
@@ -256,6 +263,7 @@ export async function assertCloudOpsCheckout(input: {
   if (!available) {
     throw new AppError("Khu vực này hiện hết hàng cho gói và hệ điều hành đã chọn.", 400, "DATACENTER_UNAVAILABLE");
   }
+  if (cloudOpsLiveProvisionEnabled()) await assertOvhCheckoutCost({ sku: input.sku, datacenter: available.code });
 
   return {
     family,

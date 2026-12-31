@@ -110,7 +110,8 @@ export function VnReinstall({
   disabled: boolean;
 }) {
   const router = useRouter();
-  const [os, setOs] = useState(current);
+  const offered = groups.flatMap((group) => group.items);
+  const [os, setOs] = useState(offered.includes(current) ? current : (offered[0] ?? current));
   const [confirm, setConfirm] = useState(false);
   const [typed, setTyped] = useState("");
   const [pending, setPending] = useState(false);
@@ -178,6 +179,147 @@ export function VnReinstall({
           </button>
           {error ? <p className={FORM_ERROR_CLASS}>{error}</p> : null}
         </div>
+      )}
+    </section>
+  );
+}
+
+export type VnBackupView = {
+  plan: string;
+  retention: string;
+  readable: boolean;
+  active: boolean;
+  failing: boolean;
+  working: string;
+  schedule: string;
+  lastOk: string;
+  nextRun: string;
+  points: Array<{ id: string; at: string; os: string; manual: boolean; restorable: boolean }>;
+};
+
+export function VnBackup({
+  serviceId,
+  view,
+  canRestore,
+  disabled,
+}: {
+  serviceId: string;
+  view: VnBackupView;
+  canRestore: boolean;
+  disabled: boolean;
+}) {
+  const router = useRouter();
+  const [point, setPoint] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const chosen = view.points.find((row) => row.id === point && row.restorable);
+  const ready = Boolean(chosen) && confirm && typed.trim().toUpperCase() === "KHOIPHUC";
+  const locked = disabled || pending || Boolean(view.working);
+  async function run() {
+    setPending(true);
+    setError("");
+    try {
+      await post(`/api/vps/services/${serviceId}/backup`, { restorePoint: point, confirm: true });
+      setPoint("");
+      setConfirm(false);
+      setTyped("");
+      setDone(true);
+      router.refresh();
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <section id="backup" className={CARD_PORTAL}>
+      <h2 className={CARD_TITLE_CLASS}>Sao lưu & khôi phục</h2>
+      <p className={`mt-2 ${CARD_META_CLASS}`}>{view.plan}. {view.retention}.</p>
+      {!view.readable ? (
+        <p className={`mt-3 ${CARD_META_CLASS}`}>Chưa tải được danh sách bản sao lưu. Tải lại trang sau ít phút.</p>
+      ) : (
+        <>
+          <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+            <div>
+              <dt className={FORM_LABEL_CLASS}>Lịch sao lưu</dt>
+              <dd className={FIELD_VALUE_CLASS}>{view.active ? view.schedule : "Đang tạm dừng"}</dd>
+            </div>
+            <div>
+              <dt className={FORM_LABEL_CLASS}>Lần gần nhất</dt>
+              <dd className={FIELD_VALUE_CLASS}>{view.lastOk || "Chưa có"}</dd>
+            </div>
+            <div>
+              <dt className={FORM_LABEL_CLASS}>Lần kế tiếp</dt>
+              <dd className={FIELD_VALUE_CLASS}>{view.nextRun || "Chưa có lịch"}</dd>
+            </div>
+          </dl>
+          {!view.active ? <p className={`mt-3 ${FORM_ERROR_CLASS}`}>Sao lưu tự động đang tạm dừng. Gửi yêu cầu hỗ trợ để KEYON kiểm tra.</p> : null}
+          {view.failing ? <p className={`mt-3 ${FORM_ERROR_CLASS}`}>Các lần sao lưu gần đây chưa thành công. KEYON đang kiểm tra.</p> : null}
+          {view.working ? <p className={`mt-3 ${CARD_META_CLASS}`}>{view.working}</p> : null}
+          {view.points.length === 0 ? (
+            <p className={`mt-4 ${CARD_META_CLASS}`}>Chưa có bản sao lưu. Bản đầu tiên sẽ xuất hiện sau lần sao lưu kế tiếp.</p>
+          ) : (
+            <fieldset className="mt-4" disabled={locked}>
+              <legend className={FORM_LABEL_CLASS}>Bản sao lưu hiện có</legend>
+              <ul className="mt-2 divide-y divide-border/70">
+                {view.points.map((row) => (
+                  <li key={row.id} className="py-2">
+                    <label className={`flex flex-wrap items-center gap-2 ${CARD_META_CLASS}`}>
+                      {canRestore ? (
+                        <input
+                          type="radio"
+                          name="vn-backup-point"
+                          value={row.id}
+                          checked={point === row.id}
+                          disabled={!row.restorable}
+                          onChange={() => {
+                            setPoint(row.id);
+                            setDone(false);
+                          }}
+                        />
+                      ) : null}
+                      <span className={FIELD_VALUE_CLASS}>{row.at}</span>
+                      <span>{row.manual ? "Thủ công" : "Tự động"}{row.os ? ` · ${row.os}` : ""}</span>
+                      {row.restorable ? null : <span>· Cần cài lại {row.os || "hệ điều hành của bản này"} trước khi khôi phục</span>}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          )}
+          {view.points.length > 0 && !canRestore ? (
+            <p className={`mt-3 ${CARD_META_CLASS}`}>Khôi phục sao lưu đang do KEYON hỗ trợ. Gửi yêu cầu bên dưới kèm thời điểm cần khôi phục.</p>
+          ) : null}
+          {canRestore && chosen ? (
+            <div className="mt-3 space-y-3">
+              <p className={CARD_META_CLASS}>
+                Ổ đĩa sẽ trở về đúng thời điểm {chosen.at}. Dữ liệu phát sinh sau đó bị xóa. Mật khẩu cũng trở về như lúc sao lưu và được cập nhật trong Tài khoản KEYON. Máy tạm tắt vài phút.
+              </p>
+              <label className={`flex items-start gap-2 ${CARD_META_CLASS}`}>
+                <input type="checkbox" className="mt-0.5" checked={confirm} onChange={(event) => setConfirm(event.target.checked)} disabled={locked} />
+                Tôi hiểu dữ liệu hiện tại trên máy sẽ bị ghi đè.
+              </label>
+              <label className={`block ${FORM_LABEL_CLASS}`}>
+                Nhập KHOIPHUC để xác nhận
+                <input
+                  className={`mt-1 block w-full max-w-sm rounded-xl border border-border bg-white px-3 py-2 ${INPUT_TEXT_CLASS}`}
+                  value={typed}
+                  onChange={(event) => setTyped(event.target.value)}
+                  disabled={locked}
+                  autoComplete="off"
+                />
+              </label>
+              <button type="button" className={PRIMARY} disabled={locked || !ready} onClick={() => void run()}>
+                {pending ? "Đang gửi…" : "Khôi phục bản này"}
+              </button>
+            </div>
+          ) : null}
+          {done ? <p className={`mt-3 ${FORM_SUCCESS_CLASS}`}>Đã nhận yêu cầu khôi phục. Bạn sẽ được thông báo khi hoàn tất.</p> : null}
+          {error ? <p className={`mt-2 ${FORM_ERROR_CLASS}`}>{error}</p> : null}
+        </>
       )}
     </section>
   );

@@ -33,18 +33,22 @@ export type CloudOpsVnOs = {
   minCpu: number;
   minRamGb: number;
   minDiskGb: number;
+  /** Kept for machines already sold. Not offered because the provider cannot configure it automatically. */
+  hidden?: boolean;
+  /** Remote Desktop account on port 3389, sharing the root password. */
+  desktopUser?: string;
 };
 
 export const CLOUDOPS_VN_OS: readonly CloudOpsVnOs[] = [
-  { template: "Ubuntu2604", label: "Ubuntu 26.04", family: "linux", group: "Ubuntu", minCpu: 0, minRamGb: 0, minDiskGb: 20 },
+  { template: "Ubuntu2604", label: "Ubuntu 26.04", family: "linux", group: "Ubuntu", minCpu: 0, minRamGb: 0, minDiskGb: 20, hidden: true },
   { template: "Ubuntu2404", label: "Ubuntu 24.04", family: "linux", group: "Ubuntu", minCpu: 0, minRamGb: 0, minDiskGb: 20 },
   { template: "Ubuntu2204", label: "Ubuntu 22.04", family: "linux", group: "Ubuntu", minCpu: 0, minRamGb: 0, minDiskGb: 20 },
-  { template: "Ubuntu2404-Desktop", label: "Ubuntu 24.04 Desktop", family: "linux", group: "Ubuntu", minCpu: 0, minRamGb: 0, minDiskGb: 20 },
-  { template: "Debian13", label: "Debian 13", family: "linux", group: "Debian", minCpu: 0, minRamGb: 0, minDiskGb: 20 },
+  { template: "Ubuntu2404-Desktop", label: "Ubuntu 24.04 Desktop", family: "linux", group: "Ubuntu", minCpu: 0, minRamGb: 0, minDiskGb: 20, desktopUser: "ubuntu" },
+  { template: "Debian13", label: "Debian 13", family: "linux", group: "Debian", minCpu: 0, minRamGb: 0, minDiskGb: 20, hidden: true },
   { template: "Debian12", label: "Debian 12", family: "linux", group: "Debian", minCpu: 0, minRamGb: 0, minDiskGb: 20 },
   { template: "AlmaLinux9", label: "AlmaLinux 9", family: "linux", group: "AlmaLinux", minCpu: 0, minRamGb: 0, minDiskGb: 20 },
   { template: "AlmaLinux8", label: "AlmaLinux 8", family: "linux", group: "AlmaLinux", minCpu: 0, minRamGb: 0, minDiskGb: 20 },
-  { template: "Alpine324", label: "Alpine Linux 3.24", family: "linux", group: "Alpine Linux", minCpu: 0, minRamGb: 0, minDiskGb: 20 },
+  { template: "Alpine324", label: "Alpine Linux 3.24", family: "linux", group: "Alpine Linux", minCpu: 0, minRamGb: 0, minDiskGb: 20, hidden: true },
   { template: "Win2025", label: "Windows Server 2025", family: "windows", group: "Windows Server", minCpu: 3, minRamGb: 6, minDiskGb: 60 },
   { template: "W2022", label: "Windows Server 2022", family: "windows", group: "Windows Server", minCpu: 2, minRamGb: 4, minDiskGb: 30 },
   { template: "W2019", label: "Windows Server 2019", family: "windows", group: "Windows Server", minCpu: 1, minRamGb: 2, minDiskGb: 20 },
@@ -80,6 +84,7 @@ export function cloudOpsVnOsFor(
 ) {
   return CLOUDOPS_VN_OS.filter(
     (os) =>
+      !os.hidden &&
       os.family === family &&
       plan.vcpu >= os.minCpu &&
       plan.ramGb >= os.minRamGb &&
@@ -99,6 +104,17 @@ export function cloudOpsVnOsTemplate(label: string) {
 
 export function cloudOpsVnOsLabel(template: string) {
   return CLOUDOPS_VN_OS.find((os) => os.template === template)?.label ?? null;
+}
+
+/** Maps a provider display name such as "Ubuntu 24.04 LTS" to a template. */
+export function cloudOpsVnOsTemplateFromName(name: string) {
+  const text = name.trim().toLowerCase().replace(/\s+lts$/, "");
+  if (!text) return null;
+  return CLOUDOPS_VN_OS.find((os) => os.label.toLowerCase() === text)?.template ?? null;
+}
+
+export function cloudOpsVnDesktopUser(label: string | null | undefined) {
+  return CLOUDOPS_VN_OS.find((os) => os.label === label)?.desktopUser ?? "";
 }
 
 export const CLOUDOPS_VN_SKUS: readonly string[] = CLOUDOPS_VN_PUBLIC_PLANS.flatMap((plan) => {

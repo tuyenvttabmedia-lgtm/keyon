@@ -21,6 +21,7 @@ import {
   cloudOpsVpsDatacenterCodeFromLabel,
 } from "@/lib/cloudops-regions";
 import { CLOUDOPS_VN_REGION_LABEL, cloudOpsVnOsFromTitle, isCloudOpsVnSku } from "@/lib/cloudops-vn-public";
+import { CLOUD_VN_REGIONS, cloudVnRegionLabel } from "@/lib/cloudops-vn-addons";
 
 export const CLOUDOPS_MANUAL_KIND = "cloudops_vps";
 
@@ -78,9 +79,14 @@ export function cloudOpsDatacenterCodeFromOrderTitle(title: string): string {
   return CLOUDOPS_PILOT_DATACENTER;
 }
 
-export function cloudOpsDatacenterLabelFromOrderTitle(title: string): string {
+const VN_REGION_LABELS: string[] = CLOUD_VN_REGIONS.map((code) => cloudVnRegionLabel(code));
+
+/** Vietnam titles are "product — variant — region — [add-ons —] os". */
+export function cloudOpsDatacenterLabelFromOrderTitle(title: string, sku?: string | null): string {
   const parts = title.split(" — ").map((part) => part.trim());
+  const vn = sku ? isCloudOpsVnSku(sku) : parts.length >= 4 && /\bVN-\d\b/.test(parts[1] ?? "");
   if (parts.length >= 4 && parts[parts.length - 2] === CLOUDOPS_VN_REGION_LABEL) return CLOUDOPS_VN_REGION_LABEL;
+  if (vn) return parts.slice(2, -1).find((part) => VN_REGION_LABELS.includes(part)) ?? CLOUDOPS_VN_REGION_LABEL;
   return cloudOpsRegionLabel(cloudOpsDatacenterCodeFromOrderTitle(title)) || CLOUDOPS_PILOT_DATACENTER_LABEL;
 }
 
@@ -174,7 +180,7 @@ export function parseCloudOpsManualInput(
     }
   } else {
     datacenter = textField(obj.datacenter, "datacenter", 3, 40);
-    const expectedDatacenter = cloudOpsDatacenterLabelFromOrderTitle(expected.orderTitle);
+    const expectedDatacenter = cloudOpsDatacenterLabelFromOrderTitle(expected.orderTitle, expected.sku);
     if (datacenter !== expectedDatacenter) {
       throw new Error("Datacenter không khớp đơn hàng");
     }

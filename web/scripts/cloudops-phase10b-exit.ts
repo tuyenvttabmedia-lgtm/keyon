@@ -10,7 +10,9 @@ import {
   openCloudNestConsole,
   readCloudNestMetrics,
   refreshCloudNestService,
+  readCloudNestDetail,
   runCloudNestPasswordReset,
+  settleCloudNestOperation,
   touchCloudNestConsole,
 } from "../src/server/cloudops/cloudnest/lifecycle";
 import { linkCloudNestMachine } from "../src/server/cloudops/cloudnest/provision";
@@ -22,8 +24,15 @@ import { setCloudNestTransportForTest } from "../src/server/cloudops/providers/c
 import { storeCloudProviderSecret } from "../src/server/cloudops/providers/secrets";
 import { provisionPaidCloudOrder, reconcileCloudProvision } from "../src/server/cloudops/provision";
 import { requestCustomerCloudReinstall } from "../src/server/cloudops/reinstall";
-import { createCloudRenewalOrder, runPaidCloudRenewals, sendCloudRenewalReminders } from "../src/server/cloudops/renewal";
+import { cloudRenewalOffers, createCloudRenewalOrder, runPaidCloudRenewals, sendCloudRenewalReminders } from "../src/server/cloudops/renewal";
 import { cloudOpsSkuSellable } from "../src/server/cloudops/sellable";
+import { cloudOpsDatacenterLabelFromOrderTitle } from "../src/lib/cloudops-manual-delivery";
+import { safePortalLoginNext } from "../src/lib/cloudops-portal";
+import { CLOUD_VN_ADDONS_NONE, cloudVnBackupRetention } from "../src/lib/cloudops-vn-addons";
+import { cloudOpsVnOsTemplateFromName } from "../src/lib/cloudops-vn-public";
+import { cloudVnAddonPrices, priceCloudVnAddons, priceCloudVnSoldAddons, resetCloudVnAddonCacheForTest } from "../src/server/cloudops/cloudnest/addons";
+import { loadPortalDashboard } from "../src/server/cloudops/portal-dashboard";
+import { restoreCustomerCloudBackup } from "../src/server/cloudops/recovery";
 
 const REAL_KEY = process.env.CLOUDNEST_SANDBOX_KEY?.trim() || "";
 const FAKE_KEY = "cnk_test_0000000000000000000000000000";
@@ -38,6 +47,21 @@ let creates = 0;
 let renews = 0;
 let failNextCreate: "timeout" | "timeout-created" | "pending" | null = null;
 let quoteOverride: number | null = null;
+let quoteError: { status: number; error: string } | null = null;
+let hcmState = "open";
+let dropRate = false;
+let keepPassword = false;
+let restoreError: string | null = null;
+const restores: Array<Record<string, unknown>> = [];
+const backup = {
+  backup: { status: "active", tier: "7d", hour: 3, last_ok_at: "2026-12-30T20:05:00Z", next_run_at: "2026-12-31T20:00:00Z", monthly_vnd: 15000, busy: false, busy_op: "", failing: false },
+  price: { unit7: 500, unit30: 700 },
+  versions: [
+    { name: "20261229T200000Z", created_at: "2026-12-29T20:00:00Z", kind: "auto", os: "Debian 12", template_base: "Debian12", os_match: false },
+    { name: "20261230T200000Z", created_at: "2026-12-30T20:00:00Z", kind: "auto", os: "Ubuntu 24.04 LTS", template_base: "Ubuntu2404", os_match: true },
+  ],
+  jobs: [] as Array<Record<string, unknown>>,
+};
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const vn = (date: Date) => new Date(date.getTime() + 7 * 3600_000).toISOString().slice(0, 16).replace("T", " ");
@@ -55,12 +79,13 @@ async function fake(url: string, init?: RequestInit) {
     return json({ plans: CLOUDOPS_VN_PLANS.map((row) => ({ code: row.planCode, price_month_vnd: row.providerMonthlyVnd, sold_out: false, term_discounts: { "12": 10 } })) });
   }
   if (path === "/api/v1/addons") {
-    return json({ addons: { extra_cpu: 27_000, extra_ram_gb: 27_000, extra_disk_gb: 1_800, extra_ip: 45_000, backup7: 500, backup30: 700, monitor: 9_000 } });
+    return json({ addons: { extra_cpu: 27_000, extra_ram_gb: 27_000, extra_disk_gb: 1_800, extra_ip: 45_000, backup7: 500, backup30: dropRate ? undefined : 700, monitor: 9_000 } });
   }
   if (path === "/api/v1/regions") {
-    return json({ regions: [{ code: "hcm", name: "Hồ Chí Minh", selectable: true, surcharge_vnd: 10_000, state: "open" }, { code: "hn", name: "Hà Nội", selectable: true, surcharge_vnd: 10_000, state: "open" }] });
+    return json({ regions: [{ code: "hcm", name: "Hồ Chí Minh", selectable: true, surcharge_vnd: 10_000, state: hcmState }, { code: "hn", name: "Hà Nội", selectable: true, surcharge_vnd: 10_000, state: "open" }] });
   }
   if (path === "/api/v1/quote") {
+    if (quoteError) return json({ error: quoteError.error }, quoteError.status);
     const disk = plan!.diskGb + (Number(body.add_disk) || 0);
     const monthly =
       plan!.providerMonthlyVnd +
@@ -120,6 +145,7 @@ async function fake(url: string, init?: RequestInit) {
       auto_renew: true,
       price_month_vnd: monthly,
       term_months: body.term_months,
+      extra_ips: Array.from({ length: Number(body.add_ip) || 0 }, (_, i) => ({ ip: `198.51.100.${i + 10}`, prefix: 24, gateway: "198.51.100.1", configured: true, monthly_vnd: 45000 })),
     };
     machines.set(machine.id, machine);
     if (mode === "timeout-created") throw new Error("timeout");
@@ -149,10 +175,16 @@ async function fake(url: string, init?: RequestInit) {
     case "reset-password":
       machine.resetting = true;
       return json({ status: "queued" });
+    case "backup":
+      return json(backup);
+    case "backup/restore":
+      if (restoreError) return json({ error: restoreError }, 409);
+      restores.push(body);
+      return json({ status: "queued", version: body.version }, 202);
     case "rebuild":
-      machine.state = "provisioning";
+      machine.state = keepPassword ? "active" : "provisioning";
       machine.os_base = body.os;
-      machine.root_password = `pw-${randomUUID()}`;
+      if (!keepPassword) machine.root_password = `pw-${randomUUID()}`;
       return json({ status: "rebuilding" });
     case "metrics":
       return json({ range: "1h", interval_s: 20, times: [1, 2, 3], series: { cpu_pct: [1, null, 3], mem_pct: [10, 11, 12], net_kbps: [1, 2, 3] }, disks: [] });
@@ -171,8 +203,8 @@ async function pay(orderId: string) {
   return item.id;
 }
 
-function webhook(event: string, id: string, delivery: string, mode: "test" | null = "test") {
-  const raw = JSON.stringify({ event, data: { id, state: "active", root_password: "leak", ...(mode ? { mode } : {}) } });
+function webhook(event: string, id: string, delivery: string, mode: "test" | null = "test", extra: Record<string, unknown> = {}) {
+  const raw = JSON.stringify({ event, data: { id, state: "active", ...extra, root_password: "leak", ...(mode ? { mode } : {}) } });
   const ts = Math.floor(Date.now() / 1000);
   const sig = createHmac("sha256", WEBHOOK).update(`${ts}.${raw}`).digest("hex");
   return { raw, headers: new Headers({ "x-cloudnest-signature": `t=${ts},v1=${sig}`, "x-cloudnest-delivery": delivery, "x-cloudnest-event": event }) };
@@ -190,6 +222,193 @@ async function main() {
   const actor = { id: user.id, email: user.email };
   const stranger = { id: other.id, email: other.email };
   const skus = [...CLOUDOPS_VN_SKUS];
+
+  async function auditFixes() {
+    const sku = "KYN-CS-VN1-1M";
+    const variant = await prisma.productVariant.findUniqueOrThrow({ where: { sku } });
+    const provider = (await resolveCloudProvider(ACCOUNT))!;
+    const live = { ...provider, mode: "LIVE" as const };
+    let hooks = 0;
+    const send = async (event: string, id: string, extra: Record<string, unknown> = {}) => {
+      const hook = webhook(event, id, `a${++hooks}-${stamp}`, "test", extra);
+      assert.equal((await receiveCloudNestWebhook(hook.raw, hook.headers)).status, 200);
+      await processCloudNestWebhooks(provider);
+    };
+    const buy = (addons: Record<string, unknown>, osImage = "Ubuntu 24.04", datacenter = "auto") =>
+      createCheckoutOrder({ variantId: variant.id, email: user.email, userId: user.id, quantity: 1, osImage, datacenter, addons });
+    const openAlerts = (cloudServiceId: string, code: string) => prisma.cloudOpsAlert.count({ where: { cloudServiceId, code, status: "OPEN" } });
+
+    // Checkout rules.
+    await assert.rejects(createCheckoutOrder({ variantId: variant.id, email: "guest@example.com", quantity: 1, osImage: "Ubuntu 24.04" }), /Đăng nhập/);
+    for (const os of ["Ubuntu 26.04", "Debian 13", "Alpine Linux 3.24"]) await assert.rejects(buy({}, os));
+    quoteError = { status: 409, error: "no_capacity" };
+    await assert.rejects(buy({}, "Ubuntu 24.04", "hcm"), /tạm hết chỗ/);
+    quoteError = { status: 503, error: "backup_unavailable" };
+    await assert.rejects(buy({ backup: "7d" }), /sao lưu tạm thời/);
+    quoteError = null;
+    const back = `/products/${Object.values(CLOUDOPS_VN_PRODUCT_SLUGS)[0]}/configure`;
+    assert.equal(safePortalLoginNext(back), back);
+    assert.equal(safePortalLoginNext("/products/other/configure"), null);
+    assert.equal(safePortalLoginNext(`${back}//evil.example`), null);
+
+    // Per-item prices add up to the charged total.
+    const config = { ...CLOUD_VN_ADDONS_NONE, addCpu: 1, addDiskGb: 10, addIp: 1, backup: "7d" as const, region: "hcm" as const };
+    for (const term of [sku, "KYN-CS-VN1-6M", "KYN-CS-VN1-1Y"]) {
+      const prices = await cloudVnAddonPrices(term, config);
+      const priced = await priceCloudVnAddons(term, config);
+      assert.ok(prices && priced);
+      assert.equal(prices.lines.length, 5);
+      assert.equal(prices.lines.reduce((sum, line) => sum + line.priceVnd, 0), priced.saleVnd);
+      assert.ok(prices.unit.addCpu > 27_000 && prices.backup["30d"] > prices.backup["7d"]);
+    }
+    assert.match(cloudVnBackupRetention("30d"), /7 bản hằng ngày và 4 bản hằng tuần/);
+    assert.equal(cloudOpsVnOsTemplateFromName("Ubuntu 24.04 LTS"), "Ubuntu2404");
+
+    // Labels, extra IPs and desktop access.
+    const created = await buy(config, "Ubuntu 24.04 Desktop", "hcm");
+    const item = await prisma.orderItem.findFirstOrThrow({ where: { orderId: created.order.id } });
+    assert.equal(cloudOpsDatacenterLabelFromOrderTitle(item.title, sku), "Hồ Chí Minh");
+    assert.equal(cloudOpsDatacenterLabelFromOrderTitle(item.title), "Hồ Chí Minh");
+    assert.equal(cloudOpsDatacenterLabelFromOrderTitle("Cloud VPS Việt Nam — VN-1 · 1 tháng — Việt Nam — +1 vCPU — Ubuntu 24.04", sku), "Việt Nam");
+    await pay(created.order.id);
+    assert.equal((await provisionPaidCloudOrder(item.id)).status, "WAITING_MACHINE");
+    const machine = [...machines.values()].at(-1)!;
+    machine.state = "active";
+    await runCloudNestSweep(provisionPaidCloudOrder);
+    const load = () => prisma.cloudService.findUniqueOrThrow({ where: { orderItemId: item.id }, include: { resources: true } });
+    const service = await load();
+    const resource = service.resources[0]!;
+    const note = (await readCloudNestDelivery(item.id))!.record.note;
+    assert.match(note, /tài khoản ubuntu/);
+    assert.match(note, /198\.51\.100\.10/);
+    const dashboard = await loadPortalDashboard(actor);
+    const row = dashboard.machines.find((entry) => entry.orderCode === created.order.code)!;
+    assert.equal(row.datacenterLabel, "Hồ Chí Minh");
+    assert.equal(row.hasBackup, true);
+    assert.match(JSON.stringify(row), /2 vCPU/);
+    assert.ok(dashboard.machines.some((entry) => !entry.hasBackup));
+    const detail = await readCloudNestDetail(service, { machine: true, backup: true });
+    assert.equal(detail.machine?.extraIps?.[0]?.ip, "198.51.100.10");
+    assert.equal(detail.backup?.versions[0]?.name, "20261230T200000Z");
+    assert.equal(detail.backup?.versions[0]?.os, "Ubuntu 24.04");
+    assert.ok(!/monthly|15000|unit7/.test(JSON.stringify(detail.backup)));
+    machine.remote_port = 2222;
+    await send("vps.port_changed", machine.id);
+    assert.match((await readCloudNestDelivery(item.id))!.record.note, /2222/);
+    delete machine.remote_port;
+    await send("vps.port_changed", machine.id);
+    assert.doesNotMatch((await readCloudNestDelivery(item.id))!.record.note, /2222/);
+
+    // A full region or a missing rate does not block renewal.
+    const offers = await cloudRenewalOffers(service);
+    assert.ok(offers.length > 0);
+    hcmState = "full";
+    resetCloudVnAddonCacheForTest();
+    await assert.rejects(buy({}, "Ubuntu 24.04", "hcm"), /tạm hết chỗ/);
+    assert.deepEqual(await cloudRenewalOffers(service), offers);
+    dropRate = true;
+    resetCloudVnAddonCacheForTest();
+    assert.equal(await priceCloudVnAddons(sku, config), null);
+    assert.ok(await priceCloudVnSoldAddons(sku, config));
+    assert.deepEqual(await cloudRenewalOffers(service), offers);
+    const renewal = await createCloudRenewalOrder({ actor, serviceId: service.id, sku });
+    const renewalItem = await pay(renewal.orderId);
+    await runPaidCloudRenewals();
+    await runPaidCloudRenewals();
+    assert.equal((await prisma.cloudRenewal.findUniqueOrThrow({ where: { orderItemId: renewalItem } })).status, "SUCCEEDED");
+    hcmState = "open";
+    dropRate = false;
+    resetCloudVnAddonCacheForTest();
+    console.log("PASS checkout rules, labels and renewal of sold add-ons");
+
+    // Backup and disk alerts.
+    await send("vps.backup_failed", machine.id);
+    assert.equal(await openAlerts(service.id, "CLOUDNEST_BACKUP_FAILED"), 1);
+    assert.equal(await prisma.userNotification.count({ where: { userId: user.id, title: { startsWith: "Sao lưu VPS chưa thành công" } } }), 1);
+    await send("vps.backup_completed", machine.id);
+    assert.equal(await openAlerts(service.id, "CLOUDNEST_BACKUP_FAILED"), 0);
+    await send("vps.backup_status", machine.id, { reason: "ordered" });
+    assert.equal(await openAlerts(service.id, "CLOUDNEST_BACKUP_OFF"), 0);
+    await send("vps.backup_status", machine.id, { reason: "stopped" });
+    assert.equal(await openAlerts(service.id, "CLOUDNEST_BACKUP_OFF"), 1);
+    await send("vps.disk_extend_failed", machine.id, { code: "guest_login_failed" });
+    assert.equal(await openAlerts(service.id, "CLOUDNEST_DISK_EXTEND_FAILED"), 1);
+    await send("vps.disk_extended", machine.id);
+    assert.equal(await openAlerts(service.id, "CLOUDNEST_DISK_EXTEND_FAILED"), 0);
+
+    // Restore.
+    const point = "20261230T200000Z";
+    const restore = (restorePoint = point, confirm = true, who = actor, serviceId = service.id) =>
+      restoreCustomerCloudBackup({ actor: who, serviceId, restorePoint, confirm });
+    const lastOp = (type: "BACKUP_RESTORE" | "REINSTALL") =>
+      prisma.cloudOperation.findFirstOrThrow({ where: { cloudServiceId: service.id, type }, orderBy: { createdAt: "desc" } });
+    const settleLive = async (type: "BACKUP_RESTORE" | "REINSTALL", event?: string) => {
+      await settleCloudNestOperation(await lastOp(type), await load(), resource, live, await provider.readMachine(machine.id), event);
+      return (await lastOp(type)).status;
+    };
+    const plain = await prisma.cloudService.findFirstOrThrow({ where: { userId: user.id, status: "ACTIVE", orderItem: { cloudVnConfig: { backup: "" } } } });
+    assert.equal((await restore(point, true, actor, plain.id)).ok, false);
+    assert.equal((await restore(point, true, stranger)).ok, false);
+    assert.equal((await restore(point, false)).ok, false);
+    assert.equal((await restore("missing")).ok, false);
+    assert.equal((await restore("20261229T200000Z")).ok, false);
+    backup.backup.busy = true;
+    assert.equal((await restore()).ok, false);
+    backup.backup.busy = false;
+    restoreError = "backup_state_invalid";
+    assert.equal((await restore()).ok, false);
+    restoreError = null;
+    assert.equal(restores.length, 0);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    assert.equal((await restore()).ok, true);
+    assert.deepEqual(restores[0], { version: point, confirm: machine.vps_code });
+    assert.equal(await settleLive("BACKUP_RESTORE"), "RUNNING");
+    backup.jobs = [{ op: "restore", status: "running", percent: 40, version: point, created_at: new Date().toISOString() }];
+    backup.backup.busy = true;
+    backup.backup.busy_op = "restore";
+    machine.state = "stopped";
+    assert.equal((await restore()).ok, false);
+    assert.equal(await settleLive("BACKUP_RESTORE"), "RUNNING");
+    backup.jobs[0]!.status = "ok";
+    backup.backup.busy = false;
+    assert.equal(await settleLive("BACKUP_RESTORE"), "RUNNING", "waits for the machine to boot again");
+    machine.state = "active";
+    machine.root_password = "pw-restored";
+    assert.equal(await settleLive("BACKUP_RESTORE"), "SUCCEEDED");
+    assert.equal((await readCloudNestDelivery(item.id))!.record.password, "pw-restored");
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal((await restore()).ok, true);
+    assert.equal(await settleLive("BACKUP_RESTORE"), "RUNNING", "ignores the previous restore job");
+    await send("vps.restore_failed", machine.id);
+    assert.equal((await lastOp("BACKUP_RESTORE")).status, "FAILED");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    backup.jobs = [];
+    assert.equal((await restore()).ok, true);
+    assert.equal(await settleLive("BACKUP_RESTORE", "vps.restore_completed"), "SUCCEEDED");
+
+    // Reinstall that keeps the password.
+    keepPassword = true;
+    const reinstall = (osImage: string) => requestCustomerCloudReinstall({ actor, serviceId: service.id, confirm: true, confirmAgain: true, osImage });
+    assert.equal((await reinstall("Debian 13")).ok, false);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal((await reinstall("Ubuntu 24.04 Desktop")).ok, true);
+    assert.equal(await settleLive("REINSTALL"), "RUNNING");
+    await prisma.cloudOperation.update({ where: { id: (await lastOp("REINSTALL")).id }, data: { startedAt: new Date(Date.now() - 31 * 60_000) } });
+    assert.equal(await settleLive("REINSTALL"), "SUCCEEDED");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal((await reinstall("Ubuntu 24.04 Desktop")).ok, true);
+    await settleLive("REINSTALL", "vps.rebuilding");
+    assert.equal(await settleLive("REINSTALL"), "SUCCEEDED");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal((await reinstall("Debian 12")).ok, true);
+    assert.equal(await settleLive("REINSTALL"), "SUCCEEDED");
+    assert.equal((await load()).osImage, "Debian 12");
+    assert.doesNotMatch((await readCloudNestDelivery(item.id))!.record.note, /ubuntu/);
+    keepPassword = false;
+    console.log("PASS backup restore, add-on alerts and reinstall evidence");
+  }
 
   try {
     if (!REAL_KEY) setCloudNestTransportForTest(fake);
@@ -423,6 +642,8 @@ async function main() {
     await sendCloudRenewalReminders();
     assert.equal(await prisma.cloudRenewalNotice.count({ where: { cloudServiceId: service.id, kind: "DELETE_D3" } }), 1);
     console.log("PASS reminders");
+
+    if (!REAL_KEY) await auditFixes();
   } finally {
     setCloudNestTransportForTest(null);
     const orders = await prisma.order.findMany({ where: { userId: user.id }, include: { items: true } });

@@ -223,7 +223,9 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
       return;
     }
     if (needsMachine && !regions.some((item) => item.code === regionCode && item.available)) {
-      setError("Chọn khu vực còn hàng cho gói này.");
+      setError(!regionsLive && !regions.some((item) => item.available)
+        ? "Chưa kiểm tra được tình trạng còn hàng. Vui lòng tải lại trang sau ít phút."
+        : "Chọn khu vực còn hàng cho gói này.");
       return;
     }
     if (hosting && !isCloudOpsHostingDomain(domain)) {
@@ -404,7 +406,9 @@ export function CloudConfigureView({ data }: { data: CloudConfigureData }) {
                   {cloudBuy
                     ? regionsLive
                       ? "Chọn khu vực còn hàng cho gói và hệ điều hành này."
-                      : "Đang dùng khu vực đã xác nhận gần nhất. Tồn kho các khu vực khác chưa đọc được."
+                      : regions.some((item) => item.available)
+                        ? "Đang dùng khu vực đã xác nhận gần nhất. Tồn kho các khu vực khác chưa đọc được."
+                        : "Chưa kiểm tra được tình trạng còn hàng. Vui lòng tải lại trang sau ít phút."
                     : "Gói này hiện chưa mở bán tự phục vụ."}
                 </p>
                 {regionGroups.grouped.length ? (

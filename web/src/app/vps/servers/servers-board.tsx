@@ -503,9 +503,15 @@ export function ServersBoard({
                         <Link href={`/${machine.id}#power`} className={LINK_ACCENT_CLASS}>
                           Điều khiển
                         </Link>
-                        <Link href={`/${machine.id}#snapshot`} className={LINK_ACCENT_CLASS}>
-                          Ảnh chụp
-                        </Link>
+                        {machine.hasSnapshot ? (
+                          <Link href={`/${machine.id}#snapshot`} className={LINK_ACCENT_CLASS}>
+                            Ảnh chụp
+                          </Link>
+                        ) : machine.hasBackup ? (
+                          <Link href={`/${machine.id}#backup`} className={LINK_ACCENT_CLASS}>
+                            Sao lưu
+                          </Link>
+                        ) : null}
                         <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
                           Quản lý
                         </Link>
@@ -548,12 +554,16 @@ export function ServersBoard({
                   <Link href={`/${machine.id}#power`} className={LINK_ACCENT_CLASS}>
                     Điều khiển
                   </Link>
-                  <Link href={`/${machine.id}#snapshot`} className={LINK_ACCENT_CLASS}>
-                    Ảnh chụp
-                  </Link>
-                  <Link href={`/${machine.id}#backup`} className={LINK_ACCENT_CLASS}>
-                    Sao lưu
-                  </Link>
+                  {machine.hasSnapshot ? (
+                    <Link href={`/${machine.id}#snapshot`} className={LINK_ACCENT_CLASS}>
+                      Ảnh chụp
+                    </Link>
+                  ) : null}
+                  {machine.hasBackup ? (
+                    <Link href={`/${machine.id}#backup`} className={LINK_ACCENT_CLASS}>
+                      Sao lưu
+                    </Link>
+                  ) : null}
                   <Link href={`/${machine.id}`} className={LINK_ACCENT_CLASS}>
                     Quản lý
                   </Link>

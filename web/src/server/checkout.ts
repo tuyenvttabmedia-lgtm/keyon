@@ -63,6 +63,9 @@ export async function createCheckoutOrder(input: {
   if (!variant || (!variant.active && !renewalOfClosedPlan)) throw new AppError("Variant not available", 404);
   const quantityError = quantityRuleViolation(variant.sku, qty);
   if (quantityError) throw new AppError(quantityError, 400, "QUANTITY_RULE");
+  if (!input.userId && input.cloudRenewal !== true && isCloudOpsVnSku(variant.sku)) {
+    throw new AppError("Đăng nhập để đặt VPS và nhận thông tin truy cập máy.", 401, "LOGIN_REQUIRED");
+  }
   const cloudOffer = await assertCloudOpsCheckout({
     sku: variant.sku,
     quantity: qty,
@@ -130,11 +133,11 @@ export async function createCheckoutOrder(input: {
       select: { orderItemId: true, sku: true },
     });
     if (!service) throw new AppError("Không tìm thấy máy", 404, "SERVICE_NOT_FOUND");
-    const { readCloudVnOrderConfig, priceCloudVnAddons } = await import("@/server/cloudops/cloudnest/addons");
+    const { readCloudVnOrderConfig, priceCloudVnSoldAddons } = await import("@/server/cloudops/cloudnest/addons");
     const { parseCloudOpsVnSku } = await import("@/lib/cloudops-vn");
     const addons = await readCloudVnOrderConfig(service.orderItemId);
     const renewSku = parseCloudOpsVnSku(variant.sku);
-    const priced = renewSku ? await priceCloudVnAddons(variant.sku, addons) : null;
+    const priced = renewSku ? await priceCloudVnSoldAddons(variant.sku, addons) : null;
     if (!priced) throw new AppError("Gia hạn cho máy này tạm thời chưa mở. Vui lòng liên hệ hỗ trợ.", 409, "RENEW_UNAVAILABLE");
     unitPriceVnd = variant.priceVnd + priced.saleVnd;
   }

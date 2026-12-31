@@ -1,14 +1,18 @@
 import { CLOUD_PROVIDER_FEATURES, CLOUDOPS_CLOUDNEST_ACCOUNT_ID } from "@/lib/cloudops-providers";
+import { cloudOpsVnOsLabel, cloudOpsVnOsTemplateFromName } from "@/lib/cloudops-vn-public";
 import { cloudProviderGateEnabled, type CloudProviderGate } from "@/server/cloudops/gates";
 import {
   cloudNestCall,
   CloudNestHttpError,
+  parseCloudNestAnyTime,
   parseCloudNestTime,
   type CloudNestCredentials,
 } from "@/server/cloudops/providers/cloudnest-client";
 import type {
   CloudProviderAdapter,
   ProviderAccess,
+  ProviderBackup,
+  ProviderBackupJob,
   ProviderMachine,
   ProviderMachineState,
   ProviderMetrics,
@@ -42,6 +46,59 @@ const STATES: Record<string, ProviderMachineState> = {
   terminated: "terminated",
 };
 
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+const BACKUP_VERSION = /^[A-Za-z0-9._:-]{1,80}$/;
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+function port(value: unknown) {
+  const n = int(value);
+  return n != null && n > 0 && n <= 65535 ? n : null;
+}
+
+export function cloudNestBackup(value: unknown): ProviderBackup {
+  const body = rec(value);
+  const state = rec(body.backup);
+  const status = str(state.status);
+  const tier = str(state.tier);
+  const hour = int(state.hour);
+  const newest = <T extends { createdAt: Date | null }>(a: T, b: T) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0);
+  return {
+    status: status === "trial" || status === "active" || status === "cancelled" ? status : "off",
+    tier: tier === "7d" || tier === "30d" ? tier : "",
+    hour: hour != null && hour <= 23 ? hour : null,
+    nextRunAt: parseCloudNestAnyTime(state.next_run_at),
+    lastOkAt: parseCloudNestAnyTime(state.last_ok_at),
+    busy: state.busy === true,
+    busyOp: str(state.busy_op),
+    failing: state.failing === true,
+    versions: list(body.versions)
+      .flatMap((item) => {
+        const row = rec(item);
+        const name = str(row.name);
+        if (!BACKUP_VERSION.test(name)) return [];
+        const template = str(row.template_base) || cloudOpsVnOsTemplateFromName(str(row.os)) || "";
+        return [{
+          name,
+          createdAt: parseCloudNestAnyTime(row.created_at),
+          manual: row.kind === "manual",
+          os: cloudOpsVnOsLabel(template) ?? "",
+          restorable: row.os_match !== false,
+        }];
+      })
+      .sort(newest),
+    jobs: list(body.jobs)
+      .flatMap((item): ProviderBackupJob[] => {
+        const row = rec(item);
+        const op = str(row.op);
+        const jobStatus = str(row.status);
+        if (op !== "backup" && op !== "restore") return [];
+        if (jobStatus !== "queued" && jobStatus !== "running" && jobStatus !== "ok" && jobStatus !== "failed" && jobStatus !== "cancelled") return [];
+        const percent = int(row.percent);
+        return [{ op, status: jobStatus, percent: percent == null ? null : Math.min(100, percent), version: str(row.version), createdAt: parseCloudNestAnyTime(row.created_at) }];
+      })
+      .sort(newest),
+  };
+}
+
 export function cloudNestMachine(value: unknown): ProviderMachine {
   const row = rec(value);
   const rawState = str(row.state);
@@ -53,7 +110,7 @@ export function cloudNestMachine(value: unknown): ProviderMachine {
     rawState,
     ipv4: str(row.ip),
     hostname: str(row.hostname),
-    osTemplate: str(row.os_base),
+    osTemplate: str(row.os_base) || (cloudOpsVnOsTemplateFromName(str(row.os_name)) ?? ""),
     osFamily: str(row.os_family),
     expiresAt: parseCloudNestTime(row.expires_at),
     deleteAfter: parseCloudNestTime(row.delete_after),
@@ -63,6 +120,15 @@ export function cloudNestMachine(value: unknown): ProviderMachine {
     termMonths: int(row.term_months),
     termLocked: row.term_locked === true,
     renewPrice: renewPrice ? { currency: "VND", amount: renewPrice } : null,
+    remotePort: port(row.remote_port),
+    desktopUser: /^[a-z_][a-z0-9_-]{0,31}$/.test(str(row.desktop_user)) ? str(row.desktop_user) : "",
+    extraIps: list(row.extra_ips).flatMap((item) => {
+      const extra = rec(item);
+      const ip = str(extra.ip);
+      if (!IPV4.test(ip) || extra.removing === true) return [];
+      const prefix = int(extra.prefix);
+      return [{ ip, prefix: prefix != null && prefix <= 32 ? prefix : null, gateway: IPV4.test(str(extra.gateway)) ? str(extra.gateway) : "", configured: extra.configured === true }];
+    }),
   };
 }
 
@@ -237,6 +303,17 @@ export function createCloudNestAdapter(credentials: CloudNestCredentials): Cloud
     async reinstall(id, osTemplate) {
       gate("reinstall");
       await post(`/api/v1/vps/${id}/rebuild`, { os: osTemplate });
+    },
+
+    async readBackup(id) {
+      const { body } = await get(`/api/v1/vps/${id}/backup`);
+      return cloudNestBackup(body);
+    },
+
+    async restoreBackup(id, version, machineCode) {
+      gate("lifecycle");
+      if (!BACKUP_VERSION.test(version) || !machineCode) throw new CloudNestHttpError(400, "invalid_request");
+      await post(`/api/v1/vps/${id}/backup/restore`, { version, confirm: machineCode });
     },
 
     async metrics(id, range) {

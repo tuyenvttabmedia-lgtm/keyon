@@ -84,3 +84,27 @@ export function cloudVnEffectiveResources(
     diskGb: plan.diskGb + addons.addDiskGb,
   };
 }
+
+export function cloudVnBackupLabel(backup: string) {
+  if (backup === "7d") return "Sao lưu 7 ngày";
+  if (backup === "30d") return "Sao lưu 30 ngày";
+  return "Không sao lưu";
+}
+
+export function cloudVnBackupRetention(backup: string) {
+  if (backup === "7d") return "Giữ 7 bản sao lưu gần nhất";
+  if (backup === "30d") return "Giữ 7 bản hằng ngày và 4 bản hằng tuần";
+  return "";
+}
+
+export type CloudVnAddonKey = "addCpu" | "addRamGb" | "addDiskGb" | "addIp" | "backup" | "region";
+
+/** Sale prices for one term, including VAT. */
+export type CloudVnAddonPrices = {
+  /** Price of one step: 1 vCPU, 1 GB RAM, 10 GB disk, 1 IPv4. */
+  unit: Record<"addCpu" | "addRamGb" | "addDiskGb" | "addIp", number>;
+  backup: Record<"7d" | "30d", number>;
+  region: Partial<Record<CloudVnRegion, number>>;
+  /** Selected items. The lines add up to the add-on total. */
+  lines: Array<{ key: CloudVnAddonKey; label: string; priceVnd: number }>;
+};

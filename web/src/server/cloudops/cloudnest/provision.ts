@@ -18,7 +18,7 @@ import {
   readCloudNestPlan,
   vndCost,
 } from "@/server/cloudops/cloudnest/common";
-import { cloudVnOsChoices, priceCloudVnAddons, readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
+import { cloudVnOsChoices, priceCloudVnSoldAddons, readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
 import { cloudNestDeliveryRecord, deliverCloudNestAccess } from "@/server/cloudops/cloudnest/delivery";
 import { notifyCloudCustomer } from "@/server/cloudops/customer-notice";
 import { beginCloudOperation, finishCloudOperation } from "@/server/cloudops/operations";
@@ -124,7 +124,7 @@ export async function provisionPaidCloudNestOrder(orderItemId: string): Promise<
   const choices = cloudVnOsChoices(item.variant.sku, mapping.osImages, addons);
   const input = os ? cloudNestOrderInput(mapping, os, cloudNestHostname(item.id), addons, choices) : null;
   if (!input) return failPreCheckout(attempt, "Đơn thiếu hệ điều hành hợp lệ");
-  const priced = await priceCloudVnAddons(item.variant.sku, addons);
+  const priced = await priceCloudVnSoldAddons(item.variant.sku, addons);
   const parsedPlan = parseCloudOpsVnSku(item.variant.sku);
   if (!priced || !parsedPlan) return failPreCheckout(attempt, "Chưa đọc được giá cấu hình thêm");
 
@@ -344,6 +344,7 @@ export async function reconcileCloudNestProvision(orderItemId: string): Promise<
       access,
       expiresAt: machine.expiresAt,
       datacenter: cloudVnRegionLabel((await readCloudVnOrderConfig(orderItemId)).region),
+      machine,
     }),
   );
   if (!delivered) return waiting("WAITING_MACHINE", "Chưa có việc giao cho đơn", machine.ipv4);

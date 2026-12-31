@@ -25,7 +25,7 @@ import {
   vnDateLabel,
   vndCost,
 } from "@/server/cloudops/cloudnest/common";
-import { priceCloudVnAddons, readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
+import { priceCloudVnSoldAddons, readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
 import { applyCloudNestMachineState, updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
 import { beginCloudOperation, finishCloudOperation } from "@/server/cloudops/operations";
 import { cloudOpsPaymentVerified } from "@/server/cloudops/payment-gate";
@@ -108,7 +108,7 @@ export async function assertCloudNestRenewalOrder(
   const plan = await readCloudNestPlan(provider, service.planCode).catch(() => undefined);
   const estimate = cloudNestRenewEstimate(machine, sku, plan);
   const addons = await readCloudVnOrderConfig(service.orderItemId);
-  const priced = await priceCloudVnAddons(sku, addons);
+  const priced = await priceCloudVnSoldAddons(sku, addons);
   const parsedRenew = parseCloudOpsVnSku(sku);
   const expected = parsedRenew && priced ? cloudOpsVnProviderChargeVnd(parsedRenew.plan, parsedRenew.term) + priced.chargeVnd : undefined;
   const salePriceVnd = variant && priced ? variant.priceVnd + priced.saleVnd : 0;
@@ -246,7 +246,7 @@ export async function renewPaidCloudNestService(renewalId: string, finish: Finis
     const estimate = cloudNestRenewEstimate(machine, renewal.sku, plan);
     if (estimate == null) return settle(renewal, "FAILED", "CloudNest không nhận chu kỳ gia hạn này");
     const addons = await readCloudVnOrderConfig(renewal.cloudService.orderItemId);
-    const priced = await priceCloudVnAddons(renewal.sku, addons);
+    const priced = await priceCloudVnSoldAddons(renewal.sku, addons);
     const expected = priced ? cloudOpsVnProviderChargeVnd(parsed.plan, parsed.term) + priced.chargeVnd : undefined;
     if (!priced || !cloudNestCostAcceptable(renewal.sku, renewal.orderItem.unitPriceVnd, estimate, expected)) {
       return settle(renewal, "FAILED", `Giá gia hạn CloudNest ${estimate.toLocaleString("vi-VN")}đ vượt ngưỡng`);

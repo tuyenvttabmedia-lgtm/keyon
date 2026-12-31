@@ -123,6 +123,8 @@ export function cloudOpsRegionLabel(code: string | null | undefined): string {
   const raw = (code ?? "").trim();
   if (!raw) return "";
   if (raw === "auto") return "Việt Nam";
+  if (raw.toLowerCase() === "hcm") return "Hồ Chí Minh";
+  if (raw.toLowerCase() === "hn") return "Hà Nội";
   const vps = VPS_DATACENTER_LABELS[raw.toUpperCase()];
   if (vps) return vps;
   const dedicated = DEDICATED_DATACENTER_LABELS[raw.toLowerCase()];

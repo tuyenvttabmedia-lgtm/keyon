@@ -14,20 +14,26 @@ import {
   cloudNestProvider,
   cloudNestResourceState,
 } from "@/server/cloudops/cloudnest/common";
-import { applyCloudNestMachineState, readCloudNestDelivery, updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
+import { applyCloudNestMachineState, cloudNestDeliveryNote, readCloudNestDelivery, updateCloudNestDelivery } from "@/server/cloudops/cloudnest/delivery";
 import { notifyCloudCustomer } from "@/server/cloudops/customer-notice";
 import { finishCloudOperation } from "@/server/cloudops/operations";
 import { beginLockedCloudOperation, cloudOpsIdempotencyKey, findConflictingCloudOperation } from "@/server/cloudops/resource-lock";
-import type { CloudProviderAdapter, ProviderMachine, ProviderMetricsRange } from "@/server/cloudops/providers/types";
+import type { CloudProviderAdapter, ProviderBackup, ProviderMachine, ProviderMetricsRange } from "@/server/cloudops/providers/types";
 import type { CustomerActor } from "@/server/org/customer-order-access";
 
 type Service = CloudService & { resources: CloudResource[] };
 type Fail = { ok: false; status: number; error: string };
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error });
 
-const LIFECYCLE_TYPES: CloudOperationType[] = ["START", "STOP", "REBOOT", "PASSWORD_RESET", "REINSTALL"];
+const LIFECYCLE_TYPES: CloudOperationType[] = ["START", "STOP", "REBOOT", "PASSWORD_RESET", "REINSTALL", "BACKUP_RESTORE"];
+export const CLOUDNEST_LIFECYCLE_TYPES = LIFECYCLE_TYPES;
 const POWER_TIMEOUT_MS = 5 * 60_000;
 const LONG_TIMEOUT_MS = 60 * 60_000;
+const RESTORE_TIMEOUT_MS = 120 * 60_000;
+const RESTORE_BOOT_WAIT_MS = 20 * 60_000;
+const REINSTALL_SETTLE_MS = 30 * 60_000;
+const SEEN_REBUILDING = "Đã ghi nhận máy đang cài lại";
+const RESTORE_FROM_RUNNING = "Khôi phục khi máy đang chạy";
 export const CLOUDNEST_CONSOLE_LEASE_MS = 90_000;
 const CONSOLE_MAX_SESSIONS = 4;
 
@@ -51,6 +57,10 @@ function customerError(error: unknown): Fail {
       return fail(429, "Bạn thao tác quá nhanh. Thử lại sau ít phút.");
     case "limit_exceeded":
       return fail(429, "Mỗi máy chỉ đổi mật khẩu tối đa 3 lần trong 24 giờ.");
+    case "backup_state_invalid":
+      return fail(409, "Chưa khôi phục được bản sao lưu này lúc này. Chờ máy ổn định rồi thử lại.");
+    case "backup_unavailable":
+      return fail(503, "Sao lưu tạm thời chưa sẵn sàng. Vui lòng thử lại sau.");
     case "vps_state_invalid":
     case "vps_not_active":
       return fail(409, "Máy đang xử lý. Chờ trạng thái ổn định rồi thử lại.");
@@ -114,7 +124,7 @@ async function prepare(service: Service, gate: "lifecycle" | "reinstall") {
   return { ...ctx, machine };
 }
 
-async function send(operation: CloudOperation, call: () => Promise<void>) {
+async function send(operation: CloudOperation, call: () => Promise<void>, reconciliationNote?: string) {
   try {
     await call();
     return null;
@@ -124,6 +134,7 @@ async function send(operation: CloudOperation, call: () => Promise<void>) {
         status: "UNKNOWN",
         safeErrorCode: "PROVIDER_TIMEOUT",
         safeErrorMessage: "Chưa xác định kết quả lệnh điều khiển",
+        reconciliationNote,
         retryEligible: false,
       });
       return fail(409, "Chưa xác định kết quả. Hệ thống sẽ đối soát trước khi gửi lại.");
@@ -203,6 +214,69 @@ export async function runCloudNestReinstall(
   const error = await send(started.operation, () => ctx.provider.reinstall(ctx.resource.providerResourceId, template));
   if (error) return error;
   await prisma.cloudResource.update({ where: { id: ctx.resource.id }, data: { providerState: "installing" } });
+  const after = await ctx.provider.readMachine(ctx.resource.providerResourceId).catch(() => null);
+  if (after && rebuilding(after)) await markRebuilding(started.operation);
+  return { ok: true as const };
+}
+
+function rebuilding(machine: ProviderMachine) {
+  return machine.resetting || machine.state === "provisioning" || machine.state === "pending";
+}
+
+async function markRebuilding(operation: CloudOperation) {
+  if (operation.reconciliationNote === SEEN_REBUILDING) return;
+  await prisma.cloudOperation.updateMany({
+    where: { id: operation.id, status: { in: ["RUNNING", "UNKNOWN", "PENDING"] } },
+    data: { reconciliationNote: SEEN_REBUILDING },
+  });
+}
+
+/** Latest stored provider event for this machine since the operation began. */
+async function eventSince(operation: CloudOperation, resource: CloudResource, events: string[]) {
+  const row = await prisma.cloudProviderWebhookEvent.findFirst({
+    where: {
+      providerAccountId: CLOUDNEST_ID,
+      providerResourceId: resource.providerResourceId,
+      event: { in: events },
+      status: { not: "IGNORED" },
+      receivedAt: { gte: operation.startedAt ?? operation.createdAt },
+    },
+    orderBy: { receivedAt: "desc" },
+    select: { event: true },
+  });
+  return row?.event ?? null;
+}
+
+export async function runCloudNestBackupRestore(service: Service, actor: CustomerActor, version: string, confirm: boolean) {
+  if (!confirm) return fail(400, "Xác nhận thao tác trước khi tiếp tục.");
+  const addons = await readCloudVnOrderConfig(service.orderItemId);
+  if (!addons.backup) return fail(409, "Máy này chưa có gói sao lưu.");
+  const ctx = await prepare(service, "lifecycle");
+  if (!ctx.ok) return ctx;
+  const { provider, resource, machine } = ctx;
+  if (!provider.readBackup || !provider.restoreBackup) return fail(409, "Thao tác này chưa mở cho máy.");
+  let backup: ProviderBackup;
+  try {
+    backup = await provider.readBackup(resource.providerResourceId);
+  } catch {
+    return fail(502, "Chưa đọc được danh sách bản sao lưu");
+  }
+  const point = backup.versions.find((row) => row.name === version);
+  if (!point) return fail(400, "Bản sao lưu này không còn. Tải lại trang để xem danh sách mới.");
+  if (!point.restorable) return fail(409, "Bản sao lưu thuộc hệ điều hành khác. Cài lại đúng hệ điều hành đó trước khi khôi phục.");
+  if (backup.busy) return fail(409, "Máy đang sao lưu hoặc khôi phục. Thử lại sau ít phút.");
+  if (!machine.code) return fail(409, "Máy chưa sẵn sàng");
+  const used = await prisma.cloudOperation.count({
+    where: { cloudServiceId: service.id, type: "BACKUP_RESTORE", status: { not: "FAILED" }, createdAt: { gt: new Date(Date.now() - DAY_MS) } },
+  });
+  if (used >= 5) return fail(429, "Mỗi máy chỉ khôi phục tối đa 5 lần trong 24 giờ.");
+  const started = await begin(service, resource, actor, "BACKUP_RESTORE", null, version);
+  if (!started.ok) return started;
+  if (machine.state === "running") {
+    await prisma.cloudOperation.update({ where: { id: started.operation.id }, data: { reconciliationNote: RESTORE_FROM_RUNNING } });
+  }
+  const error = await send(started.operation, () => provider.restoreBackup!(resource.providerResourceId, version, machine.code), machine.state === "running" ? RESTORE_FROM_RUNNING : undefined);
+  if (error) return error;
   return { ok: true as const };
 }
 
@@ -212,6 +286,7 @@ const DONE_COPY: Partial<Record<CloudOperationType, [string, string]>> = {
   REBOOT: ["Máy VPS đã khởi động lại", "Máy VPS của bạn đã khởi động lại xong."],
   PASSWORD_RESET: ["Đã đổi mật khẩu VPS", "Mật khẩu mới của máy VPS đã được cập nhật trong Tài khoản KEYON."],
   REINSTALL: ["Đã cài lại VPS", "Máy VPS đã cài lại xong. Thông tin truy cập mới có trong Tài khoản KEYON."],
+  BACKUP_RESTORE: ["Đã khôi phục VPS", "Máy VPS đã khôi phục về bản sao lưu đã chọn. Mật khẩu trở về như lúc sao lưu và đã được cập nhật trong Tài khoản KEYON."],
 };
 
 async function succeed(operation: CloudOperation, service: CloudService, resource: CloudResource) {
@@ -223,7 +298,7 @@ async function succeed(operation: CloudOperation, service: CloudService, resourc
   await finishCloudOperation(operation.id, { status: "SUCCEEDED" });
   const copy = DONE_COPY[operation.type];
   if (!copy) return;
-  const long = operation.type === "PASSWORD_RESET" || operation.type === "REINSTALL";
+  const long = operation.type === "PASSWORD_RESET" || operation.type === "REINSTALL" || operation.type === "BACKUP_RESTORE";
   await notifyCloudCustomer({
     userId: service.userId,
     email: service.customerEmail,
@@ -271,6 +346,7 @@ export async function settleCloudNestOperation(
         await finishCloudOperation(operation.id, { status: "FAILED", safeErrorCode: "PROVIDER_ERROR", safeErrorMessage: "Chưa đổi được mật khẩu", retryEligible: false });
         return;
       }
+      if (!reset && (rebuilding(machine) || event === "vps.rebuilding")) await markRebuilding(operation);
       if (machine.resetting || (machine.state !== "running" && machine.state !== "stopped")) return timeout(LONG_TIMEOUT_MS);
       if (!reset && operation.providerReference && machine.osTemplate && machine.osTemplate !== operation.providerReference) {
         return timeout(LONG_TIMEOUT_MS);
@@ -279,14 +355,69 @@ export async function settleCloudNestOperation(
       if (!access) return timeout(LONG_TIMEOUT_MS);
       const current = await readCloudNestDelivery(service.orderItemId);
       const changed = !current || current.record.password !== access.password;
-      const confirmed = reset ? event === "vps.password_reset" : event === "vps.active";
-      if (!changed && !confirmed && provider.mode !== "SANDBOX") return timeout(LONG_TIMEOUT_MS);
+      const doneEvent = reset ? "vps.password_reset" : "vps.active";
+      let confirmed = changed || event === doneEvent || provider.mode === "SANDBOX";
+      if (!confirmed) confirmed = (await eventSince(operation, resource, [doneEvent])) === doneEvent;
+      if (!confirmed && !reset) {
+        const target = operation.providerReference ?? "";
+        const switched = Boolean(target && machine.osTemplate === target && cloudOpsVnOsTemplate(service.osImage) !== target);
+        const seen = operation.reconciliationNote === SEEN_REBUILDING || (await eventSince(operation, resource, ["vps.rebuilding"])) != null;
+        // An accepted rebuild that kept the password and left no trace is closed once the machine has settled.
+        const settled = operation.status === "RUNNING" && machine.state === "running" && age > REINSTALL_SETTLE_MS;
+        confirmed = switched || (seen && machine.state === "running") || settled;
+      }
+      if (!confirmed) return timeout(LONG_TIMEOUT_MS);
       const os = reset ? service.osImage : (cloudOpsVnOsLabel(operation.providerReference ?? "") ?? service.osImage);
-      await updateCloudNestDelivery(service.orderItemId, { username: access.username, password: access.password, os });
+      await updateCloudNestDelivery(service.orderItemId, { username: access.username, password: access.password, os, note: cloudNestDeliveryNote(os, machine) });
       if (!reset) {
         await prisma.cloudService.update({ where: { id: service.id }, data: { osImage: os } });
         await prisma.cloudResource.update({ where: { id: resource.id }, data: { osImage: os } });
       }
+      return succeed(operation, service, resource);
+    }
+    case "BACKUP_RESTORE": {
+      const failed = async () => {
+        await finishCloudOperation(operation.id, { status: "FAILED", safeErrorCode: "PROVIDER_ERROR", safeErrorMessage: "Chưa khôi phục được bản sao lưu", retryEligible: false });
+        const access = await provider.readAccess(resource.providerResourceId).catch(() => null);
+        if (access) await updateCloudNestDelivery(service.orderItemId, { username: access.username, password: access.password, note: cloudNestDeliveryNote(service.osImage, machine) });
+        await notifyCloudCustomer({
+          userId: service.userId,
+          email: service.customerEmail,
+          title: `Chưa khôi phục được VPS — ${resource.hostname || resource.ipv4}`,
+          body: "Lần khôi phục bản sao lưu chưa hoàn tất. KEYON đã ghi nhận và sẽ kiểm tra. Bạn có thể gửi yêu cầu hỗ trợ trên Cloud Portal.",
+          href: `/account/assets#op-${operation.id}`,
+        });
+      };
+      const events = ["vps.restore_completed", "vps.restore_failed"];
+      const signal = event && events.includes(event) ? event : await eventSince(operation, resource, events);
+      if (signal === "vps.restore_failed") return failed();
+      const stable = !machine.resetting && (machine.state === "running" || machine.state === "stopped");
+      let done = signal === "vps.restore_completed";
+      if (!done) {
+        const backup = provider.readBackup ? await provider.readBackup(resource.providerResourceId).catch(() => null) : null;
+        if (!backup) return timeout(RESTORE_TIMEOUT_MS);
+        const startedAt = (operation.startedAt ?? operation.createdAt).getTime();
+        const previous = await prisma.cloudOperation.findFirst({
+          where: { cloudServiceId: service.id, type: "BACKUP_RESTORE", id: { not: operation.id }, finishedAt: { not: null } },
+          orderBy: { finishedAt: "desc" },
+          select: { finishedAt: true },
+        });
+        const since = Math.max(startedAt - 60_000, previous?.finishedAt?.getTime() ?? 0);
+        const job = backup.jobs.find((row) => row.op === "restore" && (!row.version || row.version === operation.providerReference) && row.createdAt && row.createdAt.getTime() >= since);
+        if (job?.status === "failed" || job?.status === "cancelled") return failed();
+        if (backup.busy && backup.busyOp !== "backup") return timeout(RESTORE_TIMEOUT_MS);
+        if (job?.status === "ok") {
+          done = !(machine.state === "stopped" && operation.reconciliationNote === RESTORE_FROM_RUNNING && age < RESTORE_BOOT_WAIT_MS);
+        } else if (!job && provider.mode === "SANDBOX") {
+          done = true;
+        } else if (!job && operation.status === "UNKNOWN" && age > 10 * 60_000 && stable) {
+          return timeout(0);
+        }
+      }
+      if (!done || !stable) return timeout(RESTORE_TIMEOUT_MS);
+      const access = await provider.readAccess(resource.providerResourceId).catch(() => null);
+      if (!access) return timeout(RESTORE_TIMEOUT_MS);
+      await updateCloudNestDelivery(service.orderItemId, { username: access.username, password: access.password, note: cloudNestDeliveryNote(service.osImage, machine) });
       return succeed(operation, service, resource);
     }
     default:
@@ -387,19 +518,40 @@ export async function touchCloudNestConsole(actor: CustomerActor, serviceId: str
 export async function refreshCloudNestService(serviceId: string) {
   const service = await prisma.cloudService.findUnique({ where: { id: serviceId }, include: { resources: { take: 1 } } });
   const resource = service?.resources[0];
-  if (!service || !resource || service.providerAccountId !== CLOUDNEST_ID) return;
+  if (!service || !resource || service.providerAccountId !== CLOUDNEST_ID) return null;
   const open = await findConflictingCloudOperation(service.id);
   const stale = !resource.lastSyncedAt || Date.now() - resource.lastSyncedAt.getTime() > 60_000;
-  if (!open && !stale) return;
+  if (!open && !stale) return null;
   const provider = await cloudNestProvider();
-  if (!provider) return;
+  if (!provider) return null;
   try {
     const machine = await provider.readMachine(resource.providerResourceId);
     await applyCloudNestMachineState(resource.id, machine);
     if (open && LIFECYCLE_TYPES.includes(open.type)) await settleCloudNestOperation(open, service, resource, provider, machine);
+    return machine;
   } catch {
     // Keep the last known state.
+    return null;
   }
+}
+
+/** Live details for the owner's detail page. The caller has already checked ownership. */
+export async function readCloudNestDetail(
+  service: Service,
+  want: { machine: boolean; backup: boolean },
+  known?: ProviderMachine | null,
+) {
+  const resource = service.resources[0];
+  const none = { machine: known ?? null, backup: null as ProviderBackup | null };
+  if (!resource || service.providerAccountId !== CLOUDNEST_ID || service.status === "CANCELLED") return none;
+  if ((!want.machine || known) && !want.backup) return none;
+  const provider = await cloudNestProvider();
+  if (!provider) return none;
+  const [machine, backup] = await Promise.all([
+    known ?? (want.machine ? provider.readMachine(resource.providerResourceId).catch(() => null) : null),
+    want.backup && provider.readBackup ? provider.readBackup(resource.providerResourceId).catch(() => null) : null,
+  ]);
+  return { machine, backup };
 }
 
 export function isCloudNestLifecycleOperation(type: CloudOperationType) {

@@ -53,7 +53,7 @@ export default async function RegisterPage({
 
   return (
     <AuthSplitShell
-      headline={portal ? "Tạo tài khoản để vào Cloud Portal" : "Tạo Tài khoản KEYON"}
+      headline={next?.startsWith("/products/") ? "Tạo tài khoản để đặt VPS" : portal ? "Tạo tài khoản để vào Cloud Portal" : "Tạo Tài khoản KEYON"}
       subtext={
         portal
           ? "Tạo Tài khoản KEYON để quản lý VPS, Hosting và đơn dịch vụ cloud."

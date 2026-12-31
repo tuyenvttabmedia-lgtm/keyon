@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
+import { retryOvhAutoRenewOff } from "@/server/cloudops/ovh-autorenew";
 import {
   CLOUDOPS_PROVIDER_ACCOUNT_ID,
   OvhHttpError,
@@ -176,6 +177,10 @@ export async function syncCloudOpsResources(): Promise<CloudOpsSyncResult> {
           },
         });
         synced += 1;
+        if (resource.cloudService.status === "ACTIVE") {
+          await retryOvhAutoRenewOff(credentials, hosting ? "hosting" : "dedicated", name, infos, resource.cloudService.createdAt)
+            .catch(() => undefined);
+        }
       } catch (error) {
         const status = error instanceof OvhHttpError ? error.status : 0;
         await prisma.cloudResource.update({

@@ -311,7 +311,7 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
           serviceName: vps.serviceName.trim(),
           ipv4: vps.ipv4.trim(),
           os,
-          datacenter: hosting ? vps.accessHost.trim() : cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle),
+          datacenter: hosting ? vps.accessHost.trim() : cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle, selected.variantSku),
           username: vps.username.trim(),
           password: vps.password,
           expiresOn: vps.expiresOn,
@@ -859,7 +859,7 @@ export function InboxWorkspace({ jobs, kpi, completed, staffLabel }: Props) {
                         <p className={`mt-1 ${FIELD_CAPTION_CLASS}`}>
                           {hostingJob
                             ? `Tên miền: ${cloudOpsHostingDomainFromTitle(selected.orderTitle) ?? "—"}.`
-                            : `Hệ điều hành đơn: ${cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku) ?? "—"} · Datacenter ${cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle)}.`}{" "}
+                            : `Hệ điều hành đơn: ${cloudOpsOsFromOrderTitle(selected.orderTitle, selected.variantSku) ?? "—"} · Datacenter ${cloudOpsDatacenterLabelFromOrderTitle(selected.orderTitle, selected.variantSku)}.`}{" "}
                           Cấp phát live chỉ chạy khi đã được bật. Nếu lần cấp phát lỗi hoặc chưa xác định, đối soát trước khi thử lại.
                         </p>
                         {selected.provisionStatus ? (

@@ -3,7 +3,7 @@ import { readPortalSession } from "@/server/cloudops/portal-session";
 import { getCustomerCloudService } from "@/server/cloudops/access";
 import { listCloudOperations } from "@/server/cloudops/operations";
 import { cloudOperationLabel, cloudOperationStatusLabel } from "@/server/cloudops/portal-view";
-import { portalCustomerActionError } from "@/lib/portal-copy";
+import { portalCustomerActionError, portalOperationMessage } from "@/lib/portal-copy";
 
 export async function GET(
   _req: Request,
@@ -25,7 +25,7 @@ export async function GET(
       type: cloudOperationLabel(row.type),
       status: cloudOperationStatusLabel(row.status),
       createdAt: row.createdAt.toISOString(),
-      message: row.safeErrorMessage ? portalCustomerActionError(row.safeErrorMessage) : null,
+      message: portalOperationMessage(row),
     })),
   });
 }

@@ -13,7 +13,8 @@ import {
   sortCloudOpsRegions,
   type CloudOpsRegionOption,
 } from "@/lib/cloudops-regions";
-import { CLOUDOPS_OVH_ENDPOINT } from "@/server/cloudops/ovh-client";
+import { cloudOpsLiveProvisionEnabled } from "@/server/cloudops/gates";
+import { CLOUDOPS_OVH_ENDPOINT, ovhTransportMocked } from "@/server/cloudops/ovh-client";
 
 const WINDOWS_OS = CLOUDOPS_WINDOWS_DEFAULT_OS;
 const DEDICATED_SELL_DATACENTERS = ["ynm", "sgp", "syd"] as const;
@@ -32,7 +33,21 @@ function asString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+/** Live sales need confirmed stock. The Mumbai fallback only serves environments without live provisioning. */
+function fallbackAllowed() {
+  return !cloudOpsLiveProvisionEnabled() || ovhTransportMocked();
+}
+
 async function ovhPublicGet(path: string): Promise<unknown> {
+  try {
+    return await ovhPublicGetOnce(path);
+  } catch (error) {
+    if (fallbackAllowed() || (error instanceof Error && (error.name === "TimeoutError" || /\(4\d\d\)/.test(error.message)))) throw error;
+    return ovhPublicGetOnce(path);
+  }
+}
+
+async function ovhPublicGetOnce(path: string): Promise<unknown> {
   const response = await fetch(`${CLOUDOPS_OVH_ENDPOINT}${path}`, {
     method: "GET",
     signal: AbortSignal.timeout(20_000),
@@ -49,7 +64,7 @@ function fallbackVpsRegions(): CloudOpsRegionOption[] {
     ["YNM", "SGP", "SYD", "BHS", "DE", "GRA", "SBG", "UK", "WAW", "EU-SOUTH-MIL", "EU-WEST-RBX"].map((code) => ({
       code,
       label: cloudOpsRegionLabel(code),
-      available: code === CLOUDOPS_PILOT_DATACENTER,
+      available: code === CLOUDOPS_PILOT_DATACENTER && fallbackAllowed(),
     })),
   );
 }
@@ -155,7 +170,7 @@ export async function readDedicatedPlanRegions(planBase: string): Promise<{ regi
       regions: DEDICATED_SELL_DATACENTERS.map((code) => ({
         code,
         label: cloudOpsRegionLabel(code),
-        available: code === "ynm",
+        available: code === "ynm" && fallbackAllowed(),
       })),
     };
   }
@@ -166,7 +181,7 @@ export async function assertDedicatedDatacenterAvailable(input: { planCode: stri
   const code = input.datacenter.trim().toLowerCase();
   const match = offer.regions.find((item) => item.code === code);
   if (!match) return null;
-  if (!offer.live) return code === "ynm" ? match : null;
+  if (!offer.live) return code === "ynm" && fallbackAllowed() ? match : null;
   return match.available ? match : null;
 }
 
@@ -237,7 +252,7 @@ export async function assertVpsDatacenterAvailable(input: {
   });
   const match = offer.regions.find((item) => item.code === code);
   if (!match) return null;
-  if (!offer.live) return code === CLOUDOPS_PILOT_DATACENTER ? match : null;
+  if (!offer.live) return code === CLOUDOPS_PILOT_DATACENTER && fallbackAllowed() ? match : null;
   return match.available ? match : null;
 }
 

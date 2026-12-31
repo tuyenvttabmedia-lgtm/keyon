@@ -35,7 +35,7 @@ function specs(plan: CloudOpsVnPlan, family: "linux" | "windows") {
 function productCopy(family: "linux" | "windows") {
   const windows = family === "windows";
   const name = windows ? "Cloud VPS Windows Việt Nam" : "Cloud VPS Việt Nam";
-  const os = windows ? "Windows Server" : "Ubuntu, Debian, AlmaLinux hoặc Alpine Linux";
+  const os = windows ? "Windows Server" : "Ubuntu, Debian hoặc AlmaLinux";
   const access = windows ? "Remote Desktop" : "SSH";
   const short = `${name} đặt tại Việt Nam, tự động bàn giao sau thanh toán. Chọn cấu hình, hệ điều hành và thời hạn 1, 6 hoặc 12 tháng.`;
   return {

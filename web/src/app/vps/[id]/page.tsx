@@ -9,13 +9,14 @@ import { CopyValue } from "../copy-value";
 import { cloudRenewalOffers } from "@/server/cloudops/renewal";
 import { cloudOpsDatacenterLabel } from "@/server/cloudops/sellable";
 import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID } from "@/lib/cloudops-providers";
-import { cloudOpsVnOsFor, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
-import { cloudVnEffectiveResources, cloudVnRegionLabel } from "@/lib/cloudops-vn-addons";
-import { readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
+import { cloudOpsVnDesktopUser, cloudOpsVnOsFor, parseCloudOpsVnSku } from "@/lib/cloudops-vn";
+import { cloudVnBackupLabel, cloudVnBackupRetention, cloudVnEffectiveResources, cloudVnRegionLabel } from "@/lib/cloudops-vn-addons";
+import { cloudVnOsChoices, readCloudVnOrderConfig } from "@/server/cloudops/cloudnest/addons";
 import { cloudNestGateOpen, cloudNestProvider, vnDateLabel } from "@/server/cloudops/cloudnest/common";
-import { refreshCloudNestService } from "@/server/cloudops/cloudnest/lifecycle";
+import { readCloudNestDetail, refreshCloudNestService } from "@/server/cloudops/cloudnest/lifecycle";
+import { readMappedVnPlan } from "@/server/cloudops/providers";
 import { cloudNestDeleteAfter } from "@/server/cloudops/cloudnest/renewal";
-import { VnConsole, VnMetrics, VnOperationWatcher, VnPasswordReset, VnReinstall } from "./vn-actions";
+import { VnBackup, VnConsole, VnMetrics, VnOperationWatcher, VnPasswordReset, VnReinstall, type VnBackupView } from "./vn-actions";
 import { cloudOpsProviderStateLabel } from "@/server/cloudops/sync";
 import { readCustomerCloudRecovery } from "@/server/cloudops/recovery";
 import { listCloudOperations } from "@/server/cloudops/operations";
@@ -23,7 +24,7 @@ import { cloudRenewalEligible, cloudServiceInGrace, cloudServiceLifecycleLabel }
 import { cloudOpsBillingCycleLabel, cloudOpsDurationLabel } from "@/lib/cloudops-renewal";
 import { cloudOpsGraceHours } from "@/server/cloudops/gates";
 import { cloudOrderPaymentLabel, cloudRenewalStatusLabel, cloudResourceStatusLabel } from "@/lib/cloudops-labels";
-import { portalCustomerActionError, portalTicketRelatedToService } from "@/lib/portal-copy";
+import { portalOperationMessage, portalTicketRelatedToService } from "@/lib/portal-copy";
 import {
   cloudOperationLabel,
   cloudOperationStatusLabel,
@@ -50,6 +51,10 @@ import { VpsDetailNav } from "./detail-nav";
 
 export const dynamic = "force-dynamic";
 
+function vnTime(date: Date | null | undefined) {
+  return date ? date.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+}
+
 export default async function VpsPortalDetailPage({
   params,
 }: {
@@ -61,8 +66,8 @@ export default async function VpsPortalDetailPage({
   let service = await getCustomerCloudService(actor, id);
   if (!service) notFound();
   const vn = service.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID;
+  const vnKnown = vn ? await refreshCloudNestService(service.id) : null;
   if (vn) {
-    await refreshCloudNestService(service.id);
     service = (await getCustomerCloudService(actor, id)) ?? service;
   }
   if (service.family !== "VPS") {
@@ -106,7 +111,7 @@ export default async function VpsPortalDetailPage({
           type: row.type,
           status: row.status,
           createdAt: row.createdAt,
-          safeErrorMessage: row.safeErrorMessage,
+          safeErrorMessage: portalOperationMessage(row),
         }))}
         tickets={relatedTickets}
       />
@@ -141,7 +146,31 @@ export default async function VpsPortalDetailPage({
   const vnLifecycle = Boolean(vnProvider && cloudNestGateOpen(vnProvider, "lifecycle"));
   const vnReinstall = Boolean(vnProvider && cloudNestGateOpen(vnProvider, "reinstall"));
   const vnBusy = vn && operations.some((row) => row.status === "RUNNING" || row.status === "UNKNOWN" || row.status === "PENDING");
-  const vnOsFit = vnPlan && vnResources ? cloudOpsVnOsFor(vnResources, vnPlan.family) : [];
+  const vnMapping = vn ? await readMappedVnPlan(service.sku) : null;
+  const vnOffered = vnMapping && vnAddons ? cloudVnOsChoices(service.sku, vnMapping.osImages, vnAddons) : [];
+  const vnOsFit = vnPlan && vnResources ? cloudOpsVnOsFor(vnResources, vnPlan.family).filter((os) => vnOffered.includes(os.label)) : [];
+  const vnDetail = vn && vnAddons ? await readCloudNestDetail(service, { machine: vnAddons.addIp > 0, backup: Boolean(vnAddons.backup) && usable }, vnKnown) : null;
+  const vnDesktop = vn ? vnDetail?.machine?.desktopUser || cloudOpsVnDesktopUser(service.osImage) : "";
+  const vnIps = vnDetail?.machine?.extraIps ?? [];
+  const vnBackup = vnDetail?.backup ?? null;
+  const vnJob = vnBackup?.jobs.find((job) => job.status === "queued" || job.status === "running");
+  const vnBackupView: VnBackupView | null =
+    vnAddons?.backup && usable
+      ? {
+          plan: cloudVnBackupLabel(vnAddons.backup),
+          retention: cloudVnBackupRetention(vnAddons.backup),
+          readable: Boolean(vnBackup),
+          active: Boolean(vnBackup && vnBackup.status !== "off"),
+          failing: vnBackup?.failing ?? false,
+          working: vnBackup?.busy || vnJob
+            ? `${(vnJob?.op ?? vnBackup?.busyOp) === "restore" ? "Đang khôi phục bản sao lưu" : "Đang sao lưu"}${vnJob?.percent ? ` (${vnJob.percent}%)` : ""}…`
+            : "",
+          schedule: vnBackup?.hour != null ? `Hằng ngày, khoảng ${String(vnBackup.hour).padStart(2, "0")}:00` : "Hằng ngày",
+          lastOk: vnTime(vnBackup?.lastOkAt),
+          nextRun: vnTime(vnBackup?.nextRunAt),
+          points: (vnBackup?.versions ?? []).map((row) => ({ id: row.name, at: vnTime(row.createdAt) || row.name, os: row.os, manual: row.manual, restorable: row.restorable })),
+        }
+      : null;
   const vnOsGroups = vnPlan
     ? [...new Set(vnOsFit.map((os) => os.group))].map((group) => ({
         group,
@@ -152,6 +181,7 @@ export default async function VpsPortalDetailPage({
     ["#overview", "Tổng quan & trạng thái"],
     ["#power", "Điều khiển máy chủ"],
     ...(usable ? ([["#metrics", "Tài nguyên"]] as const) : []),
+    ...(vnBackupView ? ([["#backup", "Sao lưu & khôi phục"]] as const) : []),
     ...(usable && vnLifecycle ? ([["#console", "Console"], ["#password", "Đổi mật khẩu"]] as const) : []),
     ...(usable && vnReinstall ? ([["#reinstall", "Cài lại máy"]] as const) : []),
     ["#renew", "Gia hạn & thời hạn"],
@@ -269,13 +299,44 @@ export default async function VpsPortalDetailPage({
           {vnAddons?.backup ? (
             <div>
               <dt className={FORM_LABEL_CLASS}>Sao lưu</dt>
-              <dd className={FIELD_VALUE_CLASS}>{vnAddons.backup === "30d" ? "Giữ 30 ngày" : "Giữ 7 ngày"}</dd>
+              <dd className={FIELD_VALUE_CLASS}>{cloudVnBackupRetention(vnAddons.backup)}</dd>
             </div>
           ) : null}
-          {vnAddons?.addIp ? (
+          {vnDesktop ? (
+            <div>
+              <dt className={FORM_LABEL_CLASS}>Remote Desktop</dt>
+              <dd>
+                <CopyValue value={vnDesktop} label="tài khoản Remote Desktop" />
+                <span className={`block ${CARD_META_CLASS}`}>Cổng 3389, dùng chung mật khẩu với root. Tài khoản root dùng cho SSH.</span>
+              </dd>
+            </div>
+          ) : null}
+          {vnDetail?.machine?.remotePort ? (
+            <div>
+              <dt className={FORM_LABEL_CLASS}>{vnPlan?.family === "windows" ? "Cổng Remote Desktop" : "Cổng SSH"}</dt>
+              <dd className={FIELD_VALUE_CLASS}>{vnDetail.machine.remotePort}</dd>
+            </div>
+          ) : null}
+          {vnAddons?.addIp || vnIps.length ? (
             <div>
               <dt className={FORM_LABEL_CLASS}>IPv4 thêm</dt>
-              <dd className={FIELD_VALUE_CLASS}>{vnAddons.addIp}</dd>
+              <dd className={FIELD_VALUE_CLASS}>
+                {vnIps.map((row) => (
+                  <div key={row.ip} className="mb-1">
+                    <CopyValue value={row.ip} label={`IPv4 ${row.ip}`} />
+                    {row.configured ? null : (
+                      <span className={`block ${CARD_META_CLASS}`}>
+                        Chưa cấu hình trong máy{row.prefix != null ? ` · /${row.prefix}` : ""}{row.gateway ? ` · Gateway ${row.gateway}` : ""}
+                      </span>
+                    )}
+                  </div>
+                ))}
+                {(vnAddons?.addIp ?? 0) > vnIps.length ? (
+                  <span className={`block ${CARD_META_CLASS}`}>
+                    {vnDetail?.machine ? `Đang cấp ${(vnAddons?.addIp ?? 0) - vnIps.length} IPv4` : `${vnAddons?.addIp} IPv4. Chưa tải được địa chỉ, tải lại trang sau ít phút.`}
+                  </span>
+                ) : null}
+              </dd>
             </div>
           ) : null}
           <div>
@@ -491,7 +552,7 @@ export default async function VpsPortalDetailPage({
               <li key={row.id} className={CARD_META_CLASS}>
                 {row.createdAt.toLocaleString("vi-VN")} · {cloudOperationLabel(row.type)} · {cloudOperationStatusLabel(row.status)}
                 {row.status === "UNKNOWN" || row.status === "RUNNING" ? " · Đang xử lý, chưa gửi lại" : ""}
-                {row.safeErrorMessage ? ` · ${portalCustomerActionError(row.safeErrorMessage)}` : ""}
+                {portalOperationMessage(row) ? ` · ${portalOperationMessage(row)}` : ""}
               </li>
             ))}
           </ul>
@@ -501,6 +562,7 @@ export default async function VpsPortalDetailPage({
         usable ? (
           <>
             <VnMetrics serviceId={service.id} />
+            {vnBackupView ? <VnBackup serviceId={service.id} view={vnBackupView} canRestore={vnLifecycle} disabled={vnBusy} /> : null}
             {vnLifecycle ? <VnConsole serviceId={service.id} disabled={vnBusy || resource?.providerState !== "running"} /> : null}
             {vnLifecycle ? <VnPasswordReset serviceId={service.id} disabled={vnBusy} /> : null}
             {vnReinstall ? <VnReinstall serviceId={service.id} current={service.osImage} groups={vnOsGroups} disabled={vnBusy} /> : null}

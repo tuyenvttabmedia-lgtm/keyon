@@ -11,10 +11,10 @@ export function cloudNestKeyMode(apiKey: string): CloudProviderMode | null {
 
 const ID = "[A-Za-z0-9_-]{1,64}";
 const GET_PATH = new RegExp(
-  `^/api/v1/(?:balance|plans|categories|os|regions|addons|vps(?:\\?limit=\\d{1,3}&offset=\\d{1,6})?|vps/${ID}(?:/(?:console|metrics\\?range=(?:1h|24h|7d)))?|webhooks/deliveries)$`,
+  `^/api/v1/(?:balance|plans|categories|os|regions|addons|vps(?:\\?limit=\\d{1,3}&offset=\\d{1,6})?|vps/${ID}(?:/(?:console|backup|metrics\\?range=(?:1h|24h|7d)))?|webhooks/deliveries)$`,
 );
 const POST_PATH = new RegExp(
-  `^/api/v1/(?:quote|vps|vps/${ID}/(?:action|rebuild|reset-password|renew|auto-renew|suspend|unsuspend))$`,
+  `^/api/v1/(?:quote|vps|vps/${ID}/(?:action|rebuild|backup/restore|reset-password|renew|auto-renew|suspend|unsuspend))$`,
 );
 const PAID_PATH = new RegExp(`^/api/v1/vps(?:/${ID}/renew)?$`);
 
@@ -115,6 +115,16 @@ export function parseCloudNestTime(value: unknown): Date | null {
   if (!match) return null;
   const date = new Date(`${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:00+07:00`);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Backup timestamps are ISO 8601. */
+export function parseCloudNestAnyTime(value: unknown): Date | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const local = parseCloudNestTime(value);
+  if (local) return local;
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value.trim())) return null;
+  const date = new Date(value.trim());
+  return Number.isNaN(date.getTime()) || date.getUTCFullYear() < 2000 ? null : date;
 }
 
 export function verifyCloudNestWebhook(rawBody: string, header: string | null, secret: string, nowMs = Date.now()) {

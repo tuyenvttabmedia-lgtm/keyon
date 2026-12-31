@@ -148,7 +148,7 @@ export async function loadCheckoutContext(orderId: string): Promise<LoadedChecko
                     : cloudOpsOsFromOrderTitle(line.title, line.variant.sku),
                   isCloudOpsHostingSku(line.variant.sku)
                     ? null
-                    : cloudOpsDatacenterLabelFromOrderTitle(line.title),
+                    : cloudOpsDatacenterLabelFromOrderTitle(line.title, line.variant.sku),
                   "KEYON xử lý sau khi thanh toán",
                 ]
                   .filter(Boolean)

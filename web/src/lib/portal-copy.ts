@@ -3,7 +3,7 @@ import { cloudCategoryHrefForSlug, isRetiredCloudProductSlug } from "@/lib/cloud
 export function portalCustomerActionError(error: string | null | undefined) {
   const value = (error ?? "").trim();
   if (!value) return "Chưa thực hiện được thao tác trên máy";
-  if (/cloudnest/i.test(value)) return "KEYON đang xử lý thao tác này. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.";
+  if (/cloudnest|ovh|giá vốn|cao hơn giá bán/i.test(value)) return "KEYON đang xử lý thao tác này. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.";
   if (value === "Unauthorized") return "Phiên đăng nhập đã hết. Đăng nhập lại để tiếp tục.";
   if (value === "Too many requests") return "Bạn thao tác quá nhanh. Thử lại sau ít phút.";
   if (value === "Thao tác vòng đời máy đang tắt") {
@@ -25,6 +25,22 @@ export function portalCustomerActionError(error: string | null | undefined) {
     return "Chưa thực hiện được thao tác. Liên hệ hỗ trợ KEYON trong giờ làm việc.";
   }
   return value;
+}
+
+const INTERNAL_OPERATIONS = new Set(["PROVISION", "SYNC", "CATALOG_SYNC", "RENEW", "HANDOFF_BACKFILL", "READY_CHECK", "FX_REFRESH"]);
+
+/** Notes of internal operations carry provider and cost details meant for staff. */
+export function portalOperationMessage(row: { type: string; status: string; safeErrorMessage?: string | null }) {
+  if (!row.safeErrorMessage) return null;
+  if (!INTERNAL_OPERATIONS.has(row.type)) return portalCustomerActionError(row.safeErrorMessage);
+  if (row.status === "SUCCEEDED") return null;
+  if (row.type === "RENEW") {
+    return row.status === "FAILED"
+      ? "Gia hạn chưa hoàn tất. KEYON đang kiểm tra và sẽ xử lý tiếp."
+      : "KEYON đang xác nhận kết quả gia hạn.";
+  }
+  if (row.type === "PROVISION") return "KEYON đang xử lý việc cấp dịch vụ cho bạn.";
+  return "KEYON đang xử lý thao tác này.";
 }
 
 export function portalAuthHref(

@@ -9,7 +9,7 @@ import {
 } from "@/lib/cloudops-vn-addons";
 import { cloudOpsVnProviderChargeVnd } from "@/lib/cloudops-vn";
 import { openCloudOpsAlert } from "@/server/cloudops/alerts";
-import { cloudVnOsChoices, priceCloudVnAddons } from "@/server/cloudops/cloudnest/addons";
+import { cloudVnOsChoices, cloudVnRegionFull, priceCloudVnAddons } from "@/server/cloudops/cloudnest/addons";
 import {
   cloudNestCostAcceptable,
   cloudNestErrorCode,
@@ -23,6 +23,8 @@ import { readMappedVnPlan } from "@/server/cloudops/providers";
 import type { CloudOpsCheckoutOffer } from "@/server/cloudops/sellable";
 
 const UNAVAILABLE = "Gói VPS này tạm thời chưa nhận đơn mới. Vui lòng thử lại sau.";
+const regionFull = (region: string) =>
+  new AppError(`Khu vực ${cloudVnRegionLabel(region)} tạm hết chỗ. Vui lòng chọn "Tự động" hoặc khu vực khác.`, 409, "REGION_FULL");
 
 export async function cloudNestSkuSellable(sku: string) {
   const mapping = await readMappedVnPlan(sku);
@@ -69,6 +71,7 @@ export async function assertCloudNestCheckout(input: {
   const priced = input.renewal
     ? { saleVnd: 0, chargeVnd: 0, regionLabel: cloudVnRegionLabel(addons.region) }
     : await priceCloudVnAddons(input.sku, addons);
+  if (!priced && (await cloudVnRegionFull(addons.region))) throw regionFull(addons.region);
   if (!priced) throw new AppError(UNAVAILABLE, 503, "CLOUD_UNAVAILABLE");
 
   const osImage = input.osImage?.trim() ?? "";
@@ -109,6 +112,10 @@ export async function assertCloudNestCheckout(input: {
     } catch (error) {
       if (error instanceof AppError) throw error;
       if (cloudNestErrorCode(error) === "invalid_os") throw new AppError("Hệ điều hành này hiện chưa khả dụng.", 400, "OS_REQUIRED");
+      if (addons.region !== "auto" && cloudNestErrorCode(error) === "no_capacity") throw regionFull(addons.region);
+      if (addons.backup && cloudNestErrorCode(error) === "backup_unavailable") {
+        throw new AppError("Gói sao lưu tạm thời chưa khả dụng. Vui lòng bỏ sao lưu hoặc thử lại sau.", 409, "BACKUP_UNAVAILABLE");
+      }
       await openCloudOpsAlert({
         level: "warn",
         code: "CLOUDNEST_CHECKOUT_BLOCKED",

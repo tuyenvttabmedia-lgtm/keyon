@@ -344,12 +344,16 @@ export default async function VpsPortalHomePage() {
                 <Link href={`/${data.focus.id}#console`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
                   Console
                 </Link>
-                <Link href={`/${data.focus.id}#snapshot`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
-                  Ảnh chụp
-                </Link>
-                <Link href={`/${data.focus.id}#backup`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
-                  Sao lưu
-                </Link>
+                {data.focus.hasSnapshot ? (
+                  <Link href={`/${data.focus.id}#snapshot`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
+                    Ảnh chụp
+                  </Link>
+                ) : null}
+                {data.focus.hasBackup ? (
+                  <Link href={`/${data.focus.id}#backup`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
+                    Sao lưu
+                  </Link>
+                ) : null}
                 <Link href={`/${data.focus.id}#request`} className={`rounded-xl border border-border px-3 py-3 ${BODY_CLASS} ${ELEVATION_NONE}`}>
                   Yêu cầu hỗ trợ
                 </Link>

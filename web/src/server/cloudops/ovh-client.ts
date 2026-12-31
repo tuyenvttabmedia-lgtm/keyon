@@ -123,7 +123,7 @@ async function ovhSigned(
   try {
     return await ovhSignedOnce(credentials, method, path, body, timeoutMs);
   } catch (error) {
-    if (!transportMocked && error instanceof OvhHttpError && error.message === "OVH response interrupted") {
+    if (!transportMocked && error instanceof OvhHttpError && (error.message === "OVH response interrupted" || error.message === "OVH unreachable")) {
       return ovhSignedOnce(credentials, method, path, body, timeoutMs);
     }
     throw error;
@@ -270,5 +270,7 @@ export async function ovhProvisionCall(
 ): Promise<unknown> {
   assertOvhProvisionCall(method, path);
   const body = method === "POST" ? JSON.stringify(payload ?? {}) : "";
-  return ovhSigned(credentials, method, path, body, method === "POST" ? 25_000 : 15_000);
+  // Cart offer lists regularly take more than ten seconds.
+  const timeoutMs = method === "POST" ? 25_000 : path.startsWith("/order/cart/") ? 40_000 : 15_000;
+  return ovhSigned(credentials, method, path, body, timeoutMs);
 }

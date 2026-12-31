@@ -58,6 +58,33 @@ export type ProviderMachine = {
   termMonths: number | null;
   termLocked: boolean;
   renewPrice: ProviderMoney | null;
+  remotePort?: number | null;
+  desktopUser?: string;
+  extraIps?: ProviderExtraIp[];
+};
+
+export type ProviderExtraIp = { ip: string; prefix: number | null; gateway: string; configured: boolean };
+
+export type ProviderBackupJob = {
+  op: "backup" | "restore";
+  status: "queued" | "running" | "ok" | "failed" | "cancelled";
+  percent: number | null;
+  version: string;
+  createdAt: Date | null;
+};
+
+/** Backup view without provider prices. */
+export type ProviderBackup = {
+  status: "off" | "trial" | "active" | "cancelled";
+  tier: "" | "7d" | "30d";
+  hour: number | null;
+  nextRunAt: Date | null;
+  lastOkAt: Date | null;
+  busy: boolean;
+  busyOp: string;
+  failing: boolean;
+  versions: Array<{ name: string; createdAt: Date | null; manual: boolean; os: string; restorable: boolean }>;
+  jobs: ProviderBackupJob[];
 };
 
 export type ProviderAccess = { username: string; password: string };
@@ -107,6 +134,8 @@ export interface CloudProviderAdapter {
   power(id: string, action: "start" | "stop" | "reboot"): Promise<void>;
   resetPassword(id: string): Promise<void>;
   reinstall(id: string, osTemplate: string): Promise<void>;
+  readBackup?(id: string): Promise<ProviderBackup>;
+  restoreBackup?(id: string, version: string, machineCode: string): Promise<void>;
   metrics(id: string, range: ProviderMetricsRange): Promise<ProviderMetrics>;
   console(id: string): Promise<ProviderConsole>;
 }

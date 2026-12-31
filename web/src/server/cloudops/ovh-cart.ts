@@ -124,13 +124,16 @@ export function ovhCheckoutPrice(value: unknown) {
   };
 }
 
+export async function ovhCostRateVnd() {
+  const fx = await readLatestCloudFx();
+  return fx.snapshot?.rateVnd && fx.snapshot.rateVnd > 0 ? fx.snapshot.rateVnd : FALLBACK_USD_VND;
+}
+
 /** Refuses a provider charge that is missing or higher than what the customer paid. */
 export async function assertOvhCostWithinSale(input: { currency: string; amountCents: number | null }, salePriceVnd: number) {
   if (input.amountCents == null || input.amountCents <= 0) throw new Error("OVHcloud chưa trả giá cho đơn này");
   if (input.currency.toUpperCase() !== "USD") throw new Error("Đơn vị tiền của OVHcloud không khớp");
-  const fx = await readLatestCloudFx();
-  const rate = fx.snapshot?.rateVnd && fx.snapshot.rateVnd > 0 ? fx.snapshot.rateVnd : FALLBACK_USD_VND;
-  const costVnd = estimateCostVnd(input.amountCents, rate);
+  const costVnd = estimateCostVnd(input.amountCents, await ovhCostRateVnd());
   if (costVnd > salePriceVnd) {
     throw new Error(`Giá OVHcloud khoảng ${costVnd.toLocaleString("vi-VN")}đ cao hơn giá bán`);
   }

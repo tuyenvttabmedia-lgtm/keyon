@@ -9,7 +9,7 @@ import {
   serializeCloudOpsManualRecord,
   type CloudOpsManualRecord,
 } from "@/lib/cloudops-manual-delivery";
-import { CLOUDOPS_VN_DELETE_AFTER_DAYS, CLOUDOPS_VN_REGION_LABEL } from "@/lib/cloudops-vn";
+import { CLOUDOPS_VN_DELETE_AFTER_DAYS, CLOUDOPS_VN_REGION_LABEL, cloudOpsVnDesktopUser } from "@/lib/cloudops-vn";
 import { DAY_MS, cloudNestHostname, syncCloudNestResource, vnDate, vnDateLabel } from "@/server/cloudops/cloudnest/common";
 import { notifyCloudCustomer } from "@/server/cloudops/customer-notice";
 import type { ProviderAccess, ProviderMachine } from "@/server/cloudops/providers/types";
@@ -19,6 +19,17 @@ import { enqueueEmail } from "@/server/queue";
 
 const log = childLogger("cloudnest-delivery");
 
+/** Access details the customer needs besides the main login. */
+export function cloudNestDeliveryNote(os: string, machine?: Pick<ProviderMachine, "desktopUser" | "remotePort" | "extraIps"> | null) {
+  const parts: string[] = [];
+  const desktop = machine?.desktopUser || cloudOpsVnDesktopUser(os);
+  if (machine?.remotePort) parts.push(`Cổng ${os.startsWith("Windows") ? "Remote Desktop" : "SSH"}: ${machine.remotePort}.`);
+  if (desktop) parts.push(`Remote Desktop: cổng 3389, tài khoản ${desktop}, dùng chung mật khẩu với root. Tài khoản root chỉ dùng cho SSH.`);
+  const extra = machine?.extraIps ?? [];
+  if (extra.length) parts.push(`IPv4 thêm: ${extra.map((row) => row.ip).join(", ")}.`);
+  return parts.join(" ");
+}
+
 export function cloudNestDeliveryRecord(input: {
   orderItemId: string;
   ipv4: string;
@@ -26,6 +37,7 @@ export function cloudNestDeliveryRecord(input: {
   access: ProviderAccess;
   expiresAt: Date;
   datacenter?: string;
+  machine?: ProviderMachine;
 }): CloudOpsManualRecord {
   return {
     kind: CLOUDOPS_MANUAL_KIND,
@@ -36,7 +48,7 @@ export function cloudNestDeliveryRecord(input: {
     username: input.access.username,
     password: input.access.password,
     expiresOn: vnDate(input.expiresAt),
-    note: "",
+    note: cloudNestDeliveryNote(input.os, input.machine),
   };
 }
 
@@ -78,7 +90,7 @@ export async function deliverCloudNestAccess(orderItemId: string, record: CloudO
     orderCode: job.order.code,
     orderId: job.order.id,
     productTitle: job.orderItem.title,
-    customerNote: null,
+    customerNote: record.note || null,
   });
   await enqueueEmail({ type: "delivery_notice", to: job.order.email, ...mail }).catch((err) =>
     log.warn({ err }, "cloudnest delivery email enqueue failed"),

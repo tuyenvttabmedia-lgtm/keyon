@@ -1,5 +1,6 @@
 import { getCustomerCloudService } from "@/server/cloudops/access";
-import { isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { CLOUDOPS_CLOUDNEST_ACCOUNT_ID, isOvhCloudAccount } from "@/lib/cloudops-providers";
+import { runCloudNestBackupRestore } from "@/server/cloudops/cloudnest/lifecycle";
 import { resolveOvhCredentials } from "@/server/cloudops/credentials";
 import { OvhHttpError, ovhRecoveryCall, type OvhCredentials } from "@/server/cloudops/ovh-client";
 import { finishCloudOperation } from "@/server/cloudops/operations";
@@ -381,6 +382,10 @@ export async function restoreCustomerCloudBackup(input: {
   confirm: boolean;
   idempotencyKey?: string | null;
 }) {
+  const target = await getCustomerCloudService(input.actor, input.serviceId);
+  if (target?.providerAccountId === CLOUDOPS_CLOUDNEST_ACCOUNT_ID && cloudOpsFamilyAllowsVpsWorkflow(target.family)) {
+    return runCloudNestBackupRestore(target, input.actor, input.restorePoint, input.confirm);
+  }
   const owned = await ownedMachine(input.actor, input.serviceId);
   if (!owned.ok) return owned;
   if (!machineUsable(owned.service)) {
