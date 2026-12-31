@@ -4,6 +4,7 @@ set -euo pipefail
 
 python3 - <<'PY'
 from pathlib import Path
+import re
 
 BLOCK = '''    location = /api/vps/console-relay {
         # KEYON_CONSOLE_RELAY
@@ -34,9 +35,7 @@ for site in ("/etc/nginx/sites-enabled/vps.keyon.vn", "/etc/nginx/sites-enabled/
     if not path.exists():
         raise SystemExit(f"missing site config: {site}")
     text = path.read_text(encoding="utf-8")
-    if "KEYON_CONSOLE_RELAY" in text:
-        print(f"relay already present: {site}")
-        continue
+    text = re.sub(r"\n    location = /api/vps/console-relay \{.*?\n    \}\n", "\n", text, flags=re.S)
     needle = "    location / {"
     if text.count(needle) != 1:
         raise SystemExit(f"unexpected location count in {site}: {text.count(needle)}")
