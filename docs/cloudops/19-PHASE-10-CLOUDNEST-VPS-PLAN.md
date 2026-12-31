@@ -124,3 +124,4 @@ Giữ luồng SePay → Payment → Fulfillment → CloudOps worker. Không đ�
 - Gói năm Hosting và Dedicated được nhắc trước 30 và 14 ngày.
 - Tỷ giá vốn tự lấy giá bán USD của Vietcombank mỗi 12 giờ; tắt bằng `CLOUDOPS_FX_SOURCE=off`. Giá bán giữ nguyên.
 - `npm run test:cloudops-phase11`.
+- Console: trình duyệt chỉ tải script và mở websocket trên tên miền KEYON. nginx chuyển `/api/vps/console-relay` sang máy chủ. Tab thương hiệu trên CloudNest chỉ áp dụng cho slot treo game.

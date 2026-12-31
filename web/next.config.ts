@@ -55,8 +55,8 @@ const nextConfig: NextConfig = {
       "object-src 'none'",
       "img-src data: blob:",
       "style-src 'unsafe-inline'",
-      "script-src 'unsafe-inline' https://sportal.cloudnest.vn",
-      "connect-src wss://sportal.cloudnest.vn",
+      "script-src 'unsafe-inline' 'self' https://vps.keyon.vn https://keyon.vn http://localhost:3000 http://127.0.0.1:3000",
+      "connect-src 'self' wss://vps.keyon.vn wss://keyon.vn ws://localhost:3000 ws://127.0.0.1:3000",
       "sandbox allow-scripts",
     ].join("; ");
     return [

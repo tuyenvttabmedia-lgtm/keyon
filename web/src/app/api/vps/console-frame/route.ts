@@ -5,9 +5,9 @@ const HTML = `<!doctype html>
 <title>Console</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#console{width:100%;height:100%}</style>
 </head><body><div id="console"></div>
-<script src="https://sportal.cloudnest.vn/vendor/jquery/jquery.min.js"></script>
-<script src="https://sportal.cloudnest.vn/vendor/jquery/jquery-ui.min.js"></script>
-<script src="https://sportal.cloudnest.vn/vendor/wmks/wmks-2.2.1.js"></script>
+<script src="/api/vps/console-vendor/jquery.min.js"></script>
+<script src="/api/vps/console-vendor/jquery-ui.min.js"></script>
+<script src="/api/vps/console-vendor/wmks-2.2.1.js"></script>
 <script>
 (function () {
   var started = false;
@@ -23,7 +23,8 @@ const HTML = `<!doctype html>
     if (data.type === "connect" && !started) {
       var url;
       try { url = new URL(data.wsUrl); } catch (e) { send("error"); return; }
-      if (url.protocol !== "wss:" || url.hostname !== "sportal.cloudnest.vn" || typeof data.wsProtocol !== "string") { send("error"); return; }
+      var local = url.protocol === "ws:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+      if ((!local && url.protocol !== "wss:") || url.host !== location.host || url.pathname !== "/api/vps/console-relay" || typeof data.wsProtocol !== "string") { send("error"); return; }
       started = true;
       var protocol = data.wsProtocol;
       WMKS.WebSocket = function (target) { return new WebSocket(target, ["binary", protocol]); };

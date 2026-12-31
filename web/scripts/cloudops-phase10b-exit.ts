@@ -27,6 +27,9 @@ import { requestCustomerCloudReinstall } from "../src/server/cloudops/reinstall"
 import { cloudRenewalOffers, createCloudRenewalOrder, runPaidCloudRenewals, sendCloudRenewalReminders } from "../src/server/cloudops/renewal";
 import { cloudOpsSkuSellable } from "../src/server/cloudops/sellable";
 import { cloudOpsDatacenterLabelFromOrderTitle } from "../src/lib/cloudops-manual-delivery";
+import { cloudOpsConsoleRelayUrl } from "../src/lib/cloudops-console-relay";
+import { GET as readConsoleFrame } from "../src/app/api/vps/console-frame/route";
+import { GET as readConsoleVendor } from "../src/app/api/vps/console-vendor/[name]/route";
 import { safePortalLoginNext } from "../src/lib/cloudops-portal";
 import { CLOUD_VN_ADDONS_NONE, cloudVnBackupRetention } from "../src/lib/cloudops-vn-addons";
 import { cloudOpsVnOsTemplateFromName } from "../src/lib/cloudops-vn-public";
@@ -633,6 +636,17 @@ async function main() {
       assert.ok(!JSON.stringify(ops).includes("cn-ticket"));
       assert.ok(!JSON.stringify(ops).includes("pw-"));
     }
+    const frame = await readConsoleFrame().text();
+    assert.doesNotMatch(frame, /cloudnest|sportal/i);
+    assert.match(frame, /\/api\/vps\/console-vendor\/wmks-2\.2\.1\.js/);
+    assert.match(frame, /\/api\/vps\/console-relay/);
+    const relay = cloudOpsConsoleRelayUrl(new Request("https://vps.keyon.vn/api/vps/services/x/console-session", { headers: { host: "vps.keyon.vn", "x-forwarded-proto": "https" } }));
+    assert.equal(relay, "wss://vps.keyon.vn/api/vps/console-relay");
+    assert.equal(cloudOpsConsoleRelayUrl(new Request("https://evil.example/console", { headers: { host: "evil.example" } })), null);
+    const vendor = await readConsoleVendor(new Request("https://vps.keyon.vn/api/vps/console-vendor/wmks-2.2.1.js"), { params: Promise.resolve({ name: "wmks-2.2.1.js" }) });
+    assert.equal(vendor.status, 200);
+    assert.doesNotMatch(await vendor.text(), /cloudnest|sportal/i);
+    assert.equal((await readConsoleVendor(new Request("https://vps.keyon.vn/api/vps/console-vendor/nope.js"), { params: Promise.resolve({ name: "nope.js" }) })).status, 404);
     console.log("PASS lifecycle, metrics and console");
 
     await prisma.cloudService.update({ where: { id: service.id }, data: { expiresAt: new Date(Date.now() + 2.5 * 86400_000) } });
